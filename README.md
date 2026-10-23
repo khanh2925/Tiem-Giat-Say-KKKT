@@ -32,16 +32,16 @@ Mẫu để làm theo: `ServiceCategory` (CRUD đơn giản) và `Order` (có DT
 ## Quy tắc làm việc nhóm
 
 - Mỗi người làm trên nhánh riêng: `feature/ten-chuc-nang`, xong tạo Pull Request vào `main`.
-- **Không sửa file trong `entities/`**. Cần thêm hay đổi thuộc tính thì báo Khánh.
+- `entities/` dùng chung: cần thêm hay đổi thuộc tính thì bàn trong nhóm trước rồi mới sửa.
 - Repository dùng chung (`ServiceRepository`, `CustomerRepository`, `EmployeeRepository`, `DeliveryAreaRepository`) đã có sẵn, dùng lại, không tạo trùng.
 - API trả về đơn/đối tượng có quan hệ 2 chiều thì dùng DTO, không trả thẳng entity (tránh JSON lặp vô hạn).
 - Test xong ghi kết quả vào file test API của nhóm (Google Sheets, tab của mình).
 
-## Phân công
+## Phân công (theo use case)
 
-| Thành viên | Phần phụ trách |
+| Thành viên | Use case phụ trách |
 |---|---|
-| Phạm Quốc Khánh | Đơn hàng, chi tiết đơn, tiếp nhận đồ (ảnh, thêm/bỏ dịch vụ), thanh toán, phương thức thanh toán; ghép code |
-| Huỳnh Hoài Thanh | Tài khoản: đăng ký, đăng nhập, khách hàng, nhân viên, vai trò, địa chỉ |
-| Lê Thanh Kha | Loại dịch vụ, dịch vụ, khuyến mãi, giỏ dịch vụ, đánh giá, báo cáo |
-| Chu Anh Khôi | Giao nhận (khu vực, khung giờ, phân công, ảnh giao), yêu cầu hỗ trợ |
+| Phạm Quốc Khánh | Tạo đơn tại quầy, Đặt hàng, Quản lý đơn hàng, Quản lý phương thức thanh toán, Tra cứu đơn hàng, Tra cứu (chung); ghép code |
+| Lê Thanh Kha | Quản lý giao nhận, Lấy hàng, Giao hàng, Tra cứu lịch sử giao hàng, Quản lý chương trình khuyến mãi, Tra cứu khuyến mãi |
+| Huỳnh Hoài Thanh | Đăng ký tài khoản, Quản lý thông tin cá nhân, Quản lý khách hàng, Tra cứu khách hàng, Quản lý nhân viên, Tra cứu nhân viên, Quản lý giỏ dịch vụ, Báo cáo và thống kê |
+| Chu Anh Khôi | Quản lý loại dịch vụ, Quản lý dịch vụ, Tra cứu dịch vụ, Đánh giá, Quản lý đánh giá, Tra cứu đánh giá, Tạo yêu cầu hỗ trợ, Xử lý yêu cầu hỗ trợ, Tra cứu yêu cầu hỗ trợ |
