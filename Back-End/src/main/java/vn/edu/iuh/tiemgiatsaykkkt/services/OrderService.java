@@ -1,0 +1,419 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderImageRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderImageResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderItemResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class OrderService {
+
+    private final OrderRepository orderRepository;
+    private final OrderDetailRepository orderDetailRepository;
+    private final OrderImageRepository orderImageRepository;
+    private final PaymentRepository paymentRepository;
+    private final ServiceRepository serviceRepository;
+    private final CustomerRepository customerRepository;
+    private final EmployeeRepository employeeRepository;
+    private final DeliveryAreaRepository deliveryAreaRepository;
+
+    public OrderService(OrderRepository orderRepository,
+                        OrderDetailRepository orderDetailRepository,
+                        OrderImageRepository orderImageRepository,
+                        PaymentRepository paymentRepository,
+                        ServiceRepository serviceRepository,
+                        CustomerRepository customerRepository,
+                        EmployeeRepository employeeRepository,
+                        DeliveryAreaRepository deliveryAreaRepository) {
+        this.orderRepository = orderRepository;
+        this.orderDetailRepository = orderDetailRepository;
+        this.orderImageRepository = orderImageRepository;
+        this.paymentRepository = paymentRepository;
+        this.serviceRepository = serviceRepository;
+        this.customerRepository = customerRepository;
+        this.employeeRepository = employeeRepository;
+        this.deliveryAreaRepository = deliveryAreaRepository;
+    }
+
+    // ===================== XEM ĐƠN =====================
+
+    public List<OrderResponse> findAll() {
+        return toResponseList(orderRepository.findAll());
+    }
+
+    public List<OrderResponse> findByStatus(OrderStatus status) {
+        return toResponseList(orderRepository.findByStatus(status));
+    }
+
+    public List<OrderResponse> findByCustomer(Long customerId) {
+        return toResponseList(orderRepository.findByCustomerId(customerId));
+    }
+
+    public OrderResponse findById(Long id) {
+        Order order = orderRepository.findById(id).orElse(null);
+        if (order == null) {
+            return null;
+        }
+        return toResponse(order);
+    }
+
+    // ===================== TẠO ĐƠN =====================
+
+    // Khách đặt online: bắt buộc có tài khoản, đơn chờ cửa hàng tiếp nhận đồ
+    @Transactional
+    public OrderResponse createOnlineOrder(OrderRequest request) {
+        if (request.getCustomerId() == null) {
+            throw new IllegalArgumentException("Đặt hàng online phải có customerId");
+        }
+        Order order = buildOrder(request);
+        order.setStatus(OrderStatus.PENDING);
+        return saveOrder(order, request.getItems());
+    }
+
+    // Nhân viên tạo tại quầy: đã tiếp nhận đồ ngay lúc tạo
+    @Transactional
+    public OrderResponse createCounterOrder(OrderRequest request) {
+        if (request.getReceivingStaffId() == null) {
+            throw new IllegalArgumentException("Tạo đơn tại quầy phải có receivingStaffId");
+        }
+        Employee staff = employeeRepository.findById(request.getReceivingStaffId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Không tìm thấy nhân viên id = " + request.getReceivingStaffId()));
+
+        Order order = buildOrder(request);
+        order.setReceivingStaff(staff);
+        order.setReceivedDate(LocalDateTime.now());
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        return saveOrder(order, request.getItems());
+    }
+
+    // ===================== ĐỔI TRẠNG THÁI =====================
+
+    @Transactional
+    public OrderResponse updateStatus(Long id, OrderStatus status) {
+        Order order = orderRepository.findById(id).orElse(null);
+        if (order == null) {
+            return null;
+        }
+        order.setStatus(status);
+        if (status == OrderStatus.COMPLETED) {
+            order.setReturnedDate(LocalDateTime.now());
+        }
+        return toResponse(orderRepository.save(order));
+    }
+
+    // ===================== TIẾP NHẬN ĐỒ =====================
+    // Lúc nhận đồ, nhân viên phân loại, chụp hình, ghi chú tình trạng, cân/đếm thực tế.
+    // Thêm hoặc xoá dịch vụ chỉ làm SAU KHI đã gọi điện xác nhận với khách.
+
+    // Thêm 1 dịch vụ vào đơn (vd: áo có vết bẩn, khách đồng ý thêm dịch vụ giặt tay)
+    @Transactional
+    public OrderResponse addDetail(Long orderId, OrderItemRequest item) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            return null;
+        }
+        checkEditable(order);
+
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
+        if (item.getQuantity() <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
+        }
+        OrderDetail detail = new OrderDetail();
+        detail.setOrder(order);
+        detail.setService(service);
+        detail.setQuantity(item.getQuantity());
+        detail.setUnitPrice(service.getPrice());
+        detail.setItemCondition(item.getItemCondition());
+        orderDetailRepository.save(detail);
+
+        addLog(order, "Thêm dịch vụ " + service.getName() + " (đã xác nhận với khách)");
+        return recalculate(order);
+    }
+
+    // Sửa số lượng thực tế (sau khi cân/đếm) và ghi chú tình trạng của 1 dòng
+    @Transactional
+    public OrderResponse updateDetail(Long orderId, Long detailId, OrderItemRequest item) {
+        OrderDetail detail = findDetailOfOrder(orderId, detailId);
+        if (detail == null) {
+            return null;
+        }
+        Order order = detail.getOrder();
+        checkEditable(order);
+
+        if (item.getQuantity() <= 0) {
+            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
+        }
+        detail.setQuantity(item.getQuantity());
+        if (item.getItemCondition() != null) {
+            detail.setItemCondition(item.getItemCondition());
+        }
+        orderDetailRepository.save(detail);
+        return recalculate(order);
+    }
+
+    // Xoá 1 dịch vụ khỏi đơn (khách đồng ý bỏ)
+    @Transactional
+    public OrderResponse removeDetail(Long orderId, Long detailId) {
+        OrderDetail detail = findDetailOfOrder(orderId, detailId);
+        if (detail == null) {
+            return null;
+        }
+        Order order = detail.getOrder();
+        checkEditable(order);
+
+        if (orderDetailRepository.findByOrderId(orderId).size() <= 1) {
+            throw new IllegalArgumentException("Đơn hàng phải còn ít nhất 1 dịch vụ");
+        }
+        String serviceName = detail.getService().getName();
+        orderDetailRepository.delete(detail);
+
+        addLog(order, "Bỏ dịch vụ " + serviceName + " (đã xác nhận với khách)");
+        return recalculate(order);
+    }
+
+    // Lưu ảnh chụp đồ lúc tiếp nhận
+    @Transactional
+    public OrderResponse addImage(Long orderId, OrderImageRequest request) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            return null;
+        }
+        if (request.getImgUrl() == null || request.getImgUrl().isBlank()) {
+            throw new IllegalArgumentException("Ảnh phải có imgUrl");
+        }
+        OrderImage image = new OrderImage();
+        image.setOrder(order);
+        image.setImgUrl(request.getImgUrl());
+        image.setNote(request.getNote());
+        image.setCreatedAt(LocalDateTime.now());
+        orderImageRepository.save(image);
+        return toResponse(order);
+    }
+
+    // Xoá ảnh chụp nhầm
+    @Transactional
+    public OrderResponse removeImage(Long orderId, Long imageId) {
+        OrderImage image = orderImageRepository.findById(imageId).orElse(null);
+        if (image == null || !image.getOrder().getId().equals(orderId)) {
+            return null;
+        }
+        orderImageRepository.delete(image);
+        return toResponse(image.getOrder());
+    }
+
+    // ===================== HÀM PHỤ =====================
+
+    // Chỉ sửa dịch vụ khi đơn đang tiếp nhận và chưa thanh toán
+    private void checkEditable(Order order) {
+        boolean dangTiepNhan = order.getStatus() == OrderStatus.PENDING
+                || order.getStatus() == OrderStatus.PENDING_PAYMENT;
+        if (!dangTiepNhan) {
+            throw new IllegalArgumentException("Đơn đang ở trạng thái " + order.getStatus()
+                    + ", chỉ sửa dịch vụ được khi đơn là PENDING hoặc PENDING_PAYMENT");
+        }
+        if (paymentRepository.findByOrderId(order.getId()) != null) {
+            throw new IllegalArgumentException("Đơn đã thanh toán, không sửa dịch vụ được");
+        }
+    }
+
+    // Tìm dòng chi tiết và kiểm tra nó thuộc đúng đơn
+    private OrderDetail findDetailOfOrder(Long orderId, Long detailId) {
+        OrderDetail detail = orderDetailRepository.findById(detailId).orElse(null);
+        if (detail == null || !detail.getOrder().getId().equals(orderId)) {
+            return null;
+        }
+        return detail;
+    }
+
+    // Lưu ý: entity tên "Service" trùng với annotation @Service nên phải ghi đầy đủ package
+    private vn.edu.iuh.tiemgiatsaykkkt.entities.Service findActiveService(Long serviceId) {
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = serviceRepository.findById(serviceId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ id = " + serviceId));
+        if (!service.getIsActive()) {
+            throw new IllegalArgumentException("Dịch vụ " + service.getName() + " đang tạm ngưng");
+        }
+        return service;
+    }
+
+    // Ghi thêm 1 dòng vào ghi chú của đơn, kèm thời gian, để biết ai thay đổi gì lúc nào
+    private void addLog(Order order, String content) {
+        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
+        String line = "[" + time + "] " + content;
+        if (order.getNote() == null || order.getNote().isBlank()) {
+            order.setNote(line);
+        } else {
+            order.setNote(order.getNote() + "\n" + line);
+        }
+    }
+
+    // Đọc lại các dòng chi tiết, tính lại tổng tiền, lưu đơn
+    private OrderResponse recalculate(Order order) {
+        List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getId());
+        order.setOrderDetails(details);
+        order.setTotalPrice(calculateTotal(details) + order.getShippingFee());
+        return toResponse(orderRepository.save(order));
+    }
+
+    // Chép thông tin chung từ request sang entity Order
+    private Order buildOrder(OrderRequest request) {
+        Order order = new Order();
+
+        if (request.getCustomerId() != null) {
+            Customer customer = customerRepository.findById(request.getCustomerId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy khách hàng id = " + request.getCustomerId()));
+            order.setCustomer(customer);
+            // khách có tài khoản: lấy tên, số điện thoại từ tài khoản nếu không nhập
+            order.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : customer.getName());
+            order.setCustomerPhone(request.getCustomerPhone() != null ? request.getCustomerPhone() : customer.getPhoneNumber());
+        } else {
+            // khách vãng lai: bắt buộc nhập tên và số điện thoại
+            if (request.getCustomerName() == null || request.getCustomerPhone() == null) {
+                throw new IllegalArgumentException("Khách vãng lai phải có customerName và customerPhone");
+            }
+            order.setCustomerName(request.getCustomerName());
+            order.setCustomerPhone(request.getCustomerPhone());
+        }
+
+        order.setIsPickup(request.getIsPickup() != null ? request.getIsPickup() : false);
+        order.setReceiverName(request.getReceiverName());
+        order.setReceiverPhone(request.getReceiverPhone());
+        order.setReceiverStreet(request.getReceiverStreet());
+        order.setNote(request.getNote());
+
+        // có khu vực giao nhận -> tính phí ship theo khu vực, không có -> nhận tại quầy, phí = 0
+        if (request.getDeliveryAreaId() != null) {
+            DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy khu vực id = " + request.getDeliveryAreaId()));
+            if (!area.getIsActive()) {
+                throw new IllegalArgumentException("Khu vực " + area.getName() + " hiện không giao nhận");
+            }
+            order.setDeliveryArea(area);
+            order.setShippingFee(area.getFeePerTurn());
+        } else {
+            order.setShippingFee(0);
+        }
+        return order;
+    }
+
+    // Lưu đơn + từng dòng chi tiết, tính tổng tiền
+    private OrderResponse saveOrder(Order order, List<OrderItemRequest> items) {
+        if (items == null || items.isEmpty()) {
+            throw new IllegalArgumentException("Đơn hàng phải có ít nhất 1 dịch vụ");
+        }
+        order.setTotalPrice(0.0);
+        order = orderRepository.save(order);   // lưu trước để có id
+
+        List<OrderDetail> details = new ArrayList<>();
+        for (OrderItemRequest item : items) {
+            vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
+            if (item.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Số lượng dịch vụ " + service.getName() + " phải lớn hơn 0");
+            }
+
+            OrderDetail detail = new OrderDetail();
+            detail.setOrder(order);
+            detail.setService(service);
+            detail.setQuantity(item.getQuantity());
+            detail.setUnitPrice(service.getPrice());   // lưu giá tại thời điểm đặt
+            detail.setItemCondition(item.getItemCondition());
+            details.add(orderDetailRepository.save(detail));
+        }
+
+        order.setOrderDetails(details);
+        order.setTotalPrice(calculateTotal(details) + order.getShippingFee());
+        return toResponse(orderRepository.save(order));
+    }
+
+    private double calculateTotal(List<OrderDetail> details) {
+        double total = 0;
+        for (OrderDetail d : details) {
+            total += d.getQuantity() * d.getUnitPrice();
+        }
+        return total;
+    }
+
+    private List<OrderResponse> toResponseList(List<Order> orders) {
+        List<OrderResponse> result = new ArrayList<>();
+        for (Order o : orders) {
+            result.add(toResponse(o));
+        }
+        return result;
+    }
+
+    // Chuyển entity -> DTO trả về Front-End
+    private OrderResponse toResponse(Order order) {
+        OrderResponse r = new OrderResponse();
+        r.setId(order.getId());
+        r.setStatus(order.getStatus());
+        r.setTotalPrice(order.getTotalPrice() != null ? order.getTotalPrice() : 0);
+        r.setShippingFee(order.getShippingFee());
+        r.setNote(order.getNote());
+        r.setIsPickup(order.getIsPickup());
+        r.setReceivedDate(order.getReceivedDate());
+        r.setReturnedDate(order.getReturnedDate());
+        r.setCustomerName(order.getCustomerName());
+        r.setCustomerPhone(order.getCustomerPhone());
+        r.setReceiverName(order.getReceiverName());
+        r.setReceiverPhone(order.getReceiverPhone());
+        r.setReceiverStreet(order.getReceiverStreet());
+        if (order.getCustomer() != null) {
+            r.setCustomerId(order.getCustomer().getId());
+        }
+        if (order.getDeliveryArea() != null) {
+            r.setDeliveryAreaName(order.getDeliveryArea().getName());
+        }
+        if (order.getReceivingStaff() != null) {
+            r.setReceivingStaffName(order.getReceivingStaff().getName());
+        }
+
+        List<OrderItemResponse> items = new ArrayList<>();
+        if (order.getOrderDetails() != null) {
+            for (OrderDetail d : order.getOrderDetails()) {
+                OrderItemResponse i = new OrderItemResponse();
+                i.setDetailId(d.getId());
+                i.setServiceId(d.getService().getId());
+                i.setServiceName(d.getService().getName());
+                i.setUnit(d.getService().getUnit());
+                i.setQuantity(d.getQuantity());
+                i.setUnitPrice(d.getUnitPrice());
+                i.setSubtotal(d.getQuantity() * d.getUnitPrice());
+                i.setItemCondition(d.getItemCondition());
+                items.add(i);
+            }
+        }
+        r.setItems(items);
+
+        // ảnh tiếp nhận: đọc từ bảng order_image
+        List<OrderImageResponse> images = new ArrayList<>();
+        for (OrderImage img : orderImageRepository.findByOrderId(order.getId())) {
+            OrderImageResponse ir = new OrderImageResponse();
+            ir.setId(img.getId());
+            ir.setImgUrl(img.getImgUrl());
+            ir.setNote(img.getNote());
+            ir.setCreatedAt(img.getCreatedAt());
+            images.add(ir);
+        }
+        r.setImages(images);
+        return r;
+    }
+}

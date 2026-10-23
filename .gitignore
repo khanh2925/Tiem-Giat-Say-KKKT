@@ -4,3 +4,6 @@ target/
 .DS_Store
 .env
 
+
+# File nháp, không đẩy lên GitHub
+Claude outputs/
