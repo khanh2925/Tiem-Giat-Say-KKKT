@@ -1,0 +1,52 @@
+package vn.edu.iuh.tiemgiatsaykkkt.repositories;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
+
+import java.time.LocalDate;
+import java.util.List;
+
+@Repository
+public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssignment, Long> {
+
+    List<DeliveryAssignment> findByDeliveryStaffId(Long staffId);
+
+    List<DeliveryAssignment> findByOrderId(Long orderId);
+
+    long countByOrderIdAndAssignmentTypeAndDeliveryStatus(Long orderId, String assignmentType, DeliveryStatus deliveryStatus);
+
+    @Query("SELECT da FROM DeliveryAssignment da WHERE " +
+           "(:staffId IS NULL OR da.deliveryStaff.id = :staffId) AND " +
+           "(:date IS NULL OR da.expectedDeliveryDate = :date) AND " +
+           "(:sessionId IS NULL OR da.deliverySession.id = :sessionId) AND " +
+           "(:assignmentType IS NULL OR da.assignmentType = :assignmentType) AND " +
+           "(:status IS NULL OR da.deliveryStatus = :status)")
+    List<DeliveryAssignment> findTasks(
+            @Param("staffId") Long staffId,
+            @Param("date") LocalDate date,
+            @Param("sessionId") Long sessionId,
+            @Param("assignmentType") String assignmentType,
+            @Param("status") DeliveryStatus status
+    );
+
+    @Query("SELECT da FROM DeliveryAssignment da WHERE " +
+           "(:staffId IS NULL OR da.deliveryStaff.id = :staffId) AND " +
+           "(:fromDate IS NULL OR da.expectedDeliveryDate >= :fromDate) AND " +
+           "(:toDate IS NULL OR da.expectedDeliveryDate <= :toDate) AND " +
+           "(:sessionId IS NULL OR da.deliverySession.id = :sessionId) AND " +
+           "(:assignmentType IS NULL OR da.assignmentType = :assignmentType) AND " +
+           "(:status IS NULL OR da.deliveryStatus = :status) " +
+           "ORDER BY da.expectedDeliveryDate DESC, da.id DESC")
+    List<DeliveryAssignment> findHistory(
+            @Param("staffId") Long staffId,
+            @Param("fromDate") LocalDate fromDate,
+            @Param("toDate") LocalDate toDate,
+            @Param("sessionId") Long sessionId,
+            @Param("assignmentType") String assignmentType,
+            @Param("status") DeliveryStatus status
+    );
+}
