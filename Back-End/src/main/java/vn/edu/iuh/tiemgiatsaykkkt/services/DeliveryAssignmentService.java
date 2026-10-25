@@ -122,7 +122,8 @@ public class DeliveryAssignmentService {
         Order order = assignment.getOrder();
         if (order != null) {
             order.setReceivedDate(LocalDateTime.now());
-            order.setStatus(OrderStatus.PROCESSING);
+            // Theo mục 6.1 và 6.2 NghiepVu_ChucNang.md: Ship lấy đồ về tiệm -> chuyển PENDING_PAYMENT (chờ tiệm cân, kiểm đồ, chốt giá)
+            order.setStatus(OrderStatus.PENDING_PAYMENT);
 
             StringBuilder noteBuilder = new StringBuilder();
             if (order.getNote() != null && !order.getNote().isEmpty()) {
