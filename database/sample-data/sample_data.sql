@@ -1,74 +1,264 @@
--- Dữ liệu mẫu để test API đơn hàng / thanh toán
--- Chạy SAU KHI đã chạy Back-End 1 lần (Hibernate tạo bảng xong)
+-- Dữ liệu mẫu đầy đủ cho hệ thống Tiệm giặt sấy KKKT
+-- CẢNH BÁO: file này xóa dữ liệu hiện có trong các bảng nghiệp vụ rồi nạp lại dữ liệu mẫu.
+-- Chạy sau khi Back-End đã khởi động ít nhất một lần để Hibernate tạo đủ bảng.
+
+CREATE DATABASE IF NOT EXISTS tiemgiatsaykkkt
+    CHARACTER SET utf8mb4
+    COLLATE utf8mb4_unicode_ci;
 USE tiemgiatsaykkkt;
 
--- Vai trò
+SET NAMES utf8mb4;
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- Xóa từ bảng con đến bảng cha để có thể chạy lại file nhiều lần.
+TRUNCATE TABLE delivery_image;
+TRUNCATE TABLE delivery_assignment;
+TRUNCATE TABLE support_request;
+TRUNCATE TABLE review;
+TRUNCATE TABLE order_image;
+TRUNCATE TABLE payment;
+TRUNCATE TABLE order_detail;
+TRUNCATE TABLE cart_detail;
+TRUNCATE TABLE cart;
+TRUNCATE TABLE address;
+TRUNCATE TABLE orders;
+TRUNCATE TABLE service;
+TRUNCATE TABLE service_category;
+TRUNCATE TABLE promotion;
+TRUNCATE TABLE payment_method;
+TRUNCATE TABLE delivery_session;
+TRUNCATE TABLE delivery_area;
+TRUNCATE TABLE employee;
+TRUNCATE TABLE customer;
+TRUNCATE TABLE `user`;
+TRUNCATE TABLE role;
+
+SET FOREIGN_KEY_CHECKS = 1;
+
+-- =========================================================
+-- 1. VAI TRÒ VÀ NGƯỜI DÙNG
+-- =========================================================
+
 INSERT INTO role (id, name, description) VALUES
-(1, 'ADMIN', 'Quản lý'),
-(2, 'STAFF', 'Nhân viên tại quầy'),
-(3, 'SHIPPER', 'Nhân viên giao hàng');
+(1, 'ADMIN',   'Quản trị hệ thống'),
+(2, 'STAFF',   'Nhân viên tiếp nhận tại quầy'),
+(3, 'SHIPPER', 'Nhân viên lấy và giao đồ');
 
--- Người dùng (bảng cha) + Khách hàng / Nhân viên (bảng con, kế thừa JOINED)
 INSERT INTO `user` (id, email, password, phone_number, name, date_of_birth, active) VALUES
-(1, 'an@gmail.com',    '123456', '0901000001', 'Nguyễn Văn An',  '2002-05-10', 1),
-(2, 'binh@gmail.com',  '123456', '0901000002', 'Trần Thị Bình',  '2001-08-20', 1),
-(3, 'quay@kkkt.vn',    '123456', '0902000001', 'Lê Nhân Viên',   '2000-01-15', 1),
-(4, 'ship@kkkt.vn',    '123456', '0902000002', 'Phạm Giao Hàng', '1999-11-30', 1);
-INSERT INTO customer (id) VALUES (1), (2);
+(1, 'an@gmail.com',       '123456', '0901000001', 'Nguyễn Văn An',    '2002-05-10', 1),
+(2, 'binh@gmail.com',     '123456', '0901000002', 'Trần Thị Bình',    '2001-08-20', 1),
+(3, 'quay@kkkt.vn',       '123456', '0902000001', 'Lê Nhân Viên',     '2000-01-15', 1),
+(4, 'ship@kkkt.vn',       '123456', '0902000002', 'Phạm Giao Hàng',   '1999-11-30', 1),
+(5, 'admin@kkkt.vn',      '123456', '0902000003', 'Nguyễn Quản Trị',  '1995-06-12', 1),
+(6, 'chi@gmail.com',      '123456', '0901000003', 'Lê Minh Chi',       '2003-03-25', 1);
+
+INSERT INTO customer (id) VALUES
+(1), (2), (6);
+
 INSERT INTO employee (id, join_date, address, work_status, shift, role_id) VALUES
-(3, '2026-01-01', 'Gò Vấp', 'ACTIVE', 'MORNING', 2),
-(4, '2026-02-01', 'Gò Vấp', 'ACTIVE', 'FULL_TIME', 3);
+(3, '2026-01-01', 'Gò Vấp, TP.HCM',     'ACTIVE', 'MORNING',   2),
+(4, '2026-02-01', 'Bình Thạnh, TP.HCM', 'ACTIVE', 'FULL_TIME', 3),
+(5, '2025-01-01', 'Quận 1, TP.HCM',      'ACTIVE', 'FULL_TIME', 1);
 
--- Loại dịch vụ + dịch vụ
-INSERT INTO service_category (id, name) VALUES (1, 'Giặt sấy'), (2, 'Giặt hấp');
+-- =========================================================
+-- 2. DANH MỤC DỊCH VỤ, GIAO NHẬN VÀ THANH TOÁN
+-- =========================================================
+
+INSERT INTO service_category (id, name) VALUES
+(1, 'Giặt sấy'),
+(2, 'Giặt hấp'),
+(3, 'Vệ sinh đồ dùng');
+
 INSERT INTO service (id, name, description, price, unit, is_active, category_id) VALUES
-(1, 'Giặt sấy thường', 'Giặt + sấy khô, gấp gọn', 15000, 'KG',   1, 1),
-(2, 'Giặt chăn mền',   'Chăn, mền, drap',          50000, 'ITEM', 1, 1),
-(3, 'Giặt hấp áo vest','Giặt khô + ủi',            80000, 'ITEM', 1, 2),
-(4, 'Giặt giày',       'Tạm ngưng để test lỗi',    40000, 'ITEM', 0, 1);
+(1, 'Giặt sấy thường',  'Giặt, sấy khô và gấp gọn',          15000, 'KG',   1, 1),
+(2, 'Giặt chăn mền',    'Giặt chăn, mền và drap giường',     50000, 'ITEM', 1, 1),
+(3, 'Giặt hấp áo vest', 'Giặt khô và ủi áo vest',            80000, 'ITEM', 1, 2),
+(4, 'Giặt giày',        'Dịch vụ đang tạm ngưng',             40000, 'ITEM', 0, 3),
+(5, 'Giặt rèm cửa',     'Giặt và sấy rèm cửa theo kilogram',  30000, 'KG',   1, 3),
+(6, 'Ủi quần áo',       'Ủi quần áo theo từng món',           10000, 'ITEM', 1, 2);
 
--- Khu vực giao nhận + khung giờ
 INSERT INTO delivery_area (id, name, fee_per_turn, is_active) VALUES
 (1, 'Phường 1, Gò Vấp', 15000, 1),
 (2, 'Phường 3, Gò Vấp', 20000, 1),
 (3, 'Quận 1',           50000, 0);
+
 INSERT INTO delivery_session (id, name, start_time, end_time, is_active) VALUES
-(1, 'Sáng', '08:00:00', '11:00:00', 1),
-(2, 'Chiều', '14:00:00', '17:00:00', 1);
+(1, 'Sáng',  '08:00:00', '11:00:00', 1),
+(2, 'Chiều', '14:00:00', '17:00:00', 1),
+(3, 'Tối',   '18:00:00', '20:00:00', 1);
 
--- Phương thức thanh toán
 INSERT INTO payment_method (id, name, description, is_active) VALUES
-(1, 'Tiền mặt',     'Trả tại quầy', 1),
-(2, 'Chuyển khoản', 'Chuyển khoản ngân hàng', 1);
+(1, 'Tiền mặt',     'Thanh toán bằng tiền mặt tại quầy', 1),
+(2, 'Chuyển khoản', 'Chuyển khoản qua ngân hàng',        1),
+(3, 'Ví điện tử',   'Thanh toán bằng ví điện tử',        1);
 
--- ===================== ĐƠN HÀNG MẪU =====================
--- Đơn 1: khách vãng lai, tạo tại quầy, chờ thanh toán (dùng cho test tiếp nhận đồ)
--- Đơn 2: khách 1 đặt online, chờ cửa hàng nhận đồ
--- Đơn 3: khách 2, đã thanh toán, đang giặt
--- Đơn 4: khách 1, đã hoàn thành
--- Đơn tạo mới bằng API sẽ bắt đầu từ id 5
-INSERT INTO orders (id, status, total_price, shipping_fee, note, is_pickup, received_date, returned_date,
-                    customer_name, customer_phone, receiver_name, receiver_phone, receiver_street,
-                    delivery_area_id, customer_id, receiving_staff_id) VALUES
-(1, 'PENDING_PAYMENT', 110000, 15000, NULL, 0, '2026-10-22 09:00:00', NULL,
-    'Khách lẻ', '0909123456', 'Khách lẻ', '0909123456', '12 Nguyễn Văn Lượng', 1, NULL, 3),
-(2, 'PENDING',          80000,     0, NULL, 0, NULL, NULL,
-    'Nguyễn Văn An', '0901000001', NULL, NULL, NULL, NULL, 1, NULL),
-(3, 'PROCESSING',       95000, 20000, '[21/10 08:30] Thêm dịch vụ Giặt sấy thường (đã xác nhận với khách)', 0, '2026-10-21 08:30:00', NULL,
-    'Trần Thị Bình', '0901000002', 'Trần Thị Bình', '0901000002', '45 Phan Văn Trị', 2, 2, 3),
-(4, 'COMPLETED',       160000,     0, NULL, 0, '2026-10-18 10:00:00', '2026-10-20 17:00:00',
-    'Nguyễn Văn An', '0901000001', NULL, NULL, NULL, NULL, 1, 3);
+INSERT INTO promotion (id, name, start_date, end_date, kg, discount, active) VALUES
+(1, 'Giặt từ 10 kg giảm 10%', '2026-10-01', '2026-12-31', 10, 10, 1),
+(2, 'Khuyến mãi đầu năm',     '2026-01-01', '2026-02-28',  5,  5, 0);
+
+-- =========================================================
+-- 3. ĐỊA CHỈ VÀ GIỎ DỊCH VỤ
+-- =========================================================
+
+INSERT INTO address (id, address, is_default, customer_id, delivery_area_id) VALUES
+(1, '12 Nguyễn Văn Lượng, Gò Vấp', 1, 1, 1),
+(2, '45 Phan Văn Trị, Gò Vấp',     1, 2, 2),
+(3, '88 Lê Đức Thọ, Gò Vấp',       1, 6, 1),
+(4, '120 Quang Trung, Gò Vấp',     0, 1, 2);
+
+INSERT INTO cart (id, customer_id) VALUES
+(1, 1),
+(2, 2),
+(3, 6);
+
+INSERT INTO cart_detail (id, quantity, cart_id, service_id) VALUES
+(1, 2.5, 1, 1),
+(2, 1.0, 1, 2),
+(3, 2.0, 2, 3),
+(4, 3.0, 3, 6);
+
+-- =========================================================
+-- 4. ĐƠN HÀNG VÀ CHI TIẾT ĐƠN
+-- =========================================================
+
+-- Các NULL bên dưới là có chủ đích:
+--   * returned_date chưa có khi đơn chưa hoàn thành.
+--   * customer_id không có đối với khách vãng lai.
+INSERT INTO orders (
+    id, status, total_price, shipping_fee, note, is_pickup,
+    received_date, returned_date,
+    customer_name, customer_phone,
+    receiver_name, receiver_phone, receiver_street,
+    delivery_area_id, customer_id, receiving_staff_id, promotion_id
+) VALUES
+(1, 'PENDING_PAYMENT', 110000, 15000,
+    'Đã tiếp nhận đồ, đang chờ khách thanh toán', 0,
+    '2026-10-22 09:00:00', NULL,
+    'Khách lẻ', '0909123456',
+    'Khách lẻ', '0909123456', '12 Nguyễn Văn Lượng',
+    1, NULL, 3, 1),
+(2, 'PENDING', 80000, 0,
+    'Khách đặt online, chờ cửa hàng nhận đồ', 1,
+    NULL, NULL,
+    'Nguyễn Văn An', '0901000001',
+    'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
+    1, 1, 3, 1),
+(3, 'PROCESSING', 95000, 20000,
+    '[21/10 08:30] Đã nhận đồ và xác nhận dịch vụ với khách', 0,
+    '2026-10-21 08:30:00', NULL,
+    'Trần Thị Bình', '0901000002',
+    'Trần Thị Bình', '0901000002', '45 Phan Văn Trị',
+    2, 2, 3, 1),
+(4, 'COMPLETED', 160000, 0,
+    'Đơn đã hoàn thành và khách đã nhận đồ', 0,
+    '2026-10-18 10:00:00', '2026-10-20 17:00:00',
+    'Nguyễn Văn An', '0901000001',
+    'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
+    1, 1, 3, 2),
+(5, 'READY_FOR_PICKUP', 60000, 15000,
+    'Đã giặt xong, chờ nhân viên giao trả', 0,
+    '2026-10-23 08:00:00', NULL,
+    'Lê Minh Chi', '0901000003',
+    'Lê Minh Chi', '0901000003', '88 Lê Đức Thọ',
+    1, 6, 3, 1);
 
 INSERT INTO order_detail (id, order_id, service_id, quantity, unit_price, item_condition) VALUES
-(1, 1, 1, 3, 15000, 'Áo trắng có vết ố'),
-(2, 1, 2, 1, 50000, NULL),
-(3, 2, 3, 1, 80000, NULL),
-(4, 3, 1, 5, 15000, NULL),
-(5, 4, 3, 2, 80000, 'Vest đen, 1 cái sứt nút');
-
-INSERT INTO payment (id, order_id, payment_method_id, amount, transaction_id, payment_date, status) VALUES
-(1, 3, 1,  95000, NULL,    '2026-10-21 08:40:00', 'SUCCESS'),
-(2, 4, 2, 160000, 'FT000', '2026-10-18 10:10:00', 'SUCCESS');
+(1, 1, 1, 3.0, 15000, 'Áo trắng có vết ố ở tay áo'),
+(2, 1, 2, 1.0, 50000, 'Chăn màu xanh, không rách'),
+(3, 2, 3, 1.0, 80000, 'Vest đen còn đủ nút'),
+(4, 3, 1, 5.0, 15000, 'Quần áo màu, không có đồ dễ phai'),
+(5, 4, 3, 2.0, 80000, 'Hai bộ vest, một áo bị sứt nút'),
+(6, 5, 1, 3.0, 15000, 'Quần áo thường'),
+(7, 5, 6, 1.0, 10000, 'Một áo sơ mi cần ủi');
 
 INSERT INTO order_image (id, order_id, img_url, note, created_at) VALUES
-(1, 3, 'https://example.com/don3-ao.jpg', 'Áo khoác bị sờn tay', '2026-10-21 08:35:00');
+(1, 1, 'https://example.com/orders/1/ao-trang.jpg', 'Áo trắng có vết ố ở tay', '2026-10-22 09:05:00'),
+(2, 3, 'https://example.com/orders/3/ao-khoac.jpg', 'Áo khoác bị sờn tay',     '2026-10-21 08:35:00'),
+(3, 4, 'https://example.com/orders/4/vest-den.jpg', 'Vest đen bị sứt một nút', '2026-10-18 10:05:00');
+
+-- =========================================================
+-- 5. THANH TOÁN
+-- =========================================================
+
+INSERT INTO payment (
+    id, order_id, payment_method_id, amount,
+    transaction_id, payment_date, status
+) VALUES
+(1, 3, 1,  95000, 'CASH-ORDER-3',   '2026-10-21 08:40:00', 'SUCCESS'),
+(2, 4, 2, 160000, 'FT000-ORDER-4',  '2026-10-18 10:10:00', 'SUCCESS'),
+(3, 5, 3,  60000, 'EWALLET-ORDER-5','2026-10-23 08:10:00', 'SUCCESS');
+
+-- =========================================================
+-- 6. PHÂN CÔNG GIAO NHẬN VÀ ẢNH GIAO NHẬN
+-- =========================================================
+
+INSERT INTO delivery_assignment (
+    id, expected_delivery_date, delivered_at, delivery_status,
+    assignment_type, order_id, delivery_staff_id,
+    delivery_session_id, delivery_area_id
+) VALUES
+(1, '2026-10-22', '2026-10-22 08:45:00', 'DELIVERED',
+    'PICKUP', 1, 4, 1, 1),
+(2, '2026-10-21', '2026-10-21 08:20:00', 'DELIVERED',
+    'PICKUP', 3, 4, 1, 2),
+(3, '2026-10-20', '2026-10-20 17:00:00', 'DELIVERED',
+    'RETURN', 4, 4, 2, 1),
+(4, '2026-10-25', '2026-10-25 15:30:00', 'DELIVERED',
+    'RETURN', 5, 4, 2, 1);
+
+INSERT INTO delivery_image (id, img_url, delivery_assignment_id) VALUES
+(1, 'https://example.com/delivery/1/pickup.jpg', 1),
+(2, 'https://example.com/delivery/2/pickup.jpg', 2),
+(3, 'https://example.com/delivery/3/returned.jpg', 3),
+(4, 'https://example.com/delivery/4/returned.jpg', 4);
+
+-- =========================================================
+-- 7. ĐÁNH GIÁ VÀ HỖ TRỢ KHÁCH HÀNG
+-- =========================================================
+
+INSERT INTO review (id, order_id, customer_id, rating, comment, created_at) VALUES
+(1, 4, 1, 5, 'Đồ sạch, thơm và giao đúng giờ', '2026-10-20 18:00:00');
+
+INSERT INTO support_request (
+    id, title, content, response, status,
+    created_at, resolved_at, customer_id, handled_by_id, order_id
+) VALUES
+(1, 'Hỏi tiến độ đơn hàng',
+    'Tôi muốn biết khi nào đơn số 3 hoàn thành.',
+    'Đơn đang được xử lý và dự kiến hoàn thành trong ngày mai.',
+    'RESOLVED', '2026-10-21 10:00:00', '2026-10-21 10:30:00', 2, 3, 3),
+(2, 'Yêu cầu giao lại đồ',
+    'Tôi cần đổi thời gian giao đơn số 4 sang buổi chiều.',
+    'Cửa hàng đã chuyển lịch giao sang khung giờ chiều.',
+    'CLOSED', '2026-10-19 09:00:00', '2026-10-19 09:20:00', 1, 3, 4);
+
+-- Đồng bộ AUTO_INCREMENT để dữ liệu tạo mới bằng API bắt đầu sau dữ liệu mẫu.
+ALTER TABLE role AUTO_INCREMENT = 4;
+ALTER TABLE `user` AUTO_INCREMENT = 7;
+ALTER TABLE service_category AUTO_INCREMENT = 4;
+ALTER TABLE service AUTO_INCREMENT = 7;
+ALTER TABLE delivery_area AUTO_INCREMENT = 4;
+ALTER TABLE delivery_session AUTO_INCREMENT = 4;
+ALTER TABLE payment_method AUTO_INCREMENT = 4;
+ALTER TABLE promotion AUTO_INCREMENT = 3;
+ALTER TABLE address AUTO_INCREMENT = 5;
+ALTER TABLE cart AUTO_INCREMENT = 4;
+ALTER TABLE cart_detail AUTO_INCREMENT = 5;
+ALTER TABLE orders AUTO_INCREMENT = 6;
+ALTER TABLE order_detail AUTO_INCREMENT = 8;
+ALTER TABLE order_image AUTO_INCREMENT = 4;
+ALTER TABLE payment AUTO_INCREMENT = 4;
+ALTER TABLE delivery_assignment AUTO_INCREMENT = 5;
+ALTER TABLE delivery_image AUTO_INCREMENT = 5;
+ALTER TABLE review AUTO_INCREMENT = 2;
+ALTER TABLE support_request AUTO_INCREMENT = 3;
+
+-- Kiểm tra nhanh số lượng bản ghi sau khi nạp.
+SELECT 'user' AS table_name, COUNT(*) AS total FROM `user`
+UNION ALL SELECT 'customer', COUNT(*) FROM customer
+UNION ALL SELECT 'employee', COUNT(*) FROM employee
+UNION ALL SELECT 'service', COUNT(*) FROM service
+UNION ALL SELECT 'orders', COUNT(*) FROM orders
+UNION ALL SELECT 'payment', COUNT(*) FROM payment
+UNION ALL SELECT 'delivery_assignment', COUNT(*) FROM delivery_assignment
+UNION ALL SELECT 'support_request', COUNT(*) FROM support_request;
