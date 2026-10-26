@@ -325,3 +325,62 @@ UNION ALL SELECT 'orders', COUNT(*) FROM orders
 UNION ALL SELECT 'payment', COUNT(*) FROM payment
 UNION ALL SELECT 'delivery_assignment', COUNT(*) FROM delivery_assignment
 UNION ALL SELECT 'support_request', COUNT(*) FROM support_request;
+
+-- =========================================================
+-- ẢNH DỊCH VỤ (Pexels, dùng miễn phí, không bắt buộc ghi nguồn)
+-- Entity Service chưa có thuộc tính imageUrl nên thêm cột bằng ALTER TABLE.
+-- Khi nhóm thêm "private String imageUrl;" vào Service thì Hibernate dùng luôn cột này.
+-- Dịch vụ cùng món dùng chung ảnh. Link trang gốc từng ảnh: Claude outputs/anh_dichvu_pexels.json
+-- =========================================================
+ALTER TABLE service ADD COLUMN IF NOT EXISTS image_url VARCHAR(500);
+
+UPDATE service SET image_url = 'https://images.pexels.com/photos/33237847/pexels-photo-33237847/free-photo-of-colorful-laundry-basket-with-mixed-clothes.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 101;  -- Giặt sấy đồ màu
+UPDATE service SET image_url = 'https://images.pexels.com/photos/9594142/pexels-photo-9594142.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 102;  -- Giặt sấy đồ lót
+UPDATE service SET image_url = 'https://images.pexels.com/photos/7691101/pexels-photo-7691101.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 103;  -- Giặt sấy đồ trắng
+UPDATE service SET image_url = 'https://images.pexels.com/photos/11324518/pexels-photo-11324518.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 104;  -- Giặt giày thể thao
+UPDATE service SET image_url = 'https://images.pexels.com/photos/8266907/pexels-photo-8266907.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 105;  -- Giặt balo
+UPDATE service SET image_url = 'https://images.pexels.com/photos/37290957/pexels-photo-37290957/free-photo-of-cute-croc-sandals-with-animal-charms.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 106;  -- Giặt dép Crocs
+UPDATE service SET image_url = 'https://images.pexels.com/photos/33039735/pexels-photo-33039735/free-photo-of-elegant-brown-leather-shoes-on-wooden-table.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 107;  -- Làm mới giày da
+UPDATE service SET image_url = 'https://images.pexels.com/photos/37595197/pexels-photo-37595197/free-photo-of-black-leather-jacket-on-hangers-in-closet.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 108;  -- Làm mới áo da
+UPDATE service SET image_url = 'https://images.pexels.com/photos/14642652/pexels-photo-14642652.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 109;  -- Giặt chăn
+UPDATE service SET image_url = 'https://images.pexels.com/photos/6312053/pexels-photo-6312053.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 110;  -- Giặt gối
+UPDATE service SET image_url = 'https://images.pexels.com/photos/12944779/pexels-photo-12944779.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 111;  -- Giặt rèm
+UPDATE service SET image_url = 'https://images.pexels.com/photos/30002536/pexels-photo-30002536/free-photo-of-stack-of-vibrant-persian-rugs-with-intricate-patterns.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 112;  -- Giặt thảm
+UPDATE service SET image_url = 'https://images.pexels.com/photos/4887162/pexels-photo-4887162.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 113;  -- Giặt gấu bông
+UPDATE service SET image_url = 'https://images.pexels.com/photos/36139438/pexels-photo-36139438/free-photo-of-modern-black-motorcycle-helmet-on-table-indoors.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 114;  -- Giặt mũ bảo hiểm 1/2
+UPDATE service SET image_url = 'https://images.pexels.com/photos/36139438/pexels-photo-36139438/free-photo-of-modern-black-motorcycle-helmet-on-table-indoors.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 115;  -- Giặt mũ bảo hiểm 3/4
+UPDATE service SET image_url = 'https://images.pexels.com/photos/36139438/pexels-photo-36139438/free-photo-of-modern-black-motorcycle-helmet-on-table-indoors.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 116;  -- Giặt mũ bảo hiểm full face
+UPDATE service SET image_url = 'https://images.pexels.com/photos/7691898/pexels-photo-7691898.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 117;  -- Tẩy đồ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/5902896/pexels-photo-5902896.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 118;  -- Lấy ngay trong ngày
+UPDATE service SET image_url = 'https://images.pexels.com/photos/20763273/pexels-photo-20763273/free-photo-of-folded-polo-shirt.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 119;  -- Giặt ủi áo polo
+UPDATE service SET image_url = 'https://images.pexels.com/photos/26956136/pexels-photo-26956136/free-photo-of-mesh-baseball-cap.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 120;  -- Giặt ủi mũ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/30710089/pexels-photo-30710089/free-photo-of-colorful-assorted-men-s-shorts-in-various-styles.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 121;  -- Giặt ủi quần ngắn
+UPDATE service SET image_url = 'https://images.pexels.com/photos/6833654/pexels-photo-6833654.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 122;  -- Giặt ủi váy
+UPDATE service SET image_url = 'https://images.pexels.com/photos/28576619/pexels-photo-28576619/free-photo-of-freshly-ironed-clothes-on-board-with-steam-iron.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 123;  -- Giặt ủi đồ bộ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/19814912/pexels-photo-19814912/free-photo-of-folded-crochet-scarf.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 124;  -- Giặt ủi khăn choàng
+UPDATE service SET image_url = 'https://images.pexels.com/photos/12555806/pexels-photo-12555806.png?auto=compress&cs=tinysrgb&w=600' WHERE id = 125;  -- Giặt ủi quần/áo nỉ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/29435486/pexels-photo-29435486/free-photo-of-elegant-woman-in-traditional-ao-dai-attire.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 126;  -- Giặt ủi áo dài
+UPDATE service SET image_url = 'https://images.pexels.com/photos/31842963/pexels-photo-31842963/free-photo-of-colorful-assortment-of-pants-on-hangers.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 127;  -- Giặt ủi quần âu
+UPDATE service SET image_url = 'https://images.pexels.com/photos/20428090/pexels-photo-20428090/free-photo-of-suit-hanging-on-door.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 128;  -- Giặt ủi vest
+UPDATE service SET image_url = 'https://images.pexels.com/photos/30569741/pexels-photo-30569741/free-photo-of-stack-of-folded-sweaters-on-white-background.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 129;  -- Giặt ủi áo len
+UPDATE service SET image_url = 'https://images.pexels.com/photos/31842963/pexels-photo-31842963/free-photo-of-colorful-assortment-of-pants-on-hangers.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 130;  -- Giặt ủi quần dài
+UPDATE service SET image_url = 'https://images.pexels.com/photos/16625625/pexels-photo-16625625/free-photo-of-wedding-dress-hanging-over-curtain.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 131;  -- Giặt ủi váy cưới
+UPDATE service SET image_url = 'https://images.pexels.com/photos/28576622/pexels-photo-28576622/free-photo-of-minimalist-white-shirt-hanging-on-hanger.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 132;  -- Giặt ủi áo sơ mi
+UPDATE service SET image_url = 'https://images.pexels.com/photos/4271569/pexels-photo-4271569.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 133;  -- Giặt ủi chân váy
+UPDATE service SET image_url = 'https://images.pexels.com/photos/8463179/pexels-photo-8463179.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 134;  -- Giặt ủi áo khoác
+UPDATE service SET image_url = 'https://images.pexels.com/photos/28576619/pexels-photo-28576619/free-photo-of-freshly-ironed-clothes-on-board-with-steam-iron.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 135;  -- Ủi đồ bộ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/28576622/pexels-photo-28576622/free-photo-of-minimalist-white-shirt-hanging-on-hanger.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 136;  -- Ủi áo sơ mi
+UPDATE service SET image_url = 'https://images.pexels.com/photos/31842963/pexels-photo-31842963/free-photo-of-colorful-assortment-of-pants-on-hangers.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 137;  -- Ủi quần âu
+UPDATE service SET image_url = 'https://images.pexels.com/photos/20428090/pexels-photo-20428090/free-photo-of-suit-hanging-on-door.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 138;  -- Ủi vest
+UPDATE service SET image_url = 'https://images.pexels.com/photos/8463179/pexels-photo-8463179.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 139;  -- Ủi áo khoác
+UPDATE service SET image_url = 'https://images.pexels.com/photos/26956136/pexels-photo-26956136/free-photo-of-mesh-baseball-cap.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 140;  -- Ủi mũ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/19814912/pexels-photo-19814912/free-photo-of-folded-crochet-scarf.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 141;  -- Ủi khăn choàng
+UPDATE service SET image_url = 'https://images.pexels.com/photos/6833654/pexels-photo-6833654.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 142;  -- Ủi váy
+UPDATE service SET image_url = 'https://images.pexels.com/photos/4271569/pexels-photo-4271569.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 143;  -- Ủi chân váy
+UPDATE service SET image_url = 'https://images.pexels.com/photos/29435486/pexels-photo-29435486/free-photo-of-elegant-woman-in-traditional-ao-dai-attire.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 144;  -- Ủi áo dài
+UPDATE service SET image_url = 'https://images.pexels.com/photos/12555806/pexels-photo-12555806.png?auto=compress&cs=tinysrgb&w=600' WHERE id = 145;  -- Ủi quần/áo nỉ
+UPDATE service SET image_url = 'https://images.pexels.com/photos/30710089/pexels-photo-30710089/free-photo-of-colorful-assorted-men-s-shorts-in-various-styles.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 146;  -- Ủi quần ngắn
+UPDATE service SET image_url = 'https://images.pexels.com/photos/31842963/pexels-photo-31842963/free-photo-of-colorful-assortment-of-pants-on-hangers.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 147;  -- Ủi quần dài
+UPDATE service SET image_url = 'https://images.pexels.com/photos/20763273/pexels-photo-20763273/free-photo-of-folded-polo-shirt.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 148;  -- Ủi áo polo
+UPDATE service SET image_url = 'https://images.pexels.com/photos/16625625/pexels-photo-16625625/free-photo-of-wedding-dress-hanging-over-curtain.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 149;  -- Ủi váy cưới
+UPDATE service SET image_url = 'https://images.pexels.com/photos/30569741/pexels-photo-30569741/free-photo-of-stack-of-folded-sweaters-on-white-background.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 150;  -- Ủi áo len
