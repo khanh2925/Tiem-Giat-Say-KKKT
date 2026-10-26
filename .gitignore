@@ -4,6 +4,8 @@ target/
 .DS_Store
 .env
 
+# Local tooling and generated deliverables
+outputs/
+
 
 # File nháp, không đẩy lên GitHub
-Claude outputs/
