@@ -1,7 +1,13 @@
 package vn.edu.iuh.tiemgiatsaykkkt.entities;
 
 import jakarta.persistence.*;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+@Getter
+@Setter
+@NoArgsConstructor
 @Entity
 public class Address {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -10,47 +16,4 @@ public class Address {
     private Boolean isDefault;
     @ManyToOne private Customer customer;
     @ManyToOne private DeliveryArea deliveryArea;
-
-    public Address() {
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public void setId(Long id) {
-        this.id = id;
-    }
-
-    public String getAddress() {
-        return address;
-    }
-
-    public void setAddress(String address) {
-        this.address = address;
-    }
-
-    public Boolean getIsDefault() {
-        return isDefault;
-    }
-
-    public void setIsDefault(Boolean isDefault) {
-        this.isDefault = isDefault;
-    }
-
-    public Customer getCustomer() {
-        return customer;
-    }
-
-    public void setCustomer(Customer customer) {
-        this.customer = customer;
-    }
-
-    public DeliveryArea getDeliveryArea() {
-        return deliveryArea;
-    }
-
-    public void setDeliveryArea(DeliveryArea deliveryArea) {
-        this.deliveryArea = deliveryArea;
-    }
 }
