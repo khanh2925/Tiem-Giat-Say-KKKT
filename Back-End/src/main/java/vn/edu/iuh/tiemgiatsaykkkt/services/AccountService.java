@@ -30,11 +30,12 @@ public class AccountService {
         if (userRepository.existsByEmailIgnoreCase(request.getEmail().trim())) {
             throw new IllegalArgumentException("Email đã được sử dụng");
         }
+        String phoneNumber = validatePhoneNumber(request.getPhoneNumber(), null);
         Customer user = new Customer();
         user.setEmail(request.getEmail().trim());
         user.setPassword(request.getPassword());
         user.setName(request.getName().trim());
-        user.setPhoneNumber(request.getPhoneNumber());
+        user.setPhoneNumber(phoneNumber);
         user.setDateOfBirth(request.getDateOfBirth());
         user.setActive(true);
         return toResponse(customerRepository.save(user));
@@ -58,7 +59,9 @@ public class AccountService {
             user.setPassword(request.getPassword());
         }
         if (request.getName() != null && !request.getName().isBlank()) user.setName(request.getName().trim());
-        if (request.getPhoneNumber() != null) user.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) {
+            user.setPhoneNumber(validatePhoneNumber(request.getPhoneNumber(), id));
+        }
         if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
         return toResponse(userRepository.save(user));
     }
@@ -77,5 +80,15 @@ public class AccountService {
 
     private void require(String value, String field) {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống");
+    }
+
+    private String validatePhoneNumber(String phoneNumber, Long currentUserId) {
+        require(phoneNumber, "Số điện thoại");
+        String normalized = phoneNumber.trim();
+        boolean alreadyUsed = currentUserId == null
+                ? userRepository.existsByPhoneNumber(normalized)
+                : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);
+        if (alreadyUsed) throw new IllegalArgumentException("Số điện thoại đã được sử dụng");
+        return normalized;
     }
 }

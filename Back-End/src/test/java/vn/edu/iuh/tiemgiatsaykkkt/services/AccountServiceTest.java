@@ -1,0 +1,95 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.RegisterRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.any;
+
+import java.util.Optional;
+
+@ExtendWith(MockitoExtension.class)
+class AccountServiceTest {
+    @Mock private UserRepository userRepository;
+    @Mock private CustomerRepository customerRepository;
+    @InjectMocks private AccountService accountService;
+
+    @Test
+    void registerRequiresPhoneNumber() {
+        RegisterRequest request = validRequest();
+        request.setPhoneNumber(" ");
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class, () -> accountService.register(request));
+
+        assertEquals("Số điện thoại không được để trống", exception.getMessage());
+    }
+
+    @Test
+    void registerRejectsDuplicatePhoneNumber() {
+        RegisterRequest request = validRequest();
+        when(userRepository.existsByPhoneNumber("0909000000")).thenReturn(true);
+
+        IllegalArgumentException exception = assertThrows(
+                IllegalArgumentException.class, () -> accountService.register(request));
+
+        assertEquals("Số điện thoại đã được sử dụng", exception.getMessage());
+    }
+
+    @Test
+    void registerRequiresPhoneWhenFieldIsOmitted() {
+        RegisterRequest request = validRequest();
+        request.setPhoneNumber(null);
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(request));
+    }
+
+    @Test
+    void registerTrimsPhoneNumberBeforeSaving() {
+        RegisterRequest request = validRequest();
+        request.setPhoneNumber(" 0909000000 ");
+        when(customerRepository.save(any(Customer.class))).thenAnswer(call -> call.getArgument(0));
+        assertEquals("0909000000", accountService.register(request).getPhoneNumber());
+    }
+
+    @Test
+    void profileMayKeepItsOwnPhoneNumber() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        customer.setPhoneNumber("0909000000");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(userRepository.save(customer)).thenReturn(customer);
+        ProfileUpdateRequest request = new ProfileUpdateRequest();
+        request.setPhoneNumber("0909000000");
+        assertEquals("0909000000", accountService.updateProfile(1L, request).getPhoneNumber());
+    }
+
+    @Test
+    void profileRejectsAnotherUsersPhoneNumber() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(userRepository.existsByPhoneNumberAndIdNot("0909000000", 1L)).thenReturn(true);
+        ProfileUpdateRequest request = new ProfileUpdateRequest();
+        request.setPhoneNumber("0909000000");
+        assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, request));
+    }
+
+    private RegisterRequest validRequest() {
+        RegisterRequest request = new RegisterRequest();
+        request.setEmail("new@example.com");
+        request.setPassword("123456");
+        request.setName("Khách mới");
+        request.setPhoneNumber("0909000000");
+        return request;
+    }
+}

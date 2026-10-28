@@ -9,6 +9,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.AddressResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Address;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.AddressRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAreaRepository;
@@ -50,7 +51,7 @@ public class CustomerService {
 
     @Transactional
     public AccountResponse create(CustomerRequest request) {
-        validateNew(request.getEmail(), request.getPassword(), request.getName());
+        validateNew(request.getEmail(), request.getPassword(), request.getName(), request.getPhoneNumber());
         Customer customer = new Customer();
         copy(request, customer);
         customer.setActive(request.getActive() == null || request.getActive());
@@ -65,6 +66,7 @@ public class CustomerService {
                 && userRepository.existsByEmailIgnoreCase(request.getEmail())) {
             throw new IllegalArgumentException("Email đã được sử dụng");
         }
+        if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
         copy(request, customer);
         if (request.getActive() != null) customer.setActive(request.getActive());
         return toResponse(customerRepository.save(customer));
@@ -94,11 +96,13 @@ public class CustomerService {
         address.setCustomer(customer);
         address.setAddress(request.getAddress().trim());
         address.setIsDefault(Boolean.TRUE.equals(request.getIsDefault()));
-        if (request.getDeliveryAreaId() != null) {
-            DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khu vực giao nhận"));
-            address.setDeliveryArea(area);
-        }
+        if (request.getDeliveryAreaId() == null)
+            throw new IllegalArgumentException("Phường giao nhận là bắt buộc");
+        DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khu vực giao nhận"));
+        if (!area.getIsActive())
+            throw new IllegalArgumentException("Khu vực " + area.getName() + " đang tạm ngưng phục vụ");
+        address.setDeliveryArea(area);
         if (address.getIsDefault()) clearDefault(customerId);
         return toAddressResponse(addressRepository.save(address));
     }
@@ -112,24 +116,26 @@ public class CustomerService {
     }
 
     private Customer ensureCustomer(Long id) {
-        return customerRepository.findById(id).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng id = " + id));
+        return customerRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy khách hàng id = " + id));
     }
 
     private void clearDefault(Long customerId) {
         addressRepository.findByCustomerId(customerId).forEach(a -> { a.setIsDefault(false); addressRepository.save(a); });
     }
 
-    private void validateNew(String email, String password, String name) {
+    private void validateNew(String email, String password, String name, String phoneNumber) {
         if (email == null || email.isBlank() || password == null || password.isBlank() || name == null || name.isBlank())
             throw new IllegalArgumentException("Email, mật khẩu và họ tên là bắt buộc");
         if (userRepository.existsByEmailIgnoreCase(email.trim())) throw new IllegalArgumentException("Email đã được sử dụng");
+        validatePhoneNumber(phoneNumber, null);
     }
 
     private void copy(CustomerRequest request, Customer customer) {
         if (request.getEmail() != null) customer.setEmail(request.getEmail().trim());
         if (request.getPassword() != null && !request.getPassword().isBlank()) customer.setPassword(request.getPassword());
         if (request.getName() != null) customer.setName(request.getName().trim());
-        if (request.getPhoneNumber() != null) customer.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) customer.setPhoneNumber(request.getPhoneNumber().trim());
         if (request.getDateOfBirth() != null) customer.setDateOfBirth(request.getDateOfBirth());
     }
 
@@ -147,5 +153,15 @@ public class CustomerService {
             response.setDeliveryAreaName(address.getDeliveryArea().getName());
         }
         return response;
+    }
+
+    private void validatePhoneNumber(String phoneNumber, Long currentUserId) {
+        if (phoneNumber == null || phoneNumber.isBlank())
+            throw new IllegalArgumentException("Số điện thoại là bắt buộc");
+        String normalized = phoneNumber.trim();
+        boolean alreadyUsed = currentUserId == null
+                ? userRepository.existsByPhoneNumber(normalized)
+                : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);
+        if (alreadyUsed) throw new IllegalArgumentException("Số điện thoại đã được sử dụng");
     }
 }

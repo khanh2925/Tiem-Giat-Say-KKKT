@@ -2,6 +2,8 @@ package vn.edu.iuh.tiemgiatsaykkkt.dtos.response;
 
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class ReportSummaryResponse {
@@ -13,7 +15,10 @@ public class ReportSummaryResponse {
     private long activeCustomers;
     private double revenue;
     private Map<String, Long> ordersByStatus = new LinkedHashMap<>();
-    private Map<String, Double> revenueByService = new LinkedHashMap<>();
+    private Map<String, Double> serviceQuantities = new LinkedHashMap<>();
+    private String mostUsedService;
+    private double mostUsedServiceQuantity;
+    private List<ShipperDeliverySummaryResponse> shipperDeliverySummaries = new ArrayList<>();
 
     public LocalDate getFrom() { return from; }
     public void setFrom(LocalDate from) { this.from = from; }
@@ -31,6 +36,12 @@ public class ReportSummaryResponse {
     public void setRevenue(double revenue) { this.revenue = revenue; }
     public Map<String, Long> getOrdersByStatus() { return ordersByStatus; }
     public void setOrdersByStatus(Map<String, Long> ordersByStatus) { this.ordersByStatus = ordersByStatus; }
-    public Map<String, Double> getRevenueByService() { return revenueByService; }
-    public void setRevenueByService(Map<String, Double> revenueByService) { this.revenueByService = revenueByService; }
+    public Map<String, Double> getServiceQuantities() { return serviceQuantities; }
+    public void setServiceQuantities(Map<String, Double> serviceQuantities) { this.serviceQuantities = serviceQuantities; }
+    public String getMostUsedService() { return mostUsedService; }
+    public void setMostUsedService(String mostUsedService) { this.mostUsedService = mostUsedService; }
+    public double getMostUsedServiceQuantity() { return mostUsedServiceQuantity; }
+    public void setMostUsedServiceQuantity(double mostUsedServiceQuantity) { this.mostUsedServiceQuantity = mostUsedServiceQuantity; }
+    public List<ShipperDeliverySummaryResponse> getShipperDeliverySummaries() { return shipperDeliverySummaries; }
+    public void setShipperDeliverySummaries(List<ShipperDeliverySummaryResponse> shipperDeliverySummaries) { this.shipperDeliverySummaries = shipperDeliverySummaries; }
 }
