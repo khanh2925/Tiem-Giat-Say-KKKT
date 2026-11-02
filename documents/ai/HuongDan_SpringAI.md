@@ -1,0 +1,127 @@
+# Phần Spring AI của đồ án KKKT: cách chạy, ai làm gì, trả lời cô thế nào
+
+> Bài thuyết trình chương 7. Cô hỏi **từng người phần mình làm**, phải chỉ được **vị trí cấu hình**, giải thích **mục đích từng trường dữ liệu**, và **demo trực tiếp**, không cần slide.
+
+## 1. Chạy lần đầu (ai cũng phải làm được)
+
+1. `git pull`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
+2. Kiểm tra MariaDB: HeidiSQL chạy `SELECT VERSION();`. Cần **11.7 trở lên** (vector lưu trong MariaDB). Thấp hơn thì xem mục 6.
+3. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key.
+4. IntelliJ: Run → Edit Configurations → Environment variables → thêm `GEMINI_API_KEY=<key của bạn>`. **Không** dán key vào `application.properties` (file này lên GitHub).
+5. Run app. Console phải có 2 dòng:
+   ```
+   [AI] Đã nạp 55 dịch vụ vào vector store.
+   [AI] Đã nạp 13 đoạn quy tắc vào vector store.
+   ```
+   HeidiSQL: `SELECT COUNT(*) FROM vector_store;` ra 68. Bảng này do Spring AI tự tạo.
+6. Mở http://localhost:8080/ai-demo.html để demo cả 3 phần.
+
+## 2. Vị trí cấu hình AI (cô hỏi là chỉ ngay)
+
+| Ở đâu | Có gì |
+|---|---|
+| `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
+| `application.properties` | model chat `gemini-2.5-flash`, model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEY}`, bảng `vector_store` tự tạo |
+| `configurations/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
+| `configurations/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
+| `ai/ServiceVectorLoader.java`, `ai/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
+| `resources/ai/quy-tac-tiem.md` | kiến thức tiệm cho RAG, mỗi mục `## ` là 1 đoạn |
+
+## 3. Ai làm gì, test ở đâu
+
+### Thanh: user tracking + gợi ý hot trend
+
+File: `enums/EventType`, `entities/UserEvent`, `repositories/UserEventRepository`, `services/UserEventService`, `controllers/UserEventController`, `dtos/request/UserEventRequest`, `dtos/response/ServiceEventCount`, `dtos/response/RecommendationResponse`. Thêm 1 dòng gọi `record(...)` trong `CartService.addItem` và `OrderService.saveOrder`.
+
+| Test | Gọi | Mong đợi |
+|---|---|---|
+| Ghi 1 lần xem | `POST /api/events` body `{"eventType":"VIEW_SERVICE","serviceId":2,"sessionId":"abc"}` | 201, có `id`, `createdAt` |
+| Ghi thêm giỏ qua API thật | `POST /api/carts/1/items` body `{"serviceId":2,"quantity":1}` | bảng `user_event` có thêm dòng ADD_TO_CART, customer_id = 1 |
+| Gợi ý | `GET /api/recommendations` | `trending` xếp theo `score`, `message` là 2–3 câu tiếng Việt |
+| Gợi ý có cá nhân hoá | `GET /api/recommendations?customerId=1` | thêm `customerHistory` của khách 1 |
+
+Trả lời cô:
+- **Thu thập gì?** Ba hành vi: xem dịch vụ, thêm giỏ, đặt hàng. Mỗi dòng ghi dịch vụ nào, khách nào (hoặc sessionId nếu chưa đăng nhập), lúc nào.
+- **created_at để làm gì?** Để chỉ đếm 7 ngày gần nhất và chứng minh xu hướng theo mùa. Không có updated_at vì sự kiện đã xảy ra thì không sửa.
+- **AI gợi ý thế nào?** SQL `GROUP BY` đếm số lần mỗi loại, Java cho điểm xem 1 / giỏ 3 / đặt 5, xếp hạng top 5. AI **không đếm**, AI chỉ nhận top 5 + lịch sử khách rồi viết 2–3 câu. Hỏi "sao biết nó đếm đúng" thì trả lời: con số từ `@Query`, mở HeidiSQL đếm lại được.
+- **sessionId?** Front-End sinh 1 chuỗi ngẫu nhiên lưu localStorage để gom hành vi khách chưa đăng nhập, giống client id của Google Analytics.
+
+### Khôi: vector database, tìm theo nghĩa
+
+File: `ai/ServiceVectorLoader`, `services/ServiceSearchService`, `controllers/ServiceSearchController`, `ai/tools/ServiceTools`, `dtos/response/ServiceSearchResponse`.
+
+| Test | Gọi | Mong đợi |
+|---|---|---|
+| Tìm theo nghĩa | `GET /api/services/search?q=áo dính mực` | có "Tẩy đồ", score cao nhất |
+| Lệch chữ hoàn toàn | `GET /api/services/search?q=đồ đi tiệc cưới` | "Giặt ủi vest", "Giặt ủi váy cưới" |
+| Không liên quan | `GET /api/services/search?q=bán xe máy` | `[]` hoặc score thấp |
+
+Trả lời cô:
+- **Embedding là gì?** Model đổi một đoạn chữ thành dãy 768 số (vector). Hai đoạn gần nghĩa thì hai dãy số gần nhau. "Áo dính mực" và "Tẩy đồ, làm sạch vết bẩn" không chung chữ nào nhưng vector gần nhau.
+- **Vector database ở đâu?** Bảng `vector_store` trong MariaDB, cột `embedding` kiểu VECTOR(768), so bằng cosine similarity. `vectorStore.add()` gọi Gemini embedding rồi INSERT; `similaritySearch()` đổi câu hỏi thành vector rồi `ORDER BY` khoảng cách.
+- **Nạp lúc nào?** `ServiceVectorLoader` chạy mỗi lần khởi động app (ApplicationRunner), xoá bản cũ theo id `svc-<id>` rồi nạp lại, nên không nhân đôi.
+
+### Kha: RAG quy tắc tiệm + tool giao nhận, khuyến mãi + trí nhớ chat
+
+File: `resources/ai/quy-tac-tiem.md`, `ai/RuleVectorLoader`, `configurations/ChatMemoryConfig`, `ai/tools/DeliveryTools`, `repositories/PromotionRepository`.
+
+| Test (qua `POST /api/chat`) | Mong đợi |
+|---|---|
+| "Giao hụt 2 lần thì sao?" | trả lời đúng: tiệm không giao nữa, đồ để tại tiệm, khách tự tới lấy (lấy từ đoạn "Giao không thành công") |
+| gửi tiếp cùng `sessionId`: "Vậy giao về Phường 3 phí bao nhiêu?" | gọi tool `phiShip` → 20.000 đ/lượt, 2 lượt 40.000 đ; bot hiểu "vậy" nhờ trí nhớ |
+| "Có khuyến mãi gì không?" | gọi tool `maKhuyenMai` → "Giặt từ 10 kg giảm 10%" |
+| "Ship tới Quận 1 được không?" | Quận 1 tạm ngưng → liệt kê khu vực đang giao |
+
+Trả lời cô:
+- **RAG là gì?** Retrieval-Augmented Generation: trước khi hỏi Gemini, tìm trong vector store 4 đoạn gần nghĩa nhất rồi dán vào prompt làm "thông tin tham khảo". Bot trả lời theo tài liệu tiệm, không bịa. `QuestionAnswerAdvisor` làm việc này tự động.
+- **Advisor là gì?** Lớp chặn giữa, chạy trước/sau mỗi lần gọi model: `MessageChatMemoryAdvisor` thêm lịch sử chat, `QuestionAnswerAdvisor` thêm tài liệu.
+- **Trí nhớ lưu ở đâu?** RAM (`InMemoryChatMemoryRepository`), 20 tin gần nhất mỗi `conversationId`. Tắt app là mất, đủ cho demo; muốn lưu DB thì đổi repository.
+
+### Khánh: cấu hình chung, chatbot, tool đơn hàng, trang demo
+
+File: `pom.xml`, `application.properties`, `configurations/AiConfig`, `services/ChatService`, `controllers/ChatController`, `ai/tools/OrderTools`, `dtos/request/ChatRequest`, `dtos/response/ChatResponse`, `static/ai-demo.html`.
+
+| Test (qua `POST /api/chat`) | Mong đợi |
+|---|---|
+| "Áo vest của tôi dính mực, giặt hết bao nhiêu, mấy ngày xong?" | gọi `timDichVu` → Giặt ủi vest 120.000 đ + Tẩy đồ 20.000 đ, 3 ngày |
+| `customerId: 1` + "Đơn của tôi tới đâu rồi?" | gọi `donCuaToi`, chỉ ra đơn của khách 1 |
+| "Đơn số 3 sao rồi?" | gọi `traCuuDon(3)` → đang giặt, 95.000 đ |
+| "Hôm nay thời tiết sao?" | từ chối lịch sự (system prompt giới hạn) |
+
+Trả lời cô:
+- **Tool calling là gì?** Khai báo hàm Java bằng `@Tool(description=...)`. Gemini đọc mô tả, khi cần số liệu nó yêu cầu gọi hàm, Spring AI chạy hàm, trả kết quả cho Gemini viết câu trả lời. Giá và trạng thái đơn vì thế là số thật trong DB.
+- **Sao khách không xem được đơn người khác?** `customerId` do server đặt vào `toolContext`, tool `donCuaToi` đọc từ đó, khách không gửi được id người khác qua câu chat.
+- **System prompt?** Trong `AiConfig`, là "luật" cố định gửi kèm mọi câu hỏi: chỉ nói về tiệm, giá phải lấy từ tool, không biết thì nói không biết.
+
+## 4. Kịch bản demo (8–10 phút)
+
+1. Khánh: mở 4 chỗ cấu hình, HeidiSQL `SELECT COUNT(*) FROM vector_store`.
+2. Thanh: trang demo, cả nhóm bấm "Giặt chăn" vài lần → HeidiSQL `SELECT * FROM user_event` → "Xem gợi ý": chăn lên top + câu AI.
+3. Khôi: gõ "áo dính mực" → Tẩy đồ; "đồ đi tiệc cưới" → vest, váy cưới.
+4. Kha: hỏi "Giao hụt 2 lần thì sao?" rồi "Vậy Phường 3 phí bao nhiêu?".
+5. Khánh: "Vest dính mực giá sao?", chọn khách 1 hỏi "Đơn của tôi tới đâu rồi?", rồi "Hôm nay thời tiết sao?".
+6. Chốt: console IntelliJ thấy log tool được gọi.
+
+Chuẩn bị: câu hỏi có sẵn trên trang demo, chạy thử ở nhà bằng 4G.
+
+## 5. Mục đích từng trường của `user_event` (cô sẽ hỏi)
+
+| Trường | Để làm gì |
+|---|---|
+| `event_type` | phân biệt xem / thêm giỏ / đặt, cho điểm khác nhau |
+| `service_id` | hành vi rơi vào dịch vụ nào, gợi ý theo dịch vụ |
+| `customer_id` (null được) | cá nhân hoá cho khách đã đăng nhập |
+| `session_id` | gom hành vi khách chưa đăng nhập |
+| `created_at` | chỉ đếm 7 ngày gần nhất, chứng minh theo mùa |
+| không có `updated_at` | sự kiện không bao giờ sửa |
+
+## 6. Nếu gặp lỗi
+
+| Lỗi | Sửa |
+|---|---|
+| App không lên, báo `VECTOR` không hiểu | MariaDB dưới 11.7. Cài MariaDB mới (brew/installer), hoặc tạm đổi sang `SimpleVectorStore`: bỏ dependency `starter-vector-store-mariadb`, thêm bean `SimpleVectorStore.builder(embeddingModel).build()` trong `AiConfig` |
+| 401 / API key invalid | chưa đặt `GEMINI_API_KEY` trong Run Configuration, hoặc key sai |
+| 404 model not found | tên model đã đổi; vào https://ai.google.dev/gemini-api/docs/models xem tên hiện tại, sửa 2 dòng model trong properties |
+| `dimensions` không khớp | `spring.ai.vectorstore.mariadb.dimensions` phải bằng `embedding.text.options.dimensions` (768). Đổi số thì `DROP TABLE vector_store` rồi chạy lại |
+| Bot trả lời tiếng Anh / bịa giá | sửa `SYSTEM_PROMPT` trong `AiConfig`, hạ `temperature` |
+| Lần đầu chạy chậm 10–20 giây | đang gọi embedding cho 68 đoạn, bình thường |

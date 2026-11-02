@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KKKT AI demo</title>
+<style>
+  :root { --ink: #1f2a24; --muted: #5f6b65; --rule: #d9ddd9; --paper: #f7f6f1; --tile: #edeee6; --green: #1f5e3f; --peach: #f3b27a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--paper); line-height: 1.5; }
+  header { padding: 20px 24px; border-bottom: 1px solid var(--rule); display: flex; gap: 24px; align-items: center; flex-wrap: wrap; }
+  header h1 { margin: 0; font-size: 22px; }
+  header label { color: var(--muted); font-size: 14px; }
+  select, input, button, textarea { font: inherit; }
+  select, input { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; }
+  button { padding: 8px 14px; border: 1px solid var(--ink); border-radius: 8px; background: #fff; cursor: pointer; }
+  button.primary { background: var(--peach); border-color: var(--peach); }
+  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
+  section { background: #fff; border: 1px solid var(--rule); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 420px; }
+  section h2 { margin: 0; font-size: 18px; }
+  section p.hint { margin: 0; color: var(--muted); font-size: 13px; }
+  .svc { display: grid; grid-template-columns: 1fr auto auto; gap: 6px 10px; align-items: center; font-size: 14px; }
+  .svc span { padding: 4px 0; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--rule); }
+  td.num, th.num { text-align: right; }
+  .msg { padding: 10px 12px; border-radius: 10px; background: var(--tile); font-size: 14px; white-space: pre-wrap; }
+  .chat { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; max-height: 420px; }
+  .chat .me { align-self: flex-end; background: var(--green); color: #fff; }
+  .chat .bot { align-self: flex-start; }
+  .row { display: flex; gap: 8px; }
+  .row input { flex: 1; }
+  .quick { display: flex; flex-wrap: wrap; gap: 6px; }
+  .quick button { font-size: 13px; padding: 5px 10px; }
+  .log { font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Tiệm giặt sấy KKKT, demo Spring AI</h1>
+  <label>Khách đang đăng nhập:
+    <select id="customer">
+      <option value="">Chưa đăng nhập (khách vãng lai)</option>
+      <option value="1">1, Nguyễn Văn An</option>
+      <option value="2">2, Trần Thị Bình</option>
+      <option value="6">6, Lê Minh Chi</option>
+    </select>
+  </label>
+  <span class="log" id="session"></span>
+</header>
+
+<main>
+  <section>
+    <h2>1. User tracking, gợi ý hot trend (Thanh)</h2>
+    <p class="hint">Bấm "Xem" hoặc "Thêm giỏ" vài lần, mỗi cú bấm là một dòng trong bảng user_event. Rồi bấm "Xem gợi ý".</p>
+    <div class="svc" id="services"></div>
+    <div class="row"><button class="primary" onclick="recommend()">Xem gợi ý</button><span class="log" id="evlog"></span></div>
+    <table id="trend"><thead><tr><th>Dịch vụ</th><th class="num">Xem</th><th class="num">Giỏ</th><th class="num">Đặt</th><th class="num">Điểm</th></tr></thead><tbody></tbody></table>
+    <div class="msg" id="recmsg">Chưa có gợi ý.</div>
+  </section>
+
+  <section>
+    <h2>2. Vector database, tìm dịch vụ theo nghĩa (Khôi)</h2>
+    <p class="hint">Gõ mô tả đồ, không cần đúng tên dịch vụ. Điểm càng gần 1 càng giống nghĩa.</p>
+    <div class="row"><input id="q" placeholder="VD: áo dính mực, đồ đi tiệc cưới, chăn lông"><button class="primary" onclick="search()">Tìm</button></div>
+    <div class="quick">
+      <button onclick="q('áo dính mực')">áo dính mực</button>
+      <button onclick="q('đồ đi tiệc cưới')">đồ đi tiệc cưới</button>
+      <button onclick="q('mền dày mùa lạnh')">mền dày mùa lạnh</button>
+      <button onclick="q('giày đá banh')">giày đá banh</button>
+    </div>
+    <table id="found"><thead><tr><th>Dịch vụ</th><th>Nhóm</th><th class="num">Giá</th><th class="num">Điểm</th></tr></thead><tbody></tbody></table>
+  </section>
+
+  <section>
+    <h2>3. Chatbot hỏi đáp (Kha + Khánh)</h2>
+    <p class="hint">RAG quy tắc tiệm + trí nhớ hội thoại + tool đơn hàng, dịch vụ, phí ship, khuyến mãi.</p>
+    <div class="chat" id="chat"></div>
+    <div class="quick">
+      <button onclick="ask('Giao hụt 2 lần thì sao?')">Giao hụt 2 lần thì sao?</button>
+      <button onclick="ask('Vậy giao về Phường 3 phí bao nhiêu?')">Vậy Phường 3 phí bao nhiêu?</button>
+      <button onclick="ask('Áo vest của tôi dính mực, giặt hết bao nhiêu, mấy ngày xong?')">Vest dính mực giá sao?</button>
+      <button onclick="ask('Đơn của tôi tới đâu rồi?')">Đơn của tôi tới đâu rồi?</button>
+      <button onclick="ask('Có khuyến mãi gì không?')">Có khuyến mãi gì không?</button>
+      <button onclick="ask('Hôm nay thời tiết sao?')">Hôm nay thời tiết sao?</button>
+    </div>
+    <div class="row"><input id="chatin" placeholder="Nhập câu hỏi" onkeydown="if(event.key==='Enter') send()"><button class="primary" onclick="send()">Gửi</button><button onclick="newChat()">Chat mới</button></div>
+  </section>
+</main>
+
+<script>
+// sessionId cho khách chưa đăng nhập: sinh 1 lần, giữ trong localStorage (giống Google Analytics client id)
+let sessionId = localStorage.getItem('kkkt_session');
+if (!sessionId) { sessionId = 's-' + Math.random().toString(36).slice(2, 10); localStorage.setItem('kkkt_session', sessionId); }
+document.getElementById('session').textContent = 'sessionId: ' + sessionId;
+let chatSession = null;
+
+const SERVICES = [[1, 'Giặt sấy thường'], [2, 'Giặt chăn mền'], [3, 'Giặt hấp áo vest'], [109, 'Giặt chăn'], [128, 'Giặt ủi vest'], [117, 'Tẩy đồ'], [104, 'Giặt giày thể thao']];
+const box = document.getElementById('services');
+for (const [id, name] of SERVICES) {
+  box.insertAdjacentHTML('beforeend', `<span>${name}</span><button onclick="track('VIEW_SERVICE', ${id}, '${name}')">Xem</button><button onclick="track('ADD_TO_CART', ${id}, '${name}')">Thêm giỏ</button>`);
+}
+function customerId() { const v = document.getElementById('customer').value; return v ? Number(v) : null; }
+
+async function track(type, serviceId, name) {
+  const r = await fetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ eventType: type, serviceId, customerId: customerId(), sessionId }) });
+  document.getElementById('evlog').textContent = r.ok ? `Đã ghi ${type} cho "${name}"` : 'Lỗi ' + r.status;
+}
+
+async function recommend() {
+  document.getElementById('recmsg').textContent = 'Đang hỏi AI...';
+  const url = '/api/recommendations' + (customerId() ? '?customerId=' + customerId() : '');
+  const data = await (await fetch(url)).json();
+  const tb = document.querySelector('#trend tbody'); tb.innerHTML = '';
+  for (const t of data.trending) tb.insertAdjacentHTML('beforeend', `<tr><td>${t.serviceName}</td><td class="num">${t.views}</td><td class="num">${t.addToCarts}</td><td class="num">${t.orders}</td><td class="num"><b>${t.score}</b></td></tr>`);
+  document.getElementById('recmsg').textContent = data.message + (data.customerHistory.length ? '\n\nLịch sử khách: ' + data.customerHistory.join(', ') : '');
+}
+
+function q(text) { document.getElementById('q').value = text; search(); }
+async function search() {
+  const text = document.getElementById('q').value.trim(); if (!text) return;
+  const data = await (await fetch('/api/services/search?q=' + encodeURIComponent(text))).json();
+  const tb = document.querySelector('#found tbody'); tb.innerHTML = '';
+  if (!data.length) tb.innerHTML = '<tr><td colspan="4">Không có dịch vụ nào gần nghĩa.</td></tr>';
+  for (const s of data) tb.insertAdjacentHTML('beforeend', `<tr><td>${s.name}</td><td>${s.category ?? ''}</td><td class="num">${s.price.toLocaleString('vi-VN')} đ/${s.unit}</td><td class="num">${s.score.toFixed(2)}</td></tr>`);
+}
+
+function addMsg(text, who) { const c = document.getElementById('chat'); c.insertAdjacentHTML('beforeend', `<div class="msg ${who}">${text.replace(/</g, '&lt;')}</div>`); c.scrollTop = c.scrollHeight; }
+function ask(text) { document.getElementById('chatin').value = text; send(); }
+function newChat() { chatSession = null; document.getElementById('chat').innerHTML = ''; }
+async function send() {
+  const input = document.getElementById('chatin'); const text = input.value.trim(); if (!text) return;
+  input.value = ''; addMsg(text, 'me'); addMsg('…', 'bot');
+  const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: text, sessionId: chatSession, customerId: customerId() }) });
+  const last = document.querySelector('#chat .bot:last-child');
+  if (!r.ok) { last.textContent = 'Lỗi ' + r.status + ': ' + await r.text(); return; }
+  const data = await r.json(); chatSession = data.sessionId; last.textContent = data.answer;
+}
+</script>
+</body>
+</html>
