@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
 import org.springframework.stereotype.Service;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CartItemRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.CartItemResponse;
@@ -21,11 +22,14 @@ public class CartService {
     private final CartDetailRepository detailRepository;
     private final CustomerRepository customerRepository;
     private final ServiceRepository serviceRepository;
+    private final UserEventService userEventService;   // user tracking (phần Thanh)
 
     public CartService(CartRepository cartRepository, CartDetailRepository detailRepository,
-                       CustomerRepository customerRepository, ServiceRepository serviceRepository) {
+                       CustomerRepository customerRepository, ServiceRepository serviceRepository,
+                       UserEventService userEventService) {
         this.cartRepository = cartRepository; this.detailRepository = detailRepository;
         this.customerRepository = customerRepository; this.serviceRepository = serviceRepository;
+        this.userEventService = userEventService;
     }
 
     @Transactional
@@ -48,6 +52,7 @@ public class CartService {
             CartDetail created = new CartDetail(); created.setCart(cart); created.setService(service); created.setQuantity(0); return created;
         });
         detail.setQuantity(detail.getQuantity() + request.getQuantity()); detailRepository.save(detail);
+        userEventService.record(EventType.ADD_TO_CART, service.getId(), customerId, null);   // ghi hành vi thêm giỏ
         return toResponse(cart);
     }
 

@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 
@@ -33,6 +34,7 @@ public class OrderService {
     private final CustomerRepository customerRepository;
     private final EmployeeRepository employeeRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
+    private final UserEventService userEventService;   // user tracking (phần Thanh)
 
     public OrderService(OrderRepository orderRepository,
                         OrderDetailRepository orderDetailRepository,
@@ -41,7 +43,8 @@ public class OrderService {
                         ServiceRepository serviceRepository,
                         CustomerRepository customerRepository,
                         EmployeeRepository employeeRepository,
-                        DeliveryAreaRepository deliveryAreaRepository) {
+                        DeliveryAreaRepository deliveryAreaRepository,
+                        UserEventService userEventService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
         this.orderImageRepository = orderImageRepository;
@@ -50,6 +53,7 @@ public class OrderService {
         this.customerRepository = customerRepository;
         this.employeeRepository = employeeRepository;
         this.deliveryAreaRepository = deliveryAreaRepository;
+        this.userEventService = userEventService;
     }
 
     // ===================== XEM ĐƠN =====================
@@ -337,6 +341,8 @@ public class OrderService {
             detail.setUnitPrice(service.getPrice());   // lưu giá tại thời điểm đặt
             detail.setItemCondition(item.getItemCondition());
             details.add(orderDetailRepository.save(detail));
+            // ghi hành vi đặt dịch vụ (user tracking, phần Thanh); khách vãng lai thì customerId = null
+            userEventService.record(EventType.ORDER, service.getId(), order.getCustomer() == null ? null : order.getCustomer().getId(), null);
         }
 
         order.setOrderDetails(details);
