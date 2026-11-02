@@ -1,0 +1,75 @@
+package vn.edu.iuh.tiemgiatsaykkkt.ai;
+
+import org.springframework.ai.document.Document;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.stereotype.Component;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Nạp 56 dịch vụ vào vector database lúc app khởi động (phần Khôi).
+ *
+ * Mỗi dịch vụ -> 1 Document gồm 1 đoạn chữ mô tả + metadata (serviceId, type=service).
+ * vectorStore.add() tự gọi embedding model của Gemini để đổi đoạn chữ thành vector 768 số
+ * rồi INSERT vào bảng vector_store của MariaDB. Sau đó khách gõ "áo dính mực" vẫn tìm ra "Tẩy đồ"
+ * vì so bằng nghĩa (cosine similarity), không so bằng chữ.
+ *
+ * Document có id cố định "svc-<id>" nên chạy app nhiều lần không bị nhân đôi: xoá rồi nạp lại.
+ */
+@Component
+public class ServiceVectorLoader implements ApplicationRunner {
+
+    private final ServiceRepository serviceRepository;
+    private final VectorStore vectorStore;
+
+    public ServiceVectorLoader(ServiceRepository serviceRepository, VectorStore vectorStore) {
+        this.serviceRepository = serviceRepository;
+        this.vectorStore = vectorStore;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        List<vn.edu.iuh.tiemgiatsaykkkt.entities.Service> services = serviceRepository.findAll();
+        List<String> oldIds = new ArrayList<>();
+        List<Document> documents = new ArrayList<>();
+
+        for (vn.edu.iuh.tiemgiatsaykkkt.entities.Service s : services) {
+            if (s.getIsActive() == null || !s.getIsActive()) {
+                continue;   // dịch vụ tạm ngưng thì không cho tìm thấy
+            }
+            String id = "svc-" + s.getId();
+            oldIds.add(id);
+
+            String text = "Dịch vụ: " + s.getName()
+                    + ". Nhóm: " + (s.getCategory() == null ? "khác" : s.getCategory().getName())
+                    + ". Mô tả: " + (s.getDescription() == null ? "" : s.getDescription())
+                    + ". Giá " + String.format("%,.0f", s.getPrice()) + " đ mỗi " + donVi(s.getUnit()) + ".";
+
+            Map<String, Object> metadata = new HashMap<>();
+            metadata.put("type", "service");
+            metadata.put("serviceId", s.getId());
+            metadata.put("name", s.getName());
+
+            documents.add(new Document(id, text, metadata));
+        }
+
+        vectorStore.delete(oldIds);      // xoá bản cũ (nếu có) để không nhân đôi
+        vectorStore.add(documents);      // gọi embedding + lưu MariaDB
+        System.out.println("[AI] Đã nạp " + documents.size() + " dịch vụ vào vector store.");
+    }
+
+    private String donVi(String unit) {
+        if (unit == null) return "lần";
+        switch (unit.toUpperCase()) {
+            case "KG": return "kg";
+            case "ITEM": return "món";
+            default: return unit.toLowerCase();
+        }
+    }
+}
