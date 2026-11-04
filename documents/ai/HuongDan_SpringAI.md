@@ -7,7 +7,7 @@
 1. `git pull`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
 2. Kiểm tra MariaDB: HeidiSQL chạy `SELECT VERSION();`. Cần **11.7 trở lên** (vector lưu trong MariaDB). Thấp hơn thì xem mục 6.
 3. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key.
-4. IntelliJ: Run → Edit Configurations → Environment variables → thêm `GEMINI_API_KEY=<key của bạn>`. **Không** dán key vào `application.properties` (file này lên GitHub).
+4. Tạo file `Back-End/.env` (đã gitignore), ghi `GEMINI_API_KEYS=key1,key2,...` (nhiều key cách nhau dấu phẩy; key hết quota thì tự chuyển key kế tiếp). **Không** dán key vào `application.properties` (file này lên GitHub).
 5. Run app. Console phải có 2 dòng:
    ```
    [AI] Đã nạp 55 dịch vụ vào vector store.
@@ -21,7 +21,7 @@
 | Ở đâu | Có gì |
 |---|---|
 | `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
-| `application.properties` | model chat `gemini-3.5-flash` (giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEY}`, bảng `vector_store` tự tạo |
+| `application.properties` | model chat `gemini-3.5-flash` (giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEYS}` (xoay vòng ở `configurations/GeminiConfig.java`), bảng `vector_store` tự tạo |
 | `configurations/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
 | `configurations/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
 | `ai/ServiceVectorLoader.java`, `ai/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
@@ -120,7 +120,7 @@ Chuẩn bị: câu hỏi có sẵn trên trang demo, chạy thử ở nhà bằn
 | Lỗi | Sửa |
 |---|---|
 | App không lên, báo `VECTOR` không hiểu | MariaDB dưới 11.7. Cài MariaDB mới (brew/installer), hoặc tạm đổi sang `SimpleVectorStore`: bỏ dependency `starter-vector-store-mariadb`, thêm bean `SimpleVectorStore.builder(embeddingModel).build()` trong `AiConfig` |
-| 401 / API key invalid | chưa đặt `GEMINI_API_KEY` trong Run Configuration, hoặc key sai |
+| 401 / API key invalid | chưa có `GEMINI_API_KEYS` trong `Back-End/.env`, hoặc cả các key đều sai |
 | 404 model not found | tên model đã đổi; vào https://ai.google.dev/gemini-api/docs/models xem tên hiện tại, sửa 2 dòng model trong properties |
 | `dimensions` không khớp | `spring.ai.vectorstore.mariadb.dimensions` phải bằng `embedding.text.options.dimensions` (768). Đổi số thì `DROP TABLE vector_store` rồi chạy lại |
 | Bot trả lời tiếng Anh / bịa giá | sửa `SYSTEM_PROMPT` trong `AiConfig`, hạ `temperature` |
