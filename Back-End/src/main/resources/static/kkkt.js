@@ -71,11 +71,11 @@ const KKKT = {
     const log = panel.querySelector('.chat-log'), input = panel.querySelector('input');
     const add = (text, me) => { const d = document.createElement('div'); d.className = 'chat-msg' + (me ? ' me' : ''); d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
     const ask = async text => {
-      add(text, true); const wait = add('…');
+      add(text, true); const wait = add('Đang trả lời…');
       try {
         const data = await KKKT.send('POST', '/api/chat', { message: text, sessionId: session, customerId: KKKT.customerId() });
-        session = data.sessionId; wait.textContent = data.answer;
-      } catch (e) { wait.textContent = 'Không hỏi được: ' + e.message; }
+        session = data.sessionId; wait.textContent = data.answer || 'Mình chưa trả lời được, bạn hỏi lại giúp mình nhé.';
+      } catch (e) { wait.textContent = 'Không kết nối được tới tiệm, bạn thử lại sau nhé.'; console.error(e); }
     };
     fab.onclick = () => { panel.classList.toggle('open'); if (panel.classList.contains('open')) input.focus(); };
     panel.querySelector('[data-act=new]').onclick = () => { session = null; log.innerHTML = ''; add('Bắt đầu cuộc trò chuyện mới.'); };
