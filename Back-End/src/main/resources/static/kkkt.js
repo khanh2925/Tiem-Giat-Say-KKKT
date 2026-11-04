@@ -54,7 +54,7 @@ const KKKT = {
   // ---------- chat widget (phần Kha + Khánh) ----------
   mountChat() {
     if (document.querySelector('.chat-fab')) return;
-    const fab = document.createElement('button'); fab.className = 'chat-fab'; fab.type = 'button'; fab.textContent = 'Hỏi tiệm';
+    const fab = document.createElement('button'); fab.className = 'chat-fab'; fab.type = 'button'; fab.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>Hỏi tiệm';
     const panel = document.createElement('div'); panel.className = 'chat-panel card';
     panel.innerHTML = `
       <div class="chat-head"><h3>Trợ lý KKKT</h3><button type="button" class="btn btn--quiet btn--sm" data-act="new">Chat mới</button></div>
