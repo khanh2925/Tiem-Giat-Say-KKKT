@@ -384,3 +384,9 @@ UPDATE service SET image_url = 'https://images.pexels.com/photos/31842963/pexels
 UPDATE service SET image_url = 'https://images.pexels.com/photos/20763273/pexels-photo-20763273/free-photo-of-folded-polo-shirt.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 148;  -- Ủi áo polo
 UPDATE service SET image_url = 'https://images.pexels.com/photos/16625625/pexels-photo-16625625/free-photo-of-wedding-dress-hanging-over-curtain.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 149;  -- Ủi váy cưới
 UPDATE service SET image_url = 'https://images.pexels.com/photos/30569741/pexels-photo-30569741/free-photo-of-stack-of-folded-sweaters-on-white-background.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 150;  -- Ủi áo len
+-- 5 dịch vụ gốc (id 1-6) dùng chung ảnh với dịch vụ cùng món ở trên
+UPDATE service SET image_url = 'https://images.pexels.com/photos/33237847/pexels-photo-33237847/free-photo-of-colorful-laundry-basket-with-mixed-clothes.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 1;  -- Giặt sấy thường (ảnh giỏ đồ như #101)
+UPDATE service SET image_url = 'https://images.pexels.com/photos/14642652/pexels-photo-14642652.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 2;  -- Giặt chăn mền (như #109)
+UPDATE service SET image_url = 'https://images.pexels.com/photos/20428090/pexels-photo-20428090/free-photo-of-suit-hanging-on-door.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 3;  -- Giặt hấp áo vest (như #128)
+UPDATE service SET image_url = 'https://images.pexels.com/photos/12944779/pexels-photo-12944779.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 5;  -- Giặt rèm cửa (như #111)
+UPDATE service SET image_url = 'https://images.pexels.com/photos/28576622/pexels-photo-28576622/free-photo-of-minimalist-white-shirt-hanging-on-hanger.jpeg?auto=compress&cs=tinysrgb&w=600' WHERE id = 6;  -- Ủi quần áo (ảnh áo sơ mi như #132)
