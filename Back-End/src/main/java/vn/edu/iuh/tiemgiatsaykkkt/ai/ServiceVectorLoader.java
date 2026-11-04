@@ -7,10 +7,12 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Nạp 56 dịch vụ vào vector database lúc app khởi động (phần Khôi).
@@ -20,7 +22,7 @@ import java.util.Map;
  * rồi INSERT vào bảng vector_store của MariaDB. Sau đó khách gõ "áo dính mực" vẫn tìm ra "Tẩy đồ"
  * vì so bằng nghĩa (cosine similarity), không so bằng chữ.
  *
- * Document có id cố định "svc-<id>" nên chạy app nhiều lần không bị nhân đôi: xoá rồi nạp lại.
+ * Document có id cố định (UUID sinh từ "svc-<id>") nên chạy app nhiều lần không bị nhân đôi: xoá rồi nạp lại.
  */
 @Component
 public class ServiceVectorLoader implements ApplicationRunner {
@@ -43,7 +45,8 @@ public class ServiceVectorLoader implements ApplicationRunner {
             if (s.getIsActive() == null || !s.getIsActive()) {
                 continue;   // dịch vụ tạm ngưng thì không cho tìm thấy
             }
-            String id = "svc-" + s.getId();
+            // MariaDB bắt id là UUID: sinh UUID cố định từ "svc-<id>" để chạy lại vẫn ra cùng id
+            String id = UUID.nameUUIDFromBytes(("svc-" + s.getId()).getBytes(StandardCharsets.UTF_8)).toString();
             oldIds.add(id);
 
             String text = "Dịch vụ: " + s.getName()

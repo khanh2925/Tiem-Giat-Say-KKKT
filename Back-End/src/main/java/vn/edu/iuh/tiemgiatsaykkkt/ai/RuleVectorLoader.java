@@ -14,6 +14,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Nạp quy tắc của tiệm vào vector database để chatbot trả lời đúng (RAG, phần Kha).
@@ -52,7 +53,8 @@ public class RuleVectorLoader implements ApplicationRunner {
         List<String> ids = new ArrayList<>();
         List<Document> documents = new ArrayList<>();
         for (int i = 0; i < titles.size(); i++) {
-            String id = "rule-" + i;
+            // MariaDB bắt id là UUID: sinh UUID cố định từ "rule-<n>"
+            String id = UUID.nameUUIDFromBytes(("rule-" + i).getBytes(StandardCharsets.UTF_8)).toString();
             ids.add(id);
             String text = titles.get(i) + ". " + bodies.get(i).toString().trim();
 
