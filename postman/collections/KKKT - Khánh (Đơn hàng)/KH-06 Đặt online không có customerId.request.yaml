@@ -1,0 +1,16 @@
+$kind: http-request
+description: Đặt online không có customerId
+url: "{{baseUrl}}/api/orders"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerName":"A","customerPhone":"0909","items":[{"serviceId":1,"quantity":2}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: customerId", function () { pm.expect(pm.response.text()).to.include("customerId"); });
+    language: text/javascript
+order: 6000

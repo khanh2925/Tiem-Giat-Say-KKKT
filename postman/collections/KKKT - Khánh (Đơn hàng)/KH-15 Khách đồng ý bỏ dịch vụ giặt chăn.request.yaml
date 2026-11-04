@@ -1,0 +1,12 @@
+$kind: http-request
+description: Khách đồng ý bỏ dịch vụ giặt chăn
+url: "{{baseUrl}}/api/orders/1/details/2"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("totalPrice = 155000", function () { pm.expect(pm.response.json().totalPrice).to.eql(155000); });
+      pm.test("Note có dòng log bỏ dịch vụ", function () { pm.expect(pm.response.json().note).to.include("Bỏ dịch vụ"); });
+    language: text/javascript
+order: 15000

@@ -104,7 +104,7 @@ function show(list) {
   document.getElementById('empty').hidden = list.length > 0;
   grid.innerHTML = list.map(s => `
     <div class="tile svc-tile" data-id="${s.id}" ${viewed.has(s.id) ? 'data-open="1"' : ''}>
-      <img src="${KKKT.esc(s.imageUrl || '')}" alt="" loading="lazy">
+      ${s.imageUrl ? `<img src="${KKKT.esc(s.imageUrl)}" alt="" loading="lazy">` : '<div class="noimg"></div>'}
       <div><span class="b" style="display: block">${KKKT.esc(s.name)}</span><span class="small muted">${KKKT.esc(s.categoryName || '')}${s.score != null ? ' · giống ' + Math.round(s.score * 100) + '%' : ''}</span></div>
       <p class="small ink2 desc" ${viewed.has(s.id) ? '' : 'hidden'}>${KKKT.esc(s.description || '')}</p>
       <div class="foot"><span class="fig" style="font-size: 20px; white-space: nowrap">${KKKT.vnd(s.price)}/${KKKT.unit(s.unit)}</span><button type="button" class="btn btn--sm" data-add="${s.id}">Thêm</button></div>

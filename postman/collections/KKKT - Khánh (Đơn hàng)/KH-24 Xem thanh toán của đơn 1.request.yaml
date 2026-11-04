@@ -1,0 +1,11 @@
+$kind: http-request
+description: Xem thanh toán của đơn 1
+url: "{{baseUrl}}/api/payments/order/1"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("amount = 155000", function () { pm.expect(pm.response.json().amount).to.eql(155000); });
+    language: text/javascript
+order: 24000

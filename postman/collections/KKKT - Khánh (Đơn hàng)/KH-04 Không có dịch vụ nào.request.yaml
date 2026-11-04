@@ -1,0 +1,16 @@
+$kind: http-request
+description: Không có dịch vụ nào
+url: "{{baseUrl}}/api/orders/counter"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerName":"A","customerPhone":"0909","receivingStaffId":3,"items":[]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: ít nhất 1 dịch vụ", function () { pm.expect(pm.response.text()).to.include("ít nhất 1 dịch vụ"); });
+    language: text/javascript
+order: 4000

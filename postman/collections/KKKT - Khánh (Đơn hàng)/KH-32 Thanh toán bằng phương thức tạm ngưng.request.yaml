@@ -1,0 +1,16 @@
+$kind: http-request
+description: Thanh toán bằng phương thức tạm ngưng
+url: "{{baseUrl}}/api/payments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"orderId":2,"paymentMethodId":{{paymentMethodId}}}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: tạm ngưng", function () { pm.expect(pm.response.text()).to.include("tạm ngưng"); });
+    language: text/javascript
+order: 32000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: Thanh toán lần 2 cùng đơn
+url: "{{baseUrl}}/api/payments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"orderId":1,"paymentMethodId":2}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: đã thanh toán", function () { pm.expect(pm.response.text()).to.include("đã thanh toán"); });
+    language: text/javascript
+order: 23000

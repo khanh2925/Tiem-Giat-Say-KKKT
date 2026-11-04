@@ -1,0 +1,14 @@
+$kind: http-request
+description: Hoàn thành đơn
+url: "{{baseUrl}}/api/orders/1/status?status=COMPLETED"
+method: PUT
+queryParams:
+  status: COMPLETED
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("status = COMPLETED", function () { pm.expect(pm.response.json().status).to.eql("COMPLETED"); });
+      pm.test("Có returnedDate", function () { pm.expect(pm.response.json().returnedDate).to.not.be.null; });
+    language: text/javascript
+order: 26000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: Chụp ảnh lúc tiếp nhận
+url: "{{baseUrl}}/api/orders/1/images"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"imgUrl":"https://example.com/don1-somi.jpg","note":"Vết bẩn ở cổ áo sơ mi"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("Số ảnh = 1", function () { pm.expect(pm.response.json().images.length).to.eql(1); });
+    language: text/javascript
+order: 17000

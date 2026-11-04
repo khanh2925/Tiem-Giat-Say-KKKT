@@ -1,0 +1,16 @@
+$kind: http-request
+description: Số lượng bằng 0
+url: "{{baseUrl}}/api/orders/1/details/1"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"quantity":0}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: lớn hơn 0", function () { pm.expect(pm.response.text()).to.include("lớn hơn 0"); });
+    language: text/javascript
+order: 12000
