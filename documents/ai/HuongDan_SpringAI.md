@@ -21,7 +21,7 @@
 | Ở đâu | Có gì |
 |---|---|
 | `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
-| `application.properties` | model chat `gemini-2.5-flash`, model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEY}`, bảng `vector_store` tự tạo |
+| `application.properties` | model chat `gemini-3.5-flash` (giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEY}`, bảng `vector_store` tự tạo |
 | `configurations/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
 | `configurations/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
 | `ai/ServiceVectorLoader.java`, `ai/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
