@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 4be7d80d-58a6-4786-8f73-c82fa0a0538f
+
+cloudResources:
+  collections:
+    ../postman/collections/KKKT - Khánh (Đơn hàng): b8d2bacc-4cde-49d1-b395-be10ee7e0a79
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

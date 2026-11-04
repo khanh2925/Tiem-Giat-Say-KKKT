@@ -1,0 +1,18 @@
+$kind: http-request
+name: KH-13 Thêm dịch vụ sau khi gọi khách đồng ý (áo có vết bẩn phải xử lý tay)
+description: Thêm dịch vụ sau khi gọi khách đồng ý (áo có vết bẩn phải xử lý tay)
+url: "{{baseUrl}}/api/orders/1/details"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"serviceId":3,"quantity":1,"itemCondition":"Sơ mi bẩn cổ, khách đồng ý xử lý tay"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("totalPrice = 205000", function () { pm.expect(pm.response.json().totalPrice).to.eql(205000); });
+      pm.test("Note có dòng log", function () { pm.expect(pm.response.json().note).to.include("Thêm dịch vụ"); });
+    language: text/javascript
+order: 13000

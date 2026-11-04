@@ -1,0 +1,13 @@
+$kind: http-request
+description: Lọc đơn theo trạng thái
+url: "{{baseUrl}}/api/orders?status=PENDING_PAYMENT"
+method: GET
+queryParams:
+  status: PENDING_PAYMENT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Tất cả đơn đều PENDING_PAYMENT", function () { const d = pm.response.json(); pm.expect(d.length).to.be.above(0); d.forEach(o => pm.expect(o.status).to.eql("PENDING_PAYMENT")); });
+    language: text/javascript
+order: 27000

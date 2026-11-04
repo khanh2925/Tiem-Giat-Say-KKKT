@@ -1,0 +1,16 @@
+$kind: http-request
+description: Thêm phương thức
+url: "{{baseUrl}}/api/payment-methods"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"Ví MoMo","description":"Quét mã","isActive":true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Có id, lưu vào biến paymentMethodId", function () { const id = pm.response.json().id; pm.expect(id).to.be.a("number"); pm.collectionVariables.set("paymentMethodId", id); });
+    language: text/javascript
+order: 30000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: Thêm dịch vụ đang tạm ngưng
+url: "{{baseUrl}}/api/orders/1/details"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"serviceId":4,"quantity":1}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: tạm ngưng", function () { pm.expect(pm.response.text()).to.include("tạm ngưng"); });
+    language: text/javascript
+order: 14000

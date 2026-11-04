@@ -1,0 +1,11 @@
+$kind: http-request
+description: Bỏ dịch vụ cuối cùng của đơn mẫu 2
+url: "{{baseUrl}}/api/orders/2/details/3"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: ít nhất 1 dịch vụ", function () { pm.expect(pm.response.text()).to.include("ít nhất 1 dịch vụ"); });
+    language: text/javascript
+order: 16000

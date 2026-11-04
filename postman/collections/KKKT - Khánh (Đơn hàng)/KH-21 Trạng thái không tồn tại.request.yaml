@@ -1,0 +1,11 @@
+$kind: http-request
+description: Trạng thái không tồn tại
+url: "{{baseUrl}}/api/orders/1/status?status=ABC"
+method: PUT
+queryParams:
+  status: ABC
+scripts:
+  - type: afterResponse
+    code: pm.test("Status 400", function () { pm.response.to.have.status(400); });
+    language: text/javascript
+order: 21000

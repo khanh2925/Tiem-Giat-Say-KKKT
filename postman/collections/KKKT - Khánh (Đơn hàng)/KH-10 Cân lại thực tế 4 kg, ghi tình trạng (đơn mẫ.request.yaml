@@ -1,0 +1,17 @@
+$kind: http-request
+name: KH-10 Cân lại thực tế 4 kg, ghi tình trạng (đơn mẫu 1)
+description: Cân lại thực tế 4 kg, ghi tình trạng (đơn mẫu 1)
+url: "{{baseUrl}}/api/orders/1/details/1"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"quantity":4,"itemCondition":"Cân thực tế 4 kg, 1 áo sờn cổ"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("totalPrice = 125000", function () { pm.expect(pm.response.json().totalPrice).to.eql(125000); });
+    language: text/javascript
+order: 10000

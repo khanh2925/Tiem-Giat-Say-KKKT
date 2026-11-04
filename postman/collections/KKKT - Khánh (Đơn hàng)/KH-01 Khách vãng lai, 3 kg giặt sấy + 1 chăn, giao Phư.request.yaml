@@ -1,0 +1,19 @@
+$kind: http-request
+name: KH-01 Khách vãng lai, 3 kg giặt sấy + 1 chăn, giao Phường 1
+description: Khách vãng lai, 3 kg giặt sấy + 1 chăn, giao Phường 1
+url: "{{baseUrl}}/api/orders/counter"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerName":"Khách lẻ","customerPhone":"0909123456","receivingStaffId":3,"deliveryAreaId":1,"receiverName":"Khách lẻ","receiverPhone":"0909123456","receiverStreet":"12 Nguyễn Văn Lượng","items":[{"serviceId":1,"quantity":3,"itemCondition":"Áo trắng có vết ố"},{"serviceId":2,"quantity":1}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("status = PENDING_PAYMENT", function () { pm.expect(pm.response.json().status).to.eql("PENDING_PAYMENT"); });
+      pm.test("totalPrice = 110000", function () { pm.expect(pm.response.json().totalPrice).to.eql(110000); });
+      pm.test("Số dòng dịch vụ = 2", function () { pm.expect(pm.response.json().items.length).to.eql(2); });
+    language: text/javascript
+order: 1000

@@ -1,0 +1,16 @@
+$kind: http-request
+description: Thêm ảnh thiếu imgUrl
+url: "{{baseUrl}}/api/orders/1/images"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"note":"Quên link ảnh"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Báo lỗi: imgUrl", function () { pm.expect(pm.response.text()).to.include("imgUrl"); });
+    language: text/javascript
+order: 18000

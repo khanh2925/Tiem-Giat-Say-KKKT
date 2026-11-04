@@ -1,0 +1,13 @@
+$kind: http-request
+description: Cửa hàng đã nhận đồ đơn online (đơn mẫu 2)
+url: "{{baseUrl}}/api/orders/2/status?status=PENDING_PAYMENT"
+method: PUT
+queryParams:
+  status: PENDING_PAYMENT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("status = PENDING_PAYMENT", function () { pm.expect(pm.response.json().status).to.eql("PENDING_PAYMENT"); });
+    language: text/javascript
+order: 20000

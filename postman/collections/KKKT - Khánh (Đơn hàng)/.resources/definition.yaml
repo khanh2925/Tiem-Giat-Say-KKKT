@@ -1,0 +1,5 @@
+$kind: collection
+description: "Test API phần Khánh. Trước khi chạy: DROP DATABASE tiemgiatsaykkkt; chạy app; chạy database/sample-data/sample_data.sql. Rồi bấm Run collection, chạy đúng thứ tự KH-01 → KH-33."
+variables:
+  baseUrl: http://localhost:8080
+  paymentMethodId: "3"

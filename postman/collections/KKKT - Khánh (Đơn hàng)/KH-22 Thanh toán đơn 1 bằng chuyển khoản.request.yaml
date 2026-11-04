@@ -1,0 +1,17 @@
+$kind: http-request
+description: Thanh toán đơn 1 bằng chuyển khoản
+url: "{{baseUrl}}/api/payments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"orderId":1,"paymentMethodId":2,"transactionId":"FT001"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("amount = 155000", function () { pm.expect(pm.response.json().amount).to.eql(155000); });
+      pm.test("status = SUCCESS", function () { pm.expect(pm.response.json().status).to.eql("SUCCESS"); });
+    language: text/javascript
+order: 22000

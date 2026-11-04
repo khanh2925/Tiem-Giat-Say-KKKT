@@ -1,0 +1,18 @@
+$kind: http-request
+description: Khách có tài khoản đặt online, nhận tại quầy
+url: "{{baseUrl}}/api/orders"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerId":1,"items":[{"serviceId":3,"quantity":1}]}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("status = PENDING", function () { pm.expect(pm.response.json().status).to.eql("PENDING"); });
+      pm.test("totalPrice = 80000", function () { pm.expect(pm.response.json().totalPrice).to.eql(80000); });
+      pm.test("customerName = Nguyễn Văn An", function () { pm.expect(pm.response.json().customerName).to.eql("Nguyễn Văn An"); });
+    language: text/javascript
+order: 5000
