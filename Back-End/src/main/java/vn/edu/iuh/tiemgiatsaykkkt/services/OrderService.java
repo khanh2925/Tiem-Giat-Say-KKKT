@@ -384,6 +384,8 @@ public class OrderService {
         r.setReceiverStreet(order.getReceiverStreet());
         if (order.getCustomer() != null) {
             r.setCustomerId(order.getCustomer().getId());
+            if (r.getCustomerName() == null) r.setCustomerName(order.getCustomer().getName());        // đơn online: lấy từ tài khoản
+            if (r.getCustomerPhone() == null) r.setCustomerPhone(order.getCustomer().getPhoneNumber());
         }
         if (order.getDeliveryArea() != null) {
             r.setDeliveryAreaName(order.getDeliveryArea().getName());

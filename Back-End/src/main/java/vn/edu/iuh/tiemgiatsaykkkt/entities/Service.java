@@ -18,4 +18,6 @@ public class Service {
     private String unit;
     private Boolean isActive = false;
     @ManyToOne private ServiceCategory category;
+    @Column(name = "image_url", length = 500)
+    private String imageUrl;        // ảnh minh hoạ (link Pexels trong dữ liệu mẫu)
 }

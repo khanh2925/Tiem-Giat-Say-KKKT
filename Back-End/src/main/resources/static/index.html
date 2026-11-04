@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KKKT, giặt sấy Gò Vấp</title>
+<meta name="description" content="Tiệm giặt sấy KKKT: dịch vụ và bảng giá, đặt lịch lấy đồ tận nhà trong Gò Vấp.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@800&family=Manrope:wght@500;700&display=swap">
+<link rel="stylesheet" href="kkkt.css">
+</head>
+<body class="g">
+<div class="site">
+<header class="topbar">
+  <a href="index.html" class="brand"><span class="fig">KKKT</span><span class="small muted">Giặt sấy, Gò Vấp</span></a>
+  <nav aria-label="Trang khách hàng">
+    <a href="index.html" class="tab on" aria-current="page">Dịch vụ và bảng giá</a>
+    <a href="#goiy" class="tab">Gợi ý cho bạn</a>
+    <a href="ai-demo.html" class="tab">Demo AI</a>
+  </nav>
+  <span class="right">
+    <span class="small ink2">Hotline 0909 686 868</span>
+    <a href="#gio" class="tab" style="background: var(--paper-3); color: var(--ink)" id="cartTab">Giỏ</a>
+    <span id="who"></span>
+  </span>
+</header>
+
+<section aria-label="Giới thiệu" class="wrap hero">
+  <div>
+    <h1 style="font-size: 56px; max-width: 19ch">Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
+    <p style="margin-top: 18px; font-size: 18px; max-width: 42ch; color: var(--ink-2)">Tiệm tới lấy, cân và kiểm đồ rồi báo giá chính thức. Bạn trả tiền một lần khi nhận lại đồ.</p>
+    <div style="display: flex; gap: 12px; margin-top: 28px; flex-wrap: wrap">
+      <a href="#dichvu" class="btn btn--primary" style="height: 50px; padding: 0 26px; font-size: 16px">Chọn dịch vụ</a>
+      <button type="button" class="btn" style="height: 50px; padding: 0 22px; font-size: 16px" onclick="document.querySelector('.chat-fab').click()">Hỏi trợ lý</button>
+    </div>
+  </div>
+  <figure style="margin: 0"><img id="heroImg" src="" alt="Đồ vừa giặt ủi xong tại tiệm" class="photo hero-img"></figure>
+</section>
+
+<section aria-label="Cách tiệm làm" class="wrap">
+  <div class="band">
+    <div class="stat" style="flex: 1"><span class="fig" style="font-size: 44px">15.000 đ</span><span class="b">mỗi lượt lấy hoặc giao</span><span class="small muted">Các phường quanh tiệm, Gò Vấp</span></div>
+    <div class="stat" style="flex: 1"><span class="fig" style="font-size: 44px">2 buổi</span><span class="b">giao lại sớm nhất sau khi lấy</span><span class="small muted">Sáng, chiều, tối</span></div>
+    <div class="stat" style="flex: 1"><span class="fig" style="font-size: 44px">1 lần</span><span class="b">trả tiền, khi nhận lại đồ</span><span class="small muted">Tiền mặt tại quầy hoặc chuyển khoản</span></div>
+  </div>
+</section>
+
+<section aria-label="Gợi ý cho bạn" class="wrap" id="goiy" style="padding-top: 40px">
+  <div style="display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap"><h2>Gợi ý cho bạn</h2><span class="small muted">từ hành vi của khách 7 ngày qua, AI viết lời</span><button type="button" class="btn btn--quiet btn--sm" id="recBtn" style="margin-left: auto">Làm mới</button></div>
+  <div class="tile" style="margin-top: 12px; padding: 18px 22px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 24px" id="recBox">
+    <p class="ink2" id="recMsg">Đang tổng hợp…</p>
+    <div id="recList" class="small"></div>
+  </div>
+</section>
+
+<section aria-label="Dịch vụ và bảng giá" class="wrap shop" id="dichvu">
+  <nav aria-label="Loại dịch vụ" id="cats" class="cats"></nav>
+
+  <div style="min-width: 0">
+    <div style="display: flex; align-items: center; gap: 14px; flex-wrap: wrap">
+      <h2 id="catTitle">Tất cả dịch vụ</h2><span class="ink2" id="catCount"></span>
+      <button type="button" class="btn btn--quiet btn--sm" id="clearQ" hidden>Xóa tìm kiếm</button>
+      <form id="searchForm" style="margin-left: auto; display: flex; gap: 8px">
+        <label class="sr" for="q">Tìm dịch vụ</label>
+        <input id="q" class="in in--sm" type="search" placeholder="Mô tả đồ: áo dính mực, chăn lông" style="width: 260px">
+        <button type="submit" class="btn btn--sm">Tìm</button>
+      </form>
+    </div>
+    <p class="small muted" style="margin-top: 6px">Tìm theo nghĩa: gõ mô tả đồ, không cần đúng tên dịch vụ.</p>
+    <div class="tile" id="empty" hidden style="margin-top: 16px; padding: 36px 24px; text-align: center"><h3>Không có dịch vụ nào gần nghĩa</h3><p class="ink2" style="margin-top: 6px">Thử gõ ngắn hơn, hoặc gọi hotline để tiệm báo giá riêng.</p></div>
+    <div class="grid3" id="grid" style="margin-top: 16px"></div>
+  </div>
+
+  <aside aria-label="Giỏ của bạn" class="card cart-aside" id="gio">
+    <h3 style="font-size: 22px">Giỏ của bạn</h3>
+    <div id="cartBody"><p class="ink2">Chọn khách ở góc trên để dùng giỏ.</p></div>
+  </aside>
+</section>
+
+<footer class="wrap small" style="padding-top: 28px; padding-bottom: 36px; border-top: 1px solid var(--rule); display: flex; justify-content: space-between; gap: 24px; flex-wrap: wrap">
+  <span><span class="b">Tiệm giặt sấy KKKT</span><span class="muted" style="display: block">101 Lê Lợi, phường Hạnh Thông, Gò Vấp. Mở cửa 7:00 đến 21:00, cả tuần.</span></span>
+  <span class="muted">Đồ án môn Lập trình WWW, nhóm KKKT</span>
+</footer>
+</div>
+
+<script src="kkkt.js"></script>
+<script>
+KKKT.mountWho(); KKKT.mountChat();
+let ALL = [], CATS = [], cat = 'ALL', shown = [], viewed = new Set();
+
+async function load() {
+  [ALL, CATS] = await Promise.all([KKKT.get('/api/services'), KKKT.get('/api/service-categories')]);
+  const withImg = ALL.find(s => s.imageUrl); if (withImg) document.getElementById('heroImg').src = withImg.imageUrl;
+  renderCats(); show(ALL); loadCart(); loadRec();
+}
+function renderCats() {
+  const nav = document.getElementById('cats');
+  const items = [['ALL', 'Tất cả dịch vụ', ALL.length]].concat(CATS.map(c => [c.id, c.name, ALL.filter(s => s.categoryId === c.id).length]).filter(c => c[2] > 0));
+  nav.innerHTML = items.map(c => `<button type="button" class="navlink ${String(c[0]) === String(cat) ? 'on' : ''}" data-cat="${c[0]}"><span>${KKKT.esc(c[1])}</span><span class="muted">${c[2]}</span></button>`).join('');
+  nav.querySelectorAll('button').forEach(b => b.onclick = () => { cat = b.dataset.cat; document.getElementById('q').value = ''; document.getElementById('clearQ').hidden = true; renderCats(); const name = b.querySelector('span').textContent; document.getElementById('catTitle').textContent = name; show(cat === 'ALL' ? ALL : ALL.filter(s => String(s.categoryId) === cat)); });
+}
+function show(list) {
+  shown = list; const grid = document.getElementById('grid');
+  document.getElementById('catCount').textContent = list.length + ' dịch vụ';
+  document.getElementById('empty').hidden = list.length > 0;
+  grid.innerHTML = list.map(s => `
+    <div class="tile svc-tile" data-id="${s.id}" ${viewed.has(s.id) ? 'data-open="1"' : ''}>
+      <img src="${KKKT.esc(s.imageUrl || '')}" alt="" loading="lazy">
+      <div><span class="b" style="display: block">${KKKT.esc(s.name)}</span><span class="small muted">${KKKT.esc(s.categoryName || '')}${s.score != null ? ' · giống ' + Math.round(s.score * 100) + '%' : ''}</span></div>
+      <p class="small ink2 desc" ${viewed.has(s.id) ? '' : 'hidden'}>${KKKT.esc(s.description || '')}</p>
+      <div class="foot"><span class="fig" style="font-size: 20px; white-space: nowrap">${KKKT.vnd(s.price)}/${KKKT.unit(s.unit)}</span><button type="button" class="btn btn--sm" data-add="${s.id}">Thêm</button></div>
+    </div>`).join('');
+  grid.querySelectorAll('.svc-tile').forEach(t => t.onclick = e => {
+    if (e.target.closest('[data-add]')) return;
+    const id = Number(t.dataset.id); const d = t.querySelector('.desc'); d.hidden = !d.hidden;
+    if (!viewed.has(id)) { viewed.add(id); KKKT.track('VIEW_SERVICE', id); }   // user tracking: khách mở xem dịch vụ
+  });
+  grid.querySelectorAll('[data-add]').forEach(b => b.onclick = () => addToCart(Number(b.dataset.add)));
+}
+
+// ---- tìm theo nghĩa (vector store) ----
+document.getElementById('searchForm').onsubmit = async e => {
+  e.preventDefault(); const q = document.getElementById('q').value.trim(); if (!q) return;
+  const found = await KKKT.get('/api/services/search?q=' + encodeURIComponent(q) + '&topK=9');
+  const list = found.map(f => Object.assign({}, ALL.find(s => s.id === f.serviceId) || { id: f.serviceId, name: f.name, price: f.price, unit: f.unit, categoryName: f.category }, { score: f.score }));
+  document.getElementById('catTitle').textContent = 'Kết quả cho “' + q + '”'; document.getElementById('clearQ').hidden = false; show(list);
+};
+document.getElementById('clearQ').onclick = () => { document.getElementById('q').value = ''; document.getElementById('clearQ').hidden = true; cat = 'ALL'; renderCats(); document.getElementById('catTitle').textContent = 'Tất cả dịch vụ'; show(ALL); };
+
+// ---- giỏ (API của Thanh; server tự ghi ADD_TO_CART) ----
+async function loadCart() {
+  const cid = KKKT.customerId(); const box = document.getElementById('cartBody');
+  if (!cid) { box.innerHTML = '<p class="ink2">Chọn khách ở góc trên để dùng giỏ. Bạn vẫn xem giá và tìm dịch vụ được.</p>'; return; }
+  try {
+    const cart = await KKKT.get('/api/carts/' + cid);
+    document.getElementById('cartTab').textContent = cart.items.length ? 'Giỏ ' + cart.items.length : 'Giỏ';
+    if (!cart.items.length) { box.innerHTML = '<p class="ink2">Giỏ trống. Chọn dịch vụ bên trái; số kg là ước tính, tiệm cân lại khi nhận đồ.</p>'; return; }
+    box.innerHTML = cart.items.map(i => `
+      <div style="display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--rule)">
+        <span style="flex: 1; min-width: 0"><span class="b" style="display: block">${KKKT.esc(i.serviceName)}</span><span class="small muted">${i.quantity} ${KKKT.unit(i.unit)} × ${KKKT.vnd(i.unitPrice)}</span></span>
+        <span class="stepper" style="height: 32px"><button type="button" data-dec="${i.id}" data-q="${i.quantity}" aria-label="Bớt một">−</button><span>${i.quantity}</span><button type="button" data-inc="${i.id}" data-q="${i.quantity}" aria-label="Thêm một">+</button></span>
+      </div>`).join('')
+      + `<div style="display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 2px solid var(--rule); margin-top: 4px"><span class="b">Tạm tính</span><span class="fig" style="font-size: 28px">${KKKT.vnd(cart.total)}</span></div>
+         <p class="small muted" style="margin-top: 8px">Chưa gồm phí giao nhận. Giá chính thức báo sau khi tiệm kiểm đồ.</p>
+         <button type="button" class="btn btn--wide" style="height: 48px; font-size: 16px; margin-top: 12px" id="orderBtn">Đặt đơn, mang tới quầy</button>`;
+    document.getElementById('orderBtn').onclick = () => placeOrder(cid, cart);
+    box.querySelectorAll('[data-inc]').forEach(b => b.onclick = () => updateQty(cid, b.dataset.inc, Number(b.dataset.q) + 1));
+    box.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => updateQty(cid, b.dataset.dec, Number(b.dataset.q) - 1));
+  } catch (e) { box.innerHTML = '<p class="err">Không tải được giỏ: ' + KKKT.esc(e.message) + '</p>'; }
+}
+// Đặt đơn từ giỏ (API của Khánh; server tự ghi hành vi ORDER cho từng dịch vụ)
+async function placeOrder(cid, cart) {
+  try {
+    const o = await KKKT.send('POST', '/api/orders', { customerId: cid, isPickup: false, items: cart.items.map(i => ({ serviceId: i.serviceId, quantity: i.quantity })) });
+    await KKKT.send('DELETE', '/api/carts/' + cid + '/items');
+    KKKT.toast('Đã tạo đơn số ' + o.id + ', tạm tính ' + KKKT.vnd(o.totalPrice)); loadCart(); loadRec();
+  } catch (e) { KKKT.toast(e.message); }
+}
+// Gợi ý (phần Thanh): SQL đếm, AI viết lời
+async function loadRec() {
+  const cid = KKKT.customerId();
+  document.getElementById('recMsg').textContent = 'Đang tổng hợp…';
+  try {
+    const r = await KKKT.get('/api/recommendations' + (cid ? '?customerId=' + cid : ''));
+    document.getElementById('recMsg').textContent = r.message + (r.customerHistory && r.customerHistory.length ? ' Bạn từng dùng: ' + r.customerHistory.join(', ') + '.' : '');
+    document.getElementById('recList').innerHTML = r.trending.length ? r.trending.map(t => `<div style="display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--rule)"><span>${KKKT.esc(t.serviceName)}</span><span class="b">${t.score} điểm</span></div>`).join('') : '<span class="muted">Chưa có hành vi nào trong 7 ngày.</span>';
+  } catch (e) { document.getElementById('recMsg').textContent = 'Chưa lấy được gợi ý: ' + e.message; }
+}
+document.getElementById('recBtn').onclick = loadRec;
+async function addToCart(serviceId) {
+  const cid = KKKT.customerId(); if (!cid) { KKKT.toast('Chọn khách ở góc trên trước đã'); return; }
+  try { await KKKT.send('POST', '/api/carts/' + cid + '/items', { serviceId, quantity: 1 }); KKKT.toast('Đã thêm vào giỏ'); loadCart(); }
+  catch (e) { KKKT.toast(e.message); }
+}
+async function updateQty(cid, detailId, qty) {
+  try {
+    if (qty <= 0) await KKKT.send('DELETE', '/api/carts/' + cid + '/items/' + detailId);
+    else await KKKT.send('PUT', '/api/carts/' + cid + '/items/' + detailId, { quantity: qty });
+    loadCart();
+  } catch (e) { KKKT.toast(e.message); }
+}
+load().catch(e => { document.getElementById('grid').innerHTML = '<p class="err">Không tải được dịch vụ: ' + KKKT.esc(e.message) + '</p>'; });
+</script>
+</body>
+</html>
