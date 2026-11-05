@@ -5,6 +5,7 @@ import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.io.BufferedReader;
@@ -27,9 +28,11 @@ import java.util.UUID;
 public class RuleVectorLoader implements ApplicationRunner {
 
     private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
 
-    public RuleVectorLoader(VectorStore vectorStore) {
+    public RuleVectorLoader(VectorStore vectorStore, JdbcTemplate jdbcTemplate) {
         this.vectorStore = vectorStore;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -49,6 +52,19 @@ public class RuleVectorLoader implements ApplicationRunner {
             }
         }
         reader.close();
+
+        try {
+            Integer existing = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM vector_store WHERE JSON_VALUE(metadata, '$.type') = 'rule'",
+                    Integer.class
+            );
+            if (existing != null && existing == titles.size()) {
+                System.out.println("[AI] Vector store đã có sẵn " + existing + " đoạn quy tắc, bỏ qua nạp lại.");
+                return;
+            }
+        } catch (Exception ignored) {
+            // Chưa có bảng vector_store hoặc DB trống -> tiếp tục nạp bình thường
+        }
 
         List<String> ids = new ArrayList<>();
         List<Document> documents = new ArrayList<>();
