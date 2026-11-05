@@ -4,17 +4,20 @@
 
 ## 1. Chạy lần đầu (ai cũng phải làm được)
 
-1. `git pull`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
+1. `git pull` nhánh `main`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
 2. Kiểm tra MariaDB: HeidiSQL chạy `SELECT VERSION();`. Cần **11.7 trở lên** (vector lưu trong MariaDB). Thấp hơn thì xem mục 6.
-3. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key.
-4. Tạo file `Back-End/.env` (đã gitignore), ghi `GEMINI_API_KEYS=key1,key2,...` (nhiều key cách nhau dấu phẩy; key hết quota thì tự chuyển key kế tiếp). **Không** dán key vào `application.properties` (file này lên GitHub).
-5. Run app. Console phải có 2 dòng:
+3. Mật khẩu DB: `application.properties` ghi sẵn `root` / `sapassword`. MariaDB máy bạn khác mật khẩu thì sửa dòng `spring.datasource.password` (đừng commit mật khẩu của mình lên).
+4. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key. **Mỗi người tự lấy 1–2 key**: dùng chung key thì quota cũng chung (gemini-3.5-flash chỉ 20 request/ngày/key, một câu có gọi tool tốn 2–3 request).
+5. Tạo file `Back-End/.env` (đã gitignore), ghi `GEMINI_API_KEYS=key1,key2,...` (nhiều key cách nhau dấu phẩy, key của mình để đầu; key hết quota thì tự chuyển key kế tiếp). **Không** dán key vào `application.properties` (file này lên GitHub).
+6. Run app **lần 1** để Hibernate tạo bảng. DB còn trống nên console báo nạp 0 dịch vụ, chưa phải lỗi.
+7. HeidiSQL chạy `database/sample-data/sample_data.sql` để có dữ liệu mẫu (file này xoá dữ liệu cũ trong các bảng nghiệp vụ rồi nạp lại).
+8. Tắt app, run **lần 2**. Console phải có 2 dòng:
    ```
    [AI] Đã nạp 55 dịch vụ vào vector store.
    [AI] Đã nạp 13 đoạn quy tắc vào vector store.
    ```
    HeidiSQL: `SELECT COUNT(*) FROM vector_store;` ra 68. Bảng này do Spring AI tự tạo.
-6. Mở http://localhost:8080/ai-demo.html để demo cả 3 phần.
+9. Mở http://localhost:8080 (web khách) hoặc http://localhost:8080/ai-demo.html (demo cả 3 phần).
 
 ## 2. Vị trí cấu hình AI (cô hỏi là chỉ ngay)
 
