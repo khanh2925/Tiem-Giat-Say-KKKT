@@ -15,7 +15,11 @@
   select, input, button, textarea { font: inherit; }
   select, input { padding: 8px 10px; border: 1px solid var(--rule); border-radius: 8px; background: #fff; }
   button { padding: 8px 14px; border: 1px solid #CDD5E0; border-radius: 10px; background: #fff; cursor: pointer; }
-  button.primary { background: linear-gradient(180deg,#2A93FA 0%,#0B72E7 100%); border-color: #0A6BDA; color: #fff; }
+  button.primary { background: #0B72E7; border-color: #0B72E7; color: #fff; }
+  button.primary:hover { background: #075BC2; }
+  header a { margin-left: auto; color: #0B72E7; font-size: 14px; }
+  .msg p { margin: 0; } .msg p + p, .msg p + ul { margin-top: 6px; } .msg ul { margin: 4px 0 0; padding-left: 18px; }
+  .chat .bot { white-space: normal; }
   main { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 20px; padding: 20px 24px 40px; max-width: 1400px; margin: 0 auto; }
   section { background: #fff; border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 1px 3px rgba(16,24,40,.06); padding: 18px; display: flex; flex-direction: column; gap: 12px; min-height: 420px; }
   section h2 { margin: 0; font-size: 18px; }
@@ -48,6 +52,7 @@
     </select>
   </label>
   <span class="log" id="session"></span>
+  <a href="index.html">Về trang khách</a>
 </header>
 
 <main>
@@ -61,7 +66,7 @@
   </section>
 
   <section>
-    <h2>2. Vector database, tìm dịch vụ theo nghĩa (Khôi)</h2>
+    <h2>2. Vector database, tìm dịch vụ theo nghĩa (Khánh)</h2>
     <p class="hint">Gõ mô tả đồ, không cần đúng tên dịch vụ. Điểm càng gần 1 càng giống nghĩa.</p>
     <div class="row"><input id="q" placeholder="VD: áo dính mực, đồ đi tiệc cưới, chăn lông"><button class="primary" onclick="search()">Tìm</button></div>
     <div class="quick">
@@ -74,7 +79,7 @@
   </section>
 
   <section>
-    <h2>3. Chatbot hỏi đáp (Kha + Khánh)</h2>
+    <h2>3. Chatbot hỏi đáp (Kha + Khôi)</h2>
     <p class="hint">RAG quy tắc tiệm + trí nhớ hội thoại + tool đơn hàng, dịch vụ, phí ship, khuyến mãi.</p>
     <div class="chat" id="chat"></div>
     <div class="quick">
@@ -137,8 +142,9 @@ async function send() {
     body: JSON.stringify({ message: text, sessionId: chatSession, customerId: customerId() }) });
   const last = document.querySelector('#chat .bot:last-child');
   if (!r.ok) { last.textContent = 'Lỗi ' + r.status + ': ' + await r.text(); return; }
-  const data = await r.json(); chatSession = data.sessionId; last.textContent = data.answer;
+  const data = await r.json(); chatSession = data.sessionId; last.innerHTML = KKKT.md(data.answer);
 }
 </script>
+<script src="kkkt.js"></script>
 </body>
 </html>
