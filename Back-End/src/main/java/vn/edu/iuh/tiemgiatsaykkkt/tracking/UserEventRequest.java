@@ -1,6 +1,5 @@
-package vn.edu.iuh.tiemgiatsaykkkt.dtos.request;
+package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
 
 // Front-End gửi lên khi khách xem một dịch vụ (phần Thanh). Thêm giỏ và đặt hàng thì server tự ghi.
 public class UserEventRequest {

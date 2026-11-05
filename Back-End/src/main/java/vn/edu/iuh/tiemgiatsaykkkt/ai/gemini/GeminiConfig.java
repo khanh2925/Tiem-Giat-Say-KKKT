@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.configurations;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.gemini;
 
 import com.google.genai.Client;
 import com.google.genai.types.HttpOptions;
@@ -16,20 +16,20 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.retry.support.RetryTemplate;
-import vn.edu.iuh.tiemgiatsaykkkt.ai.RotatingChatModel;
-import vn.edu.iuh.tiemgiatsaykkkt.ai.RotatingEmbeddingModel;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
  * Model Gemini cho chat và embedding, chạy bằng nhiều API key xoay vòng (phần Khánh).
  *
- * Key miễn phí có quota theo phút/ngày. Đặt nhiều key trong Back-End/.env:
+ * Key miễn phí có quota theo ngày cho TỪNG model (gemini-3.5-flash chỉ 20 request/ngày/key).
+ * Đặt nhiều key trong Back-End/.env:
  *   GEMINI_API_KEYS=key1,key2,key3
  * Mỗi key có một client riêng; key đang dùng hết quota thì RotatingChatModel / RotatingEmbeddingModel
- * chuyển sang key kế tiếp. Auto-config Gemini của Spring AI đã tắt (spring.autoconfigure.exclude)
- * vì nó chỉ nhận một key.
+ * chuyển sang key kế tiếp, hết cả các key thì chuyển sang model dự phòng (kkkt.gemini.chat-models).
+ * Auto-config Gemini của Spring AI đã tắt (spring.autoconfigure.exclude) vì nó chỉ nhận một key.
  */
 @Configuration
 public class GeminiConfig {
@@ -38,9 +38,10 @@ public class GeminiConfig {
 
     public GeminiConfig(@Value("${kkkt.gemini.api-keys}") String apiKeys) {
         // Tắt tự gọi lại của thư viện (mặc định chờ rồi thử lại rất lâu khi gặp 429/503):
-        // gặp lỗi là báo ngay để đổi sang key khác
+        // gặp lỗi là báo ngay để đổi sang key khác. timeout: một lần gọi treo quá 15 giây cũng đổi key
         HttpOptions noRetry = HttpOptions.builder()
                 .retryOptions(HttpRetryOptions.builder().attempts(1).build())
+                .timeout(15_000)
                 .build();
         this.clients = Arrays.stream(apiKeys.split(","))
                 .map(String::trim)
@@ -49,26 +50,38 @@ public class GeminiConfig {
                 .toList();
     }
 
+    /**
+     * kkkt.gemini.chat-models: các model theo thứ tự ưu tiên, mỗi model có quota ngày riêng.
+     * Dạng "tên" hoặc "tên:thinkingBudget" (0 = tắt bước suy nghĩ; model lite không nhận tham số này nên bỏ trống).
+     * Thứ tự gọi: model 1 qua hết các key, rồi mới tới model 2...
+     */
     @Bean
     public ChatModel chatModel(ToolCallingManager toolCallingManager,
-                               @Value("${kkkt.gemini.chat-model}") String model,
-                               @Value("${kkkt.gemini.temperature}") double temperature,
-                               @Value("${kkkt.gemini.thinking-budget}") int thinkingBudget) {
-        GoogleGenAiChatOptions options = GoogleGenAiChatOptions.builder()
-                .model(model)
-                .temperature(temperature)
-                .thinkingBudget(thinkingBudget)
-                .build();
-        List<ChatModel> perKey = clients.stream()
-                .map(c -> (ChatModel) GoogleGenAiChatModel.builder()
-                        .genAiClient(c)
-                        .defaultOptions(options)
+                               @Value("${kkkt.gemini.chat-models}") String models,
+                               @Value("${kkkt.gemini.temperature}") double temperature) {
+        List<ChatModel> perKey = new ArrayList<>();
+        List<String> labels = new ArrayList<>();
+        for (String spec : models.split(",")) {
+            String[] parts = spec.trim().split(":");
+            GoogleGenAiChatOptions.Builder options = GoogleGenAiChatOptions.builder()
+                    .model(parts[0])
+                    .temperature(temperature);
+            if (parts.length > 1) {
+                options.thinkingBudget(Integer.parseInt(parts[1]));
+            }
+            GoogleGenAiChatOptions built = options.build();
+            for (int i = 0; i < clients.size(); i++) {
+                perKey.add(GoogleGenAiChatModel.builder()
+                        .genAiClient(clients.get(i))
+                        .defaultOptions(built)
                         .toolCallingManager(toolCallingManager)
                         .retryTemplate(noRetryTemplate())
                         .observationRegistry(ObservationRegistry.NOOP)
-                        .build())
-                .toList();
-        return new RotatingChatModel(perKey);
+                        .build());
+                labels.add(parts[0] + " key #" + (i + 1));
+            }
+        }
+        return new RotatingChatModel(perKey, labels, GoogleGenAiChatOptions.builder().temperature(temperature).build());
     }
 
     @Bean
@@ -83,7 +96,11 @@ public class GeminiConfig {
                         GoogleGenAiEmbeddingConnectionDetails.builder().genAiClient(c).build(),
                         options, noRetryTemplate()))
                 .toList();
-        return new RotatingEmbeddingModel(perKey, dimensions);
+        List<String> labels = new ArrayList<>();
+        for (int i = 0; i < clients.size(); i++) {
+            labels.add(model + " key #" + (i + 1));
+        }
+        return new RotatingEmbeddingModel(perKey, labels, dimensions);
     }
 
     private static RetryTemplate noRetryTemplate() {

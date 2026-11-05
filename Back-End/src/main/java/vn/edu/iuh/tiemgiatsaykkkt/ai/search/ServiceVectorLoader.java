@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.ai;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -15,7 +15,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Nạp 56 dịch vụ vào vector database lúc app khởi động (phần Khôi).
+ * Nạp 56 dịch vụ vào vector database lúc app khởi động (phần Khánh).
  *
  * Mỗi dịch vụ -> 1 Document gồm 1 đoạn chữ mô tả + metadata (serviceId, type=service).
  * vectorStore.add() tự gọi embedding model của Gemini để đổi đoạn chữ thành vector 768 số

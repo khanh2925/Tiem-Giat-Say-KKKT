@@ -1,16 +1,14 @@
-package vn.edu.iuh.tiemgiatsaykkkt.controllers;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceSearchResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.services.ServiceSearchService;
 
 import java.util.List;
 
-// Tìm dịch vụ theo nghĩa (phần Khôi): GET /api/services/search?q=áo dính mực
+// Tìm dịch vụ theo nghĩa (phần Khánh): GET /api/services/search?q=áo dính mực
 @RestController
 @RequestMapping("/api/services")
 public class ServiceSearchController {

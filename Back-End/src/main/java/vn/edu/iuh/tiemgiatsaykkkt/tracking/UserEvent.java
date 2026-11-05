@@ -1,10 +1,11 @@
-package vn.edu.iuh.tiemgiatsaykkkt.entities;
+package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Service;
 
 import java.time.LocalDateTime;
 

@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.dtos.response;
+package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
 import java.util.ArrayList;
 import java.util.List;

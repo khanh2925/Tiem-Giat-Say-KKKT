@@ -3,13 +3,13 @@ package vn.edu.iuh.tiemgiatsaykkkt.ai.tools;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceSearchResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.services.ServiceSearchService;
+import vn.edu.iuh.tiemgiatsaykkkt.ai.search.ServiceSearchResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.ai.search.ServiceSearchService;
 
 import java.util.List;
 
 /**
- * Tool tìm dịch vụ cho chatbot (phần Khôi). Bot gọi hàm này khi khách mô tả đồ cần giặt
+ * Tool tìm dịch vụ cho chatbot (phần Khánh). Bot gọi hàm này khi khách mô tả đồ cần giặt
  * ("áo vest dính mực", "chăn lông") để lấy đúng tên dịch vụ và giá trong DB.
  */
 @Component

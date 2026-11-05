@@ -1,17 +1,16 @@
-package vn.edu.iuh.tiemgiatsaykkkt.services;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.stereotype.Service;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceSearchResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Tìm dịch vụ theo nghĩa bằng vector store (phần Khôi).
+ * Tìm dịch vụ theo nghĩa bằng vector store (phần Khánh).
  *
  * Câu khách gõ cũng được đổi thành vector, rồi MariaDB so cosine với vector của 56 dịch vụ,
  * trả về 5 dịch vụ gần nghĩa nhất kèm điểm giống (score 0..1).

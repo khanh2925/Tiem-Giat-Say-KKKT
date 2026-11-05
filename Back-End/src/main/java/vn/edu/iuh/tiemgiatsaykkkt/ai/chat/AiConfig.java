@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.configurations;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
@@ -11,7 +11,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.OrderTools;
 import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.ServiceTools;
 
 /**
- * Cấu hình chatbot của tiệm (phần Khánh).
+ * Cấu hình chatbot của tiệm (phần Khôi).
  *
  * ChatClient = model Gemini + system prompt + advisor + tool:
  *  - system prompt: "luật" của bot (chỉ nói về tiệm, không bịa giá).

@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.ai;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.gemini;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -13,8 +13,8 @@ public class RotatingEmbeddingModel implements EmbeddingModel {
     private final GeminiKeyRotator<EmbeddingModel> models;
     private final int dimensions;
 
-    public RotatingEmbeddingModel(List<EmbeddingModel> perKeyModels, int dimensions) {
-        this.models = new GeminiKeyRotator<>("embedding", perKeyModels);
+    public RotatingEmbeddingModel(List<EmbeddingModel> perKeyModels, List<String> labels, int dimensions) {
+        this.models = new GeminiKeyRotator<>("embedding", perKeyModels, labels);
         this.dimensions = dimensions;
     }
 

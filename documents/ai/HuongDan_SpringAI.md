@@ -18,20 +18,24 @@
 
 ## 2. Vị trí cấu hình AI (cô hỏi là chỉ ngay)
 
+Toàn bộ code AI nằm trong `ai/`: `gemini` + `search` (Khánh), `chat` (Khôi), `rag` (Kha), `tools` (mỗi người một tool). User tracking nằm trong `tracking/` (Thanh).
+
+
 | Ở đâu | Có gì |
 |---|---|
 | `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
-| `application.properties` | model chat `gemini-3.5-flash` (giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEYS}` (xoay vòng ở `configurations/GeminiConfig.java`), bảng `vector_store` tự tạo |
-| `configurations/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
-| `configurations/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
-| `ai/ServiceVectorLoader.java`, `ai/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
+| `application.properties` | model chat `gemini-3.5-flash`, dự phòng `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` (`kkkt.gemini.chat-models`; gói miễn phí 20 request/ngày/key/model, giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEYS}` (xoay vòng ở `ai/gemini/GeminiConfig.java`), bảng `vector_store` tự tạo |
+| `ai/chat/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
+| `ai/gemini/GeminiConfig.java` | model Gemini cho chat + embedding, xoay vòng nhiều key / model (`GeminiKeyRotator`) |
+| `ai/rag/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
+| `ai/search/ServiceVectorLoader.java`, `ai/rag/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
 | `resources/ai/quy-tac-tiem.md` | kiến thức tiệm cho RAG, mỗi mục `## ` là 1 đoạn |
 
 ## 3. Ai làm gì, test ở đâu
 
 ### Thanh: user tracking + gợi ý hot trend
 
-File: `enums/EventType`, `entities/UserEvent`, `repositories/UserEventRepository`, `services/UserEventService`, `controllers/UserEventController`, `dtos/request/UserEventRequest`, `dtos/response/ServiceEventCount`, `dtos/response/RecommendationResponse`. Thêm 1 dòng gọi `record(...)` trong `CartService.addItem` và `OrderService.saveOrder`.
+Thư mục: `tracking/` (`EventType`, `UserEvent`, `UserEventRepository`, `UserEventService`, `UserEventController`, `UserEventRequest`, `ServiceEventCount`, `RecommendationResponse`). Thêm 1 dòng gọi `record(...)` trong `CartService.addItem` và `OrderService.saveOrder`.
 
 | Test | Gọi | Mong đợi |
 |---|---|---|
@@ -46,9 +50,9 @@ Trả lời cô:
 - **AI gợi ý thế nào?** SQL `GROUP BY` đếm số lần mỗi loại, Java cho điểm xem 1 / giỏ 3 / đặt 5, xếp hạng top 5. AI **không đếm**, AI chỉ nhận top 5 + lịch sử khách rồi viết 2–3 câu. Hỏi "sao biết nó đếm đúng" thì trả lời: con số từ `@Query`, mở HeidiSQL đếm lại được.
 - **sessionId?** Front-End sinh 1 chuỗi ngẫu nhiên lưu localStorage để gom hành vi khách chưa đăng nhập, giống client id của Google Analytics.
 
-### Khôi: vector database, tìm theo nghĩa
+### Khánh: vector database, tìm theo nghĩa + cấu hình Gemini (xoay vòng key)
 
-File: `ai/ServiceVectorLoader`, `services/ServiceSearchService`, `controllers/ServiceSearchController`, `ai/tools/ServiceTools`, `dtos/response/ServiceSearchResponse`.
+Thư mục: `ai/search/` (`ServiceVectorLoader`, `ServiceSearchService`, `ServiceSearchController`, `ServiceSearchResponse`) và `ai/gemini/` (`GeminiConfig`, `GeminiKeyRotator`, `RotatingChatModel`, `RotatingEmbeddingModel`), cộng tool `ai/tools/ServiceTools`.
 
 | Test | Gọi | Mong đợi |
 |---|---|---|
@@ -60,10 +64,12 @@ Trả lời cô:
 - **Embedding là gì?** Model đổi một đoạn chữ thành dãy 768 số (vector). Hai đoạn gần nghĩa thì hai dãy số gần nhau. "Áo dính mực" và "Tẩy đồ, làm sạch vết bẩn" không chung chữ nào nhưng vector gần nhau.
 - **Vector database ở đâu?** Bảng `vector_store` trong MariaDB, cột `embedding` kiểu VECTOR(768), so bằng cosine similarity. `vectorStore.add()` gọi Gemini embedding rồi INSERT; `similaritySearch()` đổi câu hỏi thành vector rồi `ORDER BY` khoảng cách.
 - **Nạp lúc nào?** `ServiceVectorLoader` chạy mỗi lần khởi động app (ApplicationRunner), xoá bản cũ theo id `svc-<id>` rồi nạp lại, nên không nhân đôi.
+- **Sao có 4 key?** Gói miễn phí giới hạn request mỗi ngày cho từng key và từng model (gemini-3.5-flash chỉ 20/ngày). `GeminiConfig` tạo một client cho mỗi key; `GeminiKeyRotator` gọi bằng key đang dùng, gặp 429 (hết quota) thì sang key kế, gặp 503/timeout (model quá tải) thì sang model dự phòng. `RotatingEmbeddingModel` là model đổi chữ thành vector, cũng xoay vòng như vậy.
+- **Sao tắt auto-config của Spring AI?** Auto-config chỉ nhận một key, nên `spring.autoconfigure.exclude` tắt nó và `GeminiConfig` tự tạo bean `ChatModel` + `EmbeddingModel`.
 
 ### Kha: RAG quy tắc tiệm + tool giao nhận, khuyến mãi + trí nhớ chat
 
-File: `resources/ai/quy-tac-tiem.md`, `ai/RuleVectorLoader`, `configurations/ChatMemoryConfig`, `ai/tools/DeliveryTools`, `repositories/PromotionRepository`.
+Thư mục: `ai/rag/` (`RuleVectorLoader`, `ChatMemoryConfig`), cộng `resources/ai/quy-tac-tiem.md`, tool `ai/tools/DeliveryTools`, `repositories/PromotionRepository`.
 
 | Test (qua `POST /api/chat`) | Mong đợi |
 |---|---|
@@ -77,9 +83,9 @@ Trả lời cô:
 - **Advisor là gì?** Lớp chặn giữa, chạy trước/sau mỗi lần gọi model: `MessageChatMemoryAdvisor` thêm lịch sử chat, `QuestionAnswerAdvisor` thêm tài liệu.
 - **Trí nhớ lưu ở đâu?** RAM (`InMemoryChatMemoryRepository`), 20 tin gần nhất mỗi `conversationId`. Tắt app là mất, đủ cho demo; muốn lưu DB thì đổi repository.
 
-### Khánh: cấu hình chung, chatbot, tool đơn hàng, trang demo
+### Khôi: chatbot, tool đơn hàng, trang demo
 
-File: `pom.xml`, `application.properties`, `configurations/AiConfig`, `services/ChatService`, `controllers/ChatController`, `ai/tools/OrderTools`, `dtos/request/ChatRequest`, `dtos/response/ChatResponse`, `static/ai-demo.html`.
+Thư mục: `ai/chat/` (`AiConfig`, `ChatController`, `ChatService`, `ChatRequest`, `ChatResponse`), cộng `pom.xml`, `application.properties`, tool `ai/tools/OrderTools`, `static/ai-demo.html`.
 
 | Test (qua `POST /api/chat`) | Mong đợi |
 |---|---|
@@ -95,11 +101,11 @@ Trả lời cô:
 
 ## 4. Kịch bản demo (8–10 phút)
 
-1. Khánh: mở 4 chỗ cấu hình, HeidiSQL `SELECT COUNT(*) FROM vector_store`.
+1. Khôi: mở 3 chỗ cấu hình (`pom.xml`, `application.properties`, `AiConfig`). Khánh: mở `GeminiConfig`, nói vì sao có nhiều key.
 2. Thanh: trang demo, cả nhóm bấm "Giặt chăn" vài lần → HeidiSQL `SELECT * FROM user_event` → "Xem gợi ý": chăn lên top + câu AI.
-3. Khôi: gõ "áo dính mực" → Tẩy đồ; "đồ đi tiệc cưới" → vest, váy cưới.
+3. Khánh: HeidiSQL `SELECT COUNT(*) FROM vector_store` (55 dịch vụ + các đoạn quy tắc), rồi gõ "áo dính mực" → Tẩy đồ; "đồ đi tiệc cưới" → vest, váy cưới.
 4. Kha: hỏi "Giao hụt 2 lần thì sao?" rồi "Vậy Phường 3 phí bao nhiêu?".
-5. Khánh: "Vest dính mực giá sao?", chọn khách 1 hỏi "Đơn của tôi tới đâu rồi?", rồi "Hôm nay thời tiết sao?".
+5. Khôi: "Vest dính mực giá sao?", chọn khách 1 hỏi "Đơn của tôi tới đâu rồi?", rồi "Hôm nay thời tiết sao?".
 6. Chốt: console IntelliJ thấy log tool được gọi.
 
 Chuẩn bị: câu hỏi có sẵn trên trang demo, chạy thử ở nhà bằng 4G.

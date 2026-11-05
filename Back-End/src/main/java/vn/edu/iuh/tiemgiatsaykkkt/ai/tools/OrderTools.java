@@ -12,7 +12,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.services.OrderService;
 import java.util.List;
 
 /**
- * Tool về đơn hàng cho chatbot (phần Khánh).
+ * Tool về đơn hàng cho chatbot (phần Khôi).
  *
  * Mỗi hàm @Tool là một "công cụ" Gemini được phép gọi. Gemini đọc description để biết khi nào cần gọi,
  * Spring AI gọi hàm Java thật, lấy kết quả (chuỗi) đưa lại cho Gemini viết câu trả lời.

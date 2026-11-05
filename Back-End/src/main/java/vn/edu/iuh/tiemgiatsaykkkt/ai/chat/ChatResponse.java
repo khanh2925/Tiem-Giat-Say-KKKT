@@ -1,6 +1,6 @@
-package vn.edu.iuh.tiemgiatsaykkkt.dtos.response;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 
-// Câu trả lời của chatbot (phần Khánh)
+// Câu trả lời của chatbot (phần Khôi)
 public class ChatResponse {
     private String answer;
     private String sessionId;
