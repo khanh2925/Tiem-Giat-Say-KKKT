@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.services;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -6,8 +6,6 @@ import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ChatRequest;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ChatResponse;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -20,7 +18,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /**
- * Chatbot hỏi đáp của tiệm (phần Khánh).
+ * Chatbot hỏi đáp của tiệm (phần Khôi).
  *
  * Một lần gọi chat đi qua các bước (Spring AI làm tự động nhờ cấu hình ở AiConfig):
  *   1. MessageChatMemoryAdvisor lấy các câu trước của cùng sessionId gắn vào.

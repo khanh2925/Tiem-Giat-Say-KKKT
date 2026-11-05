@@ -1,13 +1,8 @@
-package vn.edu.iuh.tiemgiatsaykkkt.controllers;
+package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UserEventRequest;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.RecommendationResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.UserEvent;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
-import vn.edu.iuh.tiemgiatsaykkkt.services.UserEventService;
 
 import java.util.HashMap;
 import java.util.Map;

@@ -1,15 +1,12 @@
-package vn.edu.iuh.tiemgiatsaykkkt.controllers;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ChatRequest;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ChatResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.services.ChatService;
 
-// Chatbot (phần Khánh): POST /api/chat  body {message, sessionId, customerId}
+// Chatbot (phần Khôi): POST /api/chat  body {message, sessionId, customerId}
 @RestController
 @RequestMapping("/api/chat")
 public class ChatController {

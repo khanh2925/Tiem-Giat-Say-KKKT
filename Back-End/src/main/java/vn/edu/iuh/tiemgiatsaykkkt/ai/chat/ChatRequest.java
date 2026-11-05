@@ -1,6 +1,6 @@
-package vn.edu.iuh.tiemgiatsaykkkt.dtos.request;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 
-// Câu hỏi gửi cho chatbot (phần Khánh)
+// Câu hỏi gửi cho chatbot (phần Khôi)
 public class ChatRequest {
     private String message;
     private String sessionId;   // mỗi cuộc trò chuyện một chuỗi; dùng cho trí nhớ hội thoại

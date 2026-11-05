@@ -1,7 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
 import org.springframework.stereotype.Service;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CartItemRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.CartItemResponse;
@@ -13,6 +13,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.CartDetailRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CartRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 
 import java.util.ArrayList;
 

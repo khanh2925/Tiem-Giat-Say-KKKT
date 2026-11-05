@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.configurations;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.rag;
 
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;

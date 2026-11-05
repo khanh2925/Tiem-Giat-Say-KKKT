@@ -1,6 +1,6 @@
-package vn.edu.iuh.tiemgiatsaykkkt.dtos.response;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
-// Kết quả tìm dịch vụ theo nghĩa (phần Khôi). score: 1.0 là giống hệt, càng nhỏ càng xa nghĩa
+// Kết quả tìm dịch vụ theo nghĩa (phần Khánh). score: 1.0 là giống hệt, càng nhỏ càng xa nghĩa
 public class ServiceSearchResponse {
     private Long serviceId;
     private String name;

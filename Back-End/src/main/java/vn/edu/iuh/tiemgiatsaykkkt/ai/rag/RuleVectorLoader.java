@@ -1,4 +1,4 @@
-package vn.edu.iuh.tiemgiatsaykkkt.ai;
+package vn.edu.iuh.tiemgiatsaykkkt.ai.rag;
 
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;

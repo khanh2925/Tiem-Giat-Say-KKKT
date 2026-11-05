@@ -14,9 +14,10 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -57,19 +58,25 @@ public class OrderService {
     }
 
     // ===================== XEM ĐƠN =====================
+    // readOnly transaction: toResponse() đọc orderDetails, images (lazy). Chatbot gọi các hàm này từ luồng riêng,
+    // không có session của request (open-in-view) nên phải tự mở transaction, không thì LazyInitializationException
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> findAll() {
         return toResponseList(orderRepository.findAll());
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> findByStatus(OrderStatus status) {
         return toResponseList(orderRepository.findByStatus(status));
     }
 
+    @Transactional(readOnly = true)
     public List<OrderResponse> findByCustomer(Long customerId) {
         return toResponseList(orderRepository.findByCustomerId(customerId));
     }
 
+    @Transactional(readOnly = true)
     public OrderResponse findById(Long id) {
         Order order = orderRepository.findById(id).orElse(null);
         if (order == null) {

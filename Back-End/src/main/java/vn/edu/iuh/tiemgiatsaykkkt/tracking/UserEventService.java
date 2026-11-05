@@ -1,23 +1,21 @@
-package vn.edu.iuh.tiemgiatsaykkkt.services;
+package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.stereotype.Service;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.RecommendationResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceEventCount;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.UserEvent;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderDetailRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserEventRepository;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * User tracking + gợi ý hot trend (phần Thanh).
@@ -34,6 +32,12 @@ public class UserEventService {
     private final CustomerRepository customerRepository;
     private final OrderDetailRepository orderDetailRepository;
     private final ChatClient chatClient;   // ChatClient riêng, không gắn advisor/tool của chatbot
+    // Trang khách gọi gợi ý mỗi lần tải; số liệu không đổi thì dùng lại lời AI đã viết trong 10 phút để đỡ tốn quota Gemini
+    private static final Duration MESSAGE_TTL = Duration.ofMinutes(10);
+    private final Map<String, CachedMessage> messageCache = new ConcurrentHashMap<>();
+
+    private record CachedMessage(String text, Instant at) {
+    }
 
     public UserEventService(UserEventRepository userEventRepository,
                             ServiceRepository serviceRepository,
@@ -139,6 +143,18 @@ public class UserEventService {
                 + "Viết 2-3 câu gợi ý ngắn bằng tiếng Việt cho khách, dựa đúng số liệu trên, "
                 + "chỉ nhắc dịch vụ có trong danh sách, không bịa thêm con số hay dịch vụ, xưng 'mình', gọi khách là 'bạn'.";
 
-        return chatClient.prompt().user(prompt).call().content();
+        CachedMessage cached = messageCache.get(prompt);   // cùng số liệu + cùng khách = cùng prompt
+        if (cached != null && cached.at().plus(MESSAGE_TTL).isAfter(Instant.now())) {
+            return cached.text();
+        }
+        try {
+            String text = chatClient.prompt().user(prompt).call().content();
+            messageCache.put(prompt, new CachedMessage(text, Instant.now()));
+            return text;
+        } catch (RuntimeException e) {
+            // Gemini hết quota / quá tải: số liệu trending vẫn đúng (do SQL đếm), chỉ thay lời AI bằng câu soạn sẵn
+            return "Tuần này khách của tiệm chọn nhiều nhất: " + trending.get(0).getServiceName()
+                    + (trending.size() > 1 ? " và " + trending.get(1).getServiceName() : "") + ".";
+        }
     }
 }
