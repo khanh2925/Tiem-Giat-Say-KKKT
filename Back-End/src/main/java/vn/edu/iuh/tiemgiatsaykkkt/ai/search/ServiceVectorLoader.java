@@ -4,6 +4,7 @@ import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
 
@@ -29,15 +30,34 @@ public class ServiceVectorLoader implements ApplicationRunner {
 
     private final ServiceRepository serviceRepository;
     private final VectorStore vectorStore;
+    private final JdbcTemplate jdbcTemplate;
 
-    public ServiceVectorLoader(ServiceRepository serviceRepository, VectorStore vectorStore) {
+    public ServiceVectorLoader(ServiceRepository serviceRepository, VectorStore vectorStore, JdbcTemplate jdbcTemplate) {
         this.serviceRepository = serviceRepository;
         this.vectorStore = vectorStore;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         List<vn.edu.iuh.tiemgiatsaykkkt.entities.Service> services = serviceRepository.findAll();
+        long activeCount = services.stream().filter(s -> Boolean.TRUE.equals(s.getIsActive())).count();
+        if (activeCount == 0) {
+            return;
+        }
+
+        try {
+            Integer existing = jdbcTemplate.queryForObject(
+                    "SELECT COUNT(*) FROM vector_store WHERE JSON_VALUE(metadata, '$.type') = 'service'",
+                    Integer.class
+            );
+            if (existing != null && existing == activeCount) {
+                System.out.println("[AI] Vector store đã có sẵn " + existing + " dịch vụ, bỏ qua nạp lại.");
+                return;
+            }
+        } catch (Exception ignored) {
+            // Chưa có bảng vector_store hoặc DB trống -> tiếp tục nạp bình thường
+        }
         List<String> oldIds = new ArrayList<>();
         List<Document> documents = new ArrayList<>();
 
