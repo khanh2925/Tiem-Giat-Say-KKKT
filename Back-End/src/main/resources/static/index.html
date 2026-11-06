@@ -155,7 +155,7 @@ async function loadCart() {
     const cart = await KKKT.get('/api/carts/' + cid);
     inCart = new Map(cart.items.map(i => [i.serviceId, i.quantity])); refreshTiles(); setCount(cart.items.length);
     if (!cart.items.length) { cartBody.innerHTML = '<div class="cart-empty"><p class="b">Giỏ đang trống</p><p class="small ink2">Bấm “Thêm” ở dịch vụ bạn cần. Số kg chỉ là ước tính, tiệm cân lại khi nhận đồ.</p></div>'; return; }
-    if (!AREAS.length) { try { AREAS = await KKKT.get('/api/delivery-areas'); } catch (e) { AREAS = []; } }
+    if (!AREAS.length) { try { AREAS = await KKKT.get('/api/delivery-areas?activeOnly=true'); } catch (e) { AREAS = []; } }
     let addr = []; try { addr = await KKKT.get('/api/customers/' + cid + '/addresses'); } catch (e) {}
     renderCart(cid, cart, addr);
   } catch (e) { cartBody.innerHTML = '<p class="err">Chưa tải được giỏ, bạn tải lại trang giúp mình nhé.</p>'; console.error(e); }
@@ -172,7 +172,7 @@ function renderCart(cid, cart, addr) {
       <label class="radio" ${AREAS.length ? '' : 'hidden'}><input type="radio" name="recv" value="pickup"><span><span class="b">Tiệm tới lấy</span><span class="small muted">Phí tính theo khu vực, mỗi lượt</span></span></label>
       <div class="pickup" hidden>
         <label class="lbl" for="area">Khu vực</label>
-        <select id="area" class="in in--sm">${AREAS.map(a => `<option value="${a.id}" ${def && def.deliveryAreaId === a.id ? 'selected' : ''}>${KKKT.esc(a.name)} · ${KKKT.vnd(a.fee)}</option>`).join('')}</select>
+        <select id="area" class="in in--sm">${AREAS.map(a => `<option value="${a.id}" ${def && def.deliveryAreaId === a.id ? 'selected' : ''}>${KKKT.esc(a.name)} · ${KKKT.vnd(a.feePerTurn)}</option>`).join('')}</select>
         <label class="lbl" for="street" style="margin-top: 10px">Địa chỉ lấy đồ</label>
         <input id="street" class="in in--sm" value="${KKKT.esc(def ? def.address : '')}" placeholder="Số nhà, tên đường" autocomplete="street-address">
         <p class="err" id="streetErr" hidden>Nhập địa chỉ để tiệm tới lấy đồ.</p>
@@ -186,7 +186,7 @@ function renderCart(cid, cart, addr) {
     <p class="small muted">Giá chính thức báo sau khi tiệm cân và kiểm đồ.</p>
     <button type="button" class="btn btn--primary btn--wide btn--lg" id="orderBtn">Đặt đơn</button>`;
   const pickupBox = cartBody.querySelector('.pickup'), area = cartBody.querySelector('#area');
-  const fee = () => { const p = cartBody.querySelector('input[name=recv]:checked').value === 'pickup'; const a = AREAS.find(x => String(x.id) === area.value); return p && a ? a.fee : 0; };
+  const fee = () => { const p = cartBody.querySelector('input[name=recv]:checked').value === 'pickup'; const a = AREAS.find(x => String(x.id) === area.value); return p && a ? a.feePerTurn : 0; };
   const sync = () => { const p = cartBody.querySelector('input[name=recv]:checked').value === 'pickup'; pickupBox.hidden = !p; cartBody.querySelector('#feeOut').textContent = KKKT.vnd(fee()); cartBody.querySelector('#totalOut').textContent = KKKT.vnd(cart.total + fee()); };
   cartBody.querySelectorAll('input[name=recv]').forEach(r => r.onchange = sync); area.onchange = sync;
   cartBody.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
