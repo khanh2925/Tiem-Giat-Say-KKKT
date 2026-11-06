@@ -46,6 +46,7 @@ public class ChatMemoryConfig {
                 .searchRequest(SearchRequest.builder()
                         .topK(4)                     // lấy 4 đoạn gần nghĩa nhất
                         .similarityThreshold(0.45)   // dưới mức này coi như không liên quan
+                        .filterExpression("type == 'rule'")   // chỉ lấy đoạn quy tắc của tiệm
                         .build())
                 .promptTemplate(new PromptTemplate(template))
                 .build();
