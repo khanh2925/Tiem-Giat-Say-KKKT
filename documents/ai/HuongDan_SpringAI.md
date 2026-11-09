@@ -7,8 +7,8 @@
 1. `git pull` nhánh `main`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
 2. Kiểm tra MariaDB: HeidiSQL chạy `SELECT VERSION();`. Cần **11.7 trở lên** (vector lưu trong MariaDB). Thấp hơn thì xem mục 6.
 3. Mật khẩu DB: `application.properties` ghi sẵn `root` / `sapassword`. MariaDB máy bạn khác mật khẩu thì sửa dòng `spring.datasource.password` (đừng commit mật khẩu của mình lên).
-4. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key. **Mỗi người tự lấy 1–2 key**: dùng chung key thì quota cũng chung (gemini-3.5-flash chỉ 20 request/ngày/key, một câu có gọi tool tốn 2–3 request).
-5. Tạo file `Back-End/.env` (đã gitignore), ghi `GEMINI_API_KEYS=key1,key2,...` (nhiều key cách nhau dấu phẩy, key của mình để đầu; key hết quota thì tự chuyển key kế tiếp). **Không** dán key vào `application.properties` (file này lên GitHub).
+4. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key. **Mỗi người tự lấy 1 key**: dùng chung key thì quota cũng chung (gemini-3.5-flash chỉ 20 request/ngày/key, một câu có gọi tool tốn 2–3 request).
+5. Tạo file `Back-End/.env` (đã gitignore), ghi một dòng `GEMINI_API_KEY=key_cua_ban`. Key hết quota trong ngày thì thay bằng key khác rồi chạy lại app. **Không** dán key vào `application.properties` (file này lên GitHub).
 6. Run app **lần 1** để Hibernate tạo bảng. DB còn trống nên console báo nạp 0 dịch vụ, chưa phải lỗi.
 7. HeidiSQL chạy `database/sample-data/sample_data.sql` để có dữ liệu mẫu (file này xoá dữ liệu cũ trong các bảng nghiệp vụ rồi nạp lại).
 8. Tắt app, run **lần 2**. Console phải có 2 dòng:
@@ -21,15 +21,14 @@
 
 ## 2. Vị trí cấu hình AI (cô hỏi là chỉ ngay)
 
-Toàn bộ code AI nằm trong `ai/`: `gemini` + `search` (Khánh), `chat` (Khôi), `rag` (Kha), `tools` (mỗi người một tool). User tracking nằm trong `tracking/` (Thanh).
+Toàn bộ code AI nằm trong `ai/`: `search` (Khánh), `chat` (Khôi), `rag` (Kha), `tools` (mỗi người một tool). User tracking nằm trong `tracking/` (Thanh).
 
 
 | Ở đâu | Có gì |
 |---|---|
 | `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
-| `application.properties` | model chat `gemini-3.5-flash`, dự phòng `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` (`kkkt.gemini.chat-models`; gói miễn phí 20 request/ngày/key/model, giới hạn chờ `kkkt.chat.timeout-seconds`), model embedding `gemini-embedding-001` 768 chiều, key đọc từ `${GEMINI_API_KEYS}` (xoay vòng ở `ai/gemini/GeminiConfig.java`), bảng `vector_store` tự tạo |
+| `application.properties` | key `spring.ai.google.genai.api-key=${GEMINI_API_KEY}`, model chat `gemini-3.5-flash` (`thinking-budget=0`, `temperature=0.2`; gói miễn phí 20 request/ngày/key), model embedding `gemini-embedding-001` 768 chiều, `spring.ai.retry.max-attempts=1`, giới hạn chờ `kkkt.chat.timeout-seconds`, bảng `vector_store` tự tạo. Spring AI tự tạo `ChatModel` + `EmbeddingModel` từ các dòng này, không có class Java nào |
 | `ai/chat/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
-| `ai/gemini/GeminiConfig.java` | model Gemini cho chat + embedding, xoay vòng nhiều key / model (`GeminiKeyRotator`) |
 | `ai/rag/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
 | `ai/search/ServiceVectorLoader.java`, `ai/rag/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |
 | `resources/ai/quy-tac-tiem.md` | kiến thức tiệm cho RAG, mỗi mục `## ` là 1 đoạn |
@@ -53,9 +52,9 @@ Trả lời cô:
 - **AI gợi ý thế nào?** SQL `GROUP BY` đếm số lần mỗi loại, Java cho điểm xem 1 / giỏ 3 / đặt 5, xếp hạng top 5. AI **không đếm**, AI chỉ nhận top 5 + lịch sử khách rồi viết 2–3 câu. Hỏi "sao biết nó đếm đúng" thì trả lời: con số từ `@Query`, mở HeidiSQL đếm lại được.
 - **sessionId?** Front-End sinh 1 chuỗi ngẫu nhiên lưu localStorage để gom hành vi khách chưa đăng nhập, giống client id của Google Analytics.
 
-### Khánh: vector database, tìm theo nghĩa + cấu hình Gemini (xoay vòng key)
+### Khánh: kết nối Gemini, vector database, tìm theo nghĩa
 
-Thư mục: `ai/search/` (`ServiceVectorLoader`, `ServiceSearchService`, `ServiceSearchController`, `ServiceSearchResponse`) và `ai/gemini/` (`GeminiConfig`, `GeminiKeyRotator`, `RotatingChatModel`, `RotatingEmbeddingModel`), cộng tool `ai/tools/ServiceTools`.
+Thư mục: `ai/search/` (`ServiceVectorLoader`, `ServiceSearchService`, `ServiceSearchController`, `ServiceSearchResponse`) cộng tool `ai/tools/ServiceTools`, cộng phần cấu hình nối Gemini: khối Spring AI trong `application.properties`, file `Back-End/.env`, 2 dependency Gemini trong `pom.xml`.
 
 | Test | Gọi | Mong đợi |
 |---|---|---|
@@ -66,9 +65,9 @@ Thư mục: `ai/search/` (`ServiceVectorLoader`, `ServiceSearchService`, `Servic
 Trả lời cô:
 - **Embedding là gì?** Model đổi một đoạn chữ thành dãy 768 số (vector). Hai đoạn gần nghĩa thì hai dãy số gần nhau. "Áo dính mực" và "Tẩy đồ, làm sạch vết bẩn" không chung chữ nào nhưng vector gần nhau.
 - **Vector database ở đâu?** Bảng `vector_store` trong MariaDB, cột `embedding` kiểu VECTOR(768), so bằng cosine similarity. `vectorStore.add()` gọi Gemini embedding rồi INSERT; `similaritySearch()` đổi câu hỏi thành vector rồi `ORDER BY` khoảng cách.
-- **Nạp lúc nào?** `ServiceVectorLoader` chạy mỗi lần khởi động app (ApplicationRunner), xoá bản cũ theo id `svc-<id>` rồi nạp lại, nên không nhân đôi.
-- **Sao có 4 key?** Gói miễn phí giới hạn request mỗi ngày cho từng key và từng model (gemini-3.5-flash chỉ 20/ngày). `GeminiConfig` tạo một client cho mỗi key; `GeminiKeyRotator` gọi bằng key đang dùng, gặp 429 (hết quota) thì sang key kế, gặp 503/timeout (model quá tải) thì sang model dự phòng. `RotatingEmbeddingModel` là model đổi chữ thành vector, cũng xoay vòng như vậy.
-- **Sao tắt auto-config của Spring AI?** Auto-config chỉ nhận một key, nên `spring.autoconfigure.exclude` tắt nó và `GeminiConfig` tự tạo bean `ChatModel` + `EmbeddingModel`.
+- **Nạp lúc nào?** `ServiceVectorLoader` chạy mỗi lần khởi động app (ApplicationRunner). Nó đếm số dòng dịch vụ trong `vector_store`: đủ bằng số dịch vụ đang bán thì bỏ qua (đỡ tốn quota), không khớp thì xoá bản cũ theo id `svc-<id>` rồi nạp lại, nên không nhân đôi.
+- **Nối Gemini ở đâu, sao không thấy class nào?** Có starter `spring-ai-starter-model-google-genai` trong `pom.xml` thì Spring AI tự tạo bean `ChatModel` và `EmbeddingModel` (auto-config), chỉ cần ghi key, tên model, số chiều trong `application.properties`. Key nằm ở `.env` để không lên GitHub.
+- **Hết quota thì sao?** Gói miễn phí giới hạn request mỗi ngày cho từng key. Hết thì Gemini trả 429, chatbot báo "đang quá tải"; đổi key khác trong `.env` rồi chạy lại. `spring.ai.retry.max-attempts=1` để báo lỗi ngay thay vì chờ thử lại nhiều lần.
 
 ### Kha: RAG quy tắc tiệm + tool giao nhận, khuyến mãi + trí nhớ chat
 
@@ -104,7 +103,7 @@ Trả lời cô:
 
 ## 4. Kịch bản demo (8–10 phút)
 
-1. Khôi: mở 3 chỗ cấu hình (`pom.xml`, `application.properties`, `AiConfig`). Khánh: mở `GeminiConfig`, nói vì sao có nhiều key.
+1. Khôi: mở 3 chỗ cấu hình (`pom.xml`, `application.properties`, `AiConfig`). Khánh: chỉ khối Spring AI trong `application.properties` (key lấy từ `.env`, model chat, model embedding 768 chiều).
 2. Thanh: trang demo, cả nhóm bấm "Giặt chăn" vài lần → HeidiSQL `SELECT * FROM user_event` → "Xem gợi ý": chăn lên top + câu AI.
 3. Khánh: HeidiSQL `SELECT COUNT(*) FROM vector_store` (55 dịch vụ + các đoạn quy tắc), rồi gõ "áo dính mực" → Tẩy đồ; "đồ đi tiệc cưới" → vest, váy cưới.
 4. Kha: hỏi "Giao hụt 2 lần thì sao?" rồi "Vậy Phường 3 phí bao nhiêu?".
@@ -129,8 +128,9 @@ Chuẩn bị: câu hỏi có sẵn trên trang demo, chạy thử ở nhà bằn
 | Lỗi | Sửa |
 |---|---|
 | App không lên, báo `VECTOR` không hiểu | MariaDB dưới 11.7. Cài MariaDB mới (brew/installer), hoặc tạm đổi sang `SimpleVectorStore`: bỏ dependency `starter-vector-store-mariadb`, thêm bean `SimpleVectorStore.builder(embeddingModel).build()` trong `AiConfig` |
-| 401 / API key invalid | chưa có `GEMINI_API_KEYS` trong `Back-End/.env`, hoặc cả các key đều sai |
+| 401 / API key invalid | chưa có `GEMINI_API_KEY` trong `Back-End/.env`, hoặc key sai |
 | 404 model not found | tên model đã đổi; vào https://ai.google.dev/gemini-api/docs/models xem tên hiện tại, sửa 2 dòng model trong properties |
+| 429 / chatbot báo "đang quá tải" | key hết quota trong ngày; thay key khác trong `Back-End/.env` rồi chạy lại |
 | `dimensions` không khớp | `spring.ai.vectorstore.mariadb.dimensions` phải bằng `embedding.text.options.dimensions` (768). Đổi số thì `DROP TABLE vector_store` rồi chạy lại |
 | Bot trả lời tiếng Anh / bịa giá | sửa `SYSTEM_PROMPT` trong `AiConfig`, hạ `temperature` |
 | Lần đầu chạy chậm 10–20 giây | đang gọi embedding cho 68 đoạn, bình thường |
