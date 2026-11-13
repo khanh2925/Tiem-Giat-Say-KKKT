@@ -10,6 +10,13 @@ import './TaoDon.css';
 
 const UNIT = { KG: 'kg', ITEM: 'món' };
 const stepOf = (service) => (service.unit === 'KG' ? 0.5 : 1);
+// Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số kg
+const PRESETS = [
+  { find: 'giặt sấy thường', qty: 7, label: 'Giặt sấy 7 kg' },
+  { find: 'giặt sấy thường', qty: 10, label: 'Giặt sấy 10 kg' },
+  { find: 'chăn', qty: 1, label: 'Chăn mền' },
+  { find: 'hấp áo vest', qty: 1, label: 'Hấp vest' }
+];
 
 // Nhân viên tạo đơn khi khách mang đồ tới quầy
 export default function TaoDon() {
@@ -65,17 +72,14 @@ export default function TaoDon() {
 
   const removeLine = (id) => setLines(lines.filter(l => l.service.id !== id));
 
-  // Gói chọn nhanh thường gặp
-  const applyQuickPreset = (presetName, kgVal = 7) => {
-    const s = services.find(srv => srv.name.toLowerCase().includes(presetName.toLowerCase()));
-    if (s) {
-      const targetQty = s.unit === 'KG' ? kgVal : 1;
-      setLines(prev => {
-        const others = prev.filter(l => l.service.id !== s.id);
-        return [...others, { service: s, quantity: targetQty }];
-      });
-    }
-  };
+  // Gói chọn nhanh: chỉ hiện gói tìm được dịch vụ thật (đổi tên dịch vụ thì gói tự ẩn, không bấm "hụt")
+  const presets = PRESETS
+    .map(p => ({ ...p, service: services.find(s => s.name.toLowerCase().includes(p.find)) }))
+    .filter(p => p.service);
+  const applyPreset = ({ service, qty }) => setLines(prev => [
+    ...prev.filter(l => l.service.id !== service.id),
+    { service, quantity: service.unit === 'KG' ? qty : 1 }
+  ]);
 
   // ----- Tiền -----
   const subtotal = lines.reduce((sum, l) => sum + l.service.price * l.quantity, 0);
@@ -154,7 +158,7 @@ export default function TaoDon() {
             <span className="xs">Giá chính thức được chốt sau khi kiểm đồ thực tế. Thu tiền một lần khi khách nhận lại đồ sạch.</span>
           </div>
           <div className="row no-print td-wrap" style={{ marginTop: 8 }}>
-            <button type="button" className="btn btn-action" onClick={() => window.print()}>
+            <button type="button" className="btn btn-primary" onClick={() => window.print()}>
               <Icon name="printer" size={16} />In phiếu biên nhận
             </button>
             <Link to={`${base}/don-hang/${created.id}`} className="btn btn-secondary">
@@ -182,24 +186,19 @@ export default function TaoDon() {
         <SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm nhanh dịch vụ…" style={{ width: 280 }} />
       </PageHeader>
 
-      {/* Chip gợi ý chọn nhanh cho nhân viên quầy */}
-      <div className="td-quick-bar">
-        <span className="xs b muted">CHỌN NHANH GÓI PHỔ BIẾN:</span>
-        <div className="chip-quick-group">
-          <button type="button" className="chip-quick" onClick={() => applyQuickPreset('Giặt sấy', 7)}>
-            🧺 Giặt sấy 7kg
-          </button>
-          <button type="button" className="chip-quick" onClick={() => applyQuickPreset('Giặt sấy', 10)}>
-            🧺 Giặt sấy 10kg
-          </button>
-          <button type="button" className="chip-quick" onClick={() => applyQuickPreset('Chăn')}>
-            🛏️ Chăn mền
-          </button>
-          <button type="button" className="chip-quick" onClick={() => applyQuickPreset('Hấp')}>
-            👔 Giặt hấp vest
-          </button>
+      {/* Chip chọn nhanh gói hay gặp */}
+      {presets.length > 0 && (
+        <div className="td-quick-bar">
+          <span className="small muted">Chọn nhanh</span>
+          <div className="chip-quick-group">
+            {presets.map(p => (
+              <button key={p.label} type="button" className="chip-quick" onClick={() => applyPreset(p)}>
+                <Icon name="plus" size={14} />{p.label}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       <div className="td">
         {/* Bên trái: Danh sách các món trong đơn hàng */}
@@ -208,7 +207,6 @@ export default function TaoDon() {
             <span>#</span>
             <span>Dịch vụ</span>
             <span className="td-center">Số lượng / Kg</span>
-            <span className="td-right">Đơn giá</span>
             <span className="td-right">Thành tiền</span>
           </div>
 
@@ -221,16 +219,13 @@ export default function TaoDon() {
               <button type="button" className="td-del" aria-label={`Bỏ ${l.service.name}`} onClick={() => removeLine(l.service.id)}>
                 <Icon name="trash" size={16} />
               </button>
-              <div className="row td-min">
-                <img src={l.service.imageUrl} alt="" className="td-img" />
-                <div className="td-min">
-                  <strong>{idx + 1}. {l.service.name}</strong>
-                  <span className="xs muted" style={{ display: 'block' }}>{l.service.categoryName}</span>
-                </div>
+              <div className="td-min">
+                <strong>{idx + 1}. {l.service.name}</strong>
+                <span className="xs muted" style={{ display: 'block' }}>{vnd(l.service.price)}/{UNIT[l.service.unit]} · {l.service.categoryName}</span>
               </div>
 
               {/* Điều khiển số lượng công thái học */}
-              <div className="col" style={{ alignItems: 'center', gap: 4 }}>
+              <div className="col td-qty-box">
                 <div className="td-qty">
                   <button type="button" aria-label="Giảm" onClick={() => changeQty(l.service, -stepOf(l.service))}>−</button>
                   <input
@@ -256,7 +251,6 @@ export default function TaoDon() {
                 )}
               </div>
 
-              <span className="ink2 td-right">{vnd(l.service.price)}</span>
               <strong className="td-right td-line-total">{vnd(l.service.price * l.quantity)}</strong>
             </div>
           ))}

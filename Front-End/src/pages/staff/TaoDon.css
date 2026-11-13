@@ -1,7 +1,7 @@
 /* Màn Tạo đơn tại quầy: trái là các dòng dịch vụ, phải là khách + chọn dịch vụ */
 .td {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 450px;
+  grid-template-columns: minmax(0, 1fr) 400px;
   gap: 20px;
   align-items: start;
 }
@@ -33,7 +33,7 @@
 }
 .td-line {
   display: grid;
-  grid-template-columns: 32px minmax(0, 1.2fr) 180px 105px 120px;
+  grid-template-columns: 32px minmax(0, 1fr) 164px 104px;
   gap: 10px;
   align-items: center;
   padding: 12px 16px;
@@ -310,8 +310,20 @@
 .td-pre { white-space: pre-line; }
 .td-wrap { flex-wrap: wrap; gap: 10px; }
 
+.td-qty-box { align-items: center; gap: 4px; }
+
 @media (max-width: 1100px) {
   .td { grid-template-columns: 1fr; }
+}
+/* Điện thoại: mỗi dòng 2 tầng — trên là tên + thành tiền, dưới là ô số lượng */
+@media (max-width: 640px) {
+  .td-head { display: none; }
+  .td-line { grid-template-columns: 32px minmax(0, 1fr) auto; row-gap: 8px; padding: 12px; }
+  .td-line .td-qty-box { grid-column: 2 / 4; grid-row: 2; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+  .td-note { flex-wrap: wrap; }
+  .td-note { row-gap: 10px; }
+  .td-note input { flex: 1 1 calc(100% - 40px); }
+  .td-note > .row { margin-left: auto; }
 }
 
 @media print {
@@ -319,3 +331,7 @@
   .admin, .admin-main, body, .td-done { background: #FFFFFF !important; padding: 0 !important; }
   .td-receipt { box-shadow: none !important; border: 1px solid #000 !important; width: 100% !important; }
 }
+
+/* Tab danh mục trong cột phải: gọn hơn tab thường để không đẩy lưới dịch vụ xuống quá sâu */
+.td-side .tabs { gap: 4px; }
+.td-side .tab { min-height: 34px; padding: 6px 12px; font-size: 13.5px; }

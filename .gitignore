@@ -12,3 +12,6 @@ Claude outputs/
 
 # Tài liệu Word sinh tự động, chỉ dùng cục bộ
 documents/api-documentation/giai-thich-phan-thanh-user-tracking.docx
+
+# Cấu hình trình soạn thảo của từng máy
+.vscode/

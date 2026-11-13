@@ -505,6 +505,9 @@ textarea.in {
   display: flex;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .stat-card .stat-fig {
   font-size: 30px;

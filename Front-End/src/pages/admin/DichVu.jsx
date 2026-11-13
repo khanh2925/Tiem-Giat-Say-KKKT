@@ -99,16 +99,14 @@ export default function DichVu() {
           <div className="card tbl-wrap">
             {loading ? <Loading /> : shown.length === 0 ? <Empty text="Không có dịch vụ nào khớp." /> : (
               <table className="tbl">
-                <thead><tr><th></th><th>Dịch vụ</th><th>Danh mục</th><th>Mô tả</th><th className="num">Đơn giá</th><th>Đơn vị</th><th>Trạng thái</th><th></th></tr></thead>
+                <thead><tr><th></th><th>Dịch vụ</th><th>Danh mục</th><th className="num">Đơn giá</th><th>Trạng thái</th><th></th></tr></thead>
                 <tbody>
                   {shown.map(s => (
                     <tr key={s.id} className={s.isActive ? undefined : 'dv-off'}>
                       <td className="dv-img">{s.imageUrl && <img src={s.imageUrl} alt="" />}</td>
-                      <td className="b">{s.name}</td>
+                      <td className="dv-name"><strong>{s.name}</strong><span className="xs muted dv-desc">{s.description}</span></td>
                       <td className="ink2 small">{s.categoryName}</td>
-                      <td className="ink2 small dv-desc">{s.description}</td>
-                      <td className="num b dv-nowrap">{vnd(s.price)}</td>
-                      <td className="ink2 small">{UNITS[s.unit] || s.unit}</td>
+                      <td className="num dv-nowrap"><strong>{vnd(s.price)}</strong><span className="xs muted">/{UNITS[s.unit] || s.unit}</span></td>
                       <td><span className={'chip ' + (s.isActive ? 'chip-ok' : 'chip-gray')}>{s.isActive ? 'Đang dùng' : 'Tạm ngưng'}</span></td>
                       <td className="num dv-nowrap">
                         <button className="btn btn-sm" onClick={() => openEdit(s)}>Sửa</button>{' '}
