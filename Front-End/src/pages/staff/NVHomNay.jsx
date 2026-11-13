@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
-import { useAuth, useBase } from '../../context/AuthContext';
+import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { orderCode, dateTime, initials } from '../../utils/format';
-import './NhanVienMobile.css';
+import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { orderCode, dateTime } from '../../utils/format';
+import './NhanVien.css';
 
 // 3 nhóm việc của nhân viên quầy, mỗi nhóm ứng với các trạng thái đơn
 const TABS = [
@@ -22,7 +22,6 @@ function itemsText(items) {
 
 export default function NVHomNay() {
   const base = useBase();   // '/admin' hoặc '/employee'
-  const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [orders, setOrders] = useState([]);
@@ -61,59 +60,60 @@ export default function NVHomNay() {
   const current = TABS.find((t) => t.key === tab);
   const list = orders.filter((o) => current.statuses.includes(o.status) && matches(o));
   const tabItems = TABS.map((t) => ({ ...t, count: orders.filter((o) => t.statuses.includes(o.status)).length }));
+  const total = tabItems.reduce((sum, t) => sum + t.count, 0);
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
 
   return (
-    <>
-      <header className="m-panel">
-        <div className="m-head">
-          <div className="m-head-text">
-            <span className="sub">Nhân viên quầy · {today}</span>
-            <h1>Chào {user?.name}</h1>
-          </div>
-          <span className="m-avatar">{initials(user?.name)}</span>
-        </div>
-        <SearchBox value={q} onChange={setQ} placeholder="Mã đơn, tên hoặc SĐT khách" />
+    <div className="page">
+      <PageHeader title="Kiểm đồ hôm nay" sub={`${today} · ${total} đơn đang xử lý`} />
+
+      <div className="toolbar">
         <Tabs items={tabItems} value={tab} onChange={setTab} />
-      </header>
+        <span className="spacer" />
+        <SearchBox value={q} onChange={setQ} placeholder="Mã đơn, tên hoặc SĐT khách" />
+      </div>
 
-      <div className="m-list">
-        {loading && <Loading />}
-        <ErrorBox text={error} />
-        {!loading && !error && list.length === 0 && (
-          <>
-            <Empty text={keyword ? `Không có đơn khớp “${q}”.` : 'Không có đơn nào ở mục này.'} />
-            {keyword && <button className="btn btn-sm m-empty-act" onClick={() => setQ('')}>Xóa tìm kiếm</button>}
-          </>
-        )}
+      {loading && <Loading />}
+      <ErrorBox text={error} />
+      {!loading && !error && list.length === 0 && (
+        <div className="card">
+          <Empty text={keyword ? `Không có đơn khớp “${q}”.` : 'Không có đơn nào ở mục này.'}>
+            {keyword && <button type="button" className="btn btn-sm" onClick={() => setQ('')}>Xóa tìm kiếm</button>}
+          </Empty>
+        </div>
+      )}
 
+      {/* Lưới thẻ đơn */}
+      <div className="kd-grid">
         {list.map((o) => (
-          <article key={o.id} className="m-card">
+          <article key={o.id} className="card card-pad kd-card">
             <div className="row">
-              <span className="mono xs muted">{orderCode(o.id)}</span>
+              <span className="code small">{orderCode(o.id)}</span>
               <span className="spacer" />
               <StatusChip status={o.status} />
             </div>
-            <div className="m-card-title">
-              <strong>{o.customerName || o.receiverName}</strong>
-              <span className="small ink2">{itemsText(o.items)}</span>
+            <div>
+              <div className="kd-name">{o.customerName || o.receiverName}</div>
+              <div className="small ink2">{itemsText(o.items)}</div>
             </div>
-            <div className="row xs ink2">
+            <div className="kd-line xs ink2">
               <Icon name={o.receiverStreet ? 'map' : 'store'} size={14} />
-              {o.receiverStreet ? `Lấy/giao tại ${o.receiverStreet}` : 'Khách mang đến quầy'}
-              {o.receivedDate && ` · nhận ${dateTime(o.receivedDate)}`}
+              <span>
+                {o.receiverStreet ? `Lấy/giao tại ${o.receiverStreet}` : 'Khách mang đến quầy'}
+                {o.receivedDate && ` · nhận ${dateTime(o.receivedDate)}`}
+              </span>
             </div>
-            <div className="m-actions">
-              <a className="btn m-icon" href={`tel:${o.customerPhone || o.receiverPhone}`} aria-label="Gọi khách"><Icon name="phone" size={18} /></a>
+            <div className="kd-actions">
+              <a className="btn kd-icon" href={`tel:${o.customerPhone || o.receiverPhone}`} aria-label="Gọi khách"><Icon name="phone" size={18} /></a>
               {tab === 'CHECK' && (
-                <button className="btn btn-primary" onClick={() => navigate(`${base}/kiem-do/${o.id}`)}>Bắt đầu kiểm đồ <Icon name="next" size={16} /></button>
+                <button type="button" className="btn btn-primary" onClick={() => navigate(`${base}/kiem-do/${o.id}`)}>Bắt đầu kiểm đồ <Icon name="next" size={16} /></button>
               )}
               {tab === 'WASH' && (
-                <button className="btn btn-primary" onClick={() => changeStatus(o, 'READY_FOR_PICKUP', 'đã giặt xong, chờ trả')}>Giặt xong, sẵn sàng trả</button>
+                <button type="button" className="btn btn-primary" onClick={() => changeStatus(o, 'READY_FOR_PICKUP', 'đã giặt xong, chờ trả')}>Giặt xong, sẵn sàng trả</button>
               )}
               {tab === 'READY' && (o.receiverStreet
-                ? <span className="small muted m-note">Chờ shipper giao tận nhà</span>
-                : <button className="btn btn-primary" onClick={() => changeStatus(o, 'COMPLETED', 'khách đã nhận đồ')}>Khách đã nhận đồ</button>
+                ? <span className="small muted kd-note">Chờ shipper giao tận nhà</span>
+                : <button type="button" className="btn btn-primary" onClick={() => changeStatus(o, 'COMPLETED', 'khách đã nhận đồ')}>Khách đã nhận đồ</button>
               )}
             </div>
           </article>
@@ -121,6 +121,6 @@ export default function NVHomNay() {
       </div>
 
       {toast}
-    </>
+    </div>
   );
 }

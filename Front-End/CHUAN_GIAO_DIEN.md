@@ -5,7 +5,7 @@ Mọi màn phải theo đúng các quy tắc dưới đây để cả web nhìn 
 ## 1. Khung trang
 - **Màn quản lý / nhân viên quầy** (nằm trong `AdminLayout`): bọc nội dung bằng `<div className="page">`. Đầu trang luôn là `<PageHeader title="…" sub="…">nút chính</PageHeader>`.
 - **Màn khách** (nằm trong `CustomerLayout`): cũng mở đầu bằng `<PageHeader>` (trừ Trang chủ có khối giới thiệu lớn). Không tự vẽ header hay thanh tab riêng.
-- **Màn nhân viên dùng điện thoại** (`MobileLayout`): dùng chung `NhanVienMobile.css`, khối đầu trang giống nhau ở cả 3 màn.
+- **Không có khung "điện thoại" riêng**: trang nhân viên hay mở bằng điện thoại (Kiểm đồ hôm nay, Kiểm đồ đơn, Shipper) vẫn nằm trong `AdminLayout` như mọi trang khác. Trên màn ≤860px menu trái gập thành nút ☰; nội dung tự co về 1 cột, nút chính cao ≥44px.
 - Khoảng cách giữa các khối: `gap: 16px`. Thẻ nội dung: class `card` (+ `card-pad` khi có chữ bên trong).
 
 ## 2. Thành phần dùng chung (`src/components/common/ui.jsx`)

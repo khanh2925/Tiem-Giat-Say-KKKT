@@ -163,7 +163,7 @@ textarea.in { height: auto; min-height: 88px; padding: 10px 12px; resize: vertic
 .modal h2 { font-size: 18px; }
 .modal-foot { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
 .section-title { font-size: 16px; font-weight: 600; }
-@media (max-width: 760px) { .page { padding: 16px; } .page-head h1 { font-size: 22px; } .search { min-width: 0; width: 100%; } }
+@media (max-width: 760px) { .page { padding: 16px; } .page-head h1 { font-size: 22px; } .search { min-width: 0; width: 100%; } .tabs { flex-wrap: nowrap; overflow-x: auto; } .tab { flex: none; } }
 .grid-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: 12px 16px; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

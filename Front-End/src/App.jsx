@@ -2,7 +2,6 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import RequireRole from './routes/RequireRole';
 import AdminLayout from './layouts/AdminLayout';
 import CustomerLayout from './layouts/CustomerLayout';
-import MobileLayout from './layouts/MobileLayout';
 
 import DangNhap from './pages/auth/DangNhap';
 import KhachDangNhap from './pages/auth/KhachDangNhap';
@@ -42,7 +41,7 @@ const counterPages = (
     <Route path="ho-tro" element={<HoTro />} />
   </>
 );
-// Trang nhân viên quầy dùng trên điện thoại (kiểm đồ lúc nhận)
+// Kiểm đồ lúc nhận (nhân viên hay mở bằng điện thoại, trang tự co giãn)
 const phonePages = (
   <>
     <Route path="hom-nay" element={<NVHomNay />} />
@@ -78,6 +77,7 @@ export default function App() {
         <Route index element={<Navigate to="bao-cao" replace />} />
         <Route element={<AdminLayout />}>
           {counterPages}
+          {phonePages}
           <Route path="giao-nhan" element={<GiaoNhan />} />
           <Route path="dich-vu" element={<DichVu />} />
           <Route path="khuyen-mai" element={<KhuyenMai />} />
@@ -87,19 +87,17 @@ export default function App() {
           <Route path="nhan-vien" element={<NhanVien />} />
           <Route path="bao-cao" element={<BaoCao />} />
         </Route>
-        <Route element={<MobileLayout />}>{phonePages}</Route>
       </Route>
 
       {/* Nhân viên quầy: /employee/... (chỉ phần vận hành) */}
       <Route path="/employee" element={<RequireRole roles={['STAFF']} />}>
         <Route index element={<Navigate to="don-hang" replace />} />
-        <Route element={<AdminLayout />}>{counterPages}</Route>
-        <Route element={<MobileLayout />}>{phonePages}</Route>
+        <Route element={<AdminLayout />}>{counterPages}{phonePages}</Route>
       </Route>
 
       {/* Shipper */}
       <Route element={<RequireRole roles={['SHIPPER', 'ADMIN']} />}>
-        <Route element={<MobileLayout />}>
+        <Route element={<AdminLayout />}>
           <Route path="/shipper" element={<Shipper />} />
         </Route>
       </Route>

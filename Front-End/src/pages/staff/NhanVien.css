@@ -1,0 +1,71 @@
+/* 3 màn nhân viên: Kiểm đồ hôm nay, Kiểm đồ 1 đơn, Việc giao nhận (tiền tố kd-) */
+
+/* Lưới thẻ việc: máy tính 2–3 cột, điện thoại 1 cột */
+.kd-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); gap: 16px; align-items: start; }
+.kd-card { display: flex; flex-direction: column; gap: 10px; }
+.kd-name { font-size: 16px; font-weight: 600; }
+.kd-line { display: flex; align-items: flex-start; gap: 6px; }
+.kd-line svg { flex: none; margin-top: 2px; }
+
+/* Hàng nút trong thẻ: nút gọi vuông + nút chính giãn hết chỗ còn lại */
+.kd-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: auto; }
+.kd-actions .btn { flex: 1; }
+.kd-actions .kd-icon { flex: none; width: 40px; padding: 0; }
+.kd-note { align-self: center; }
+
+/* Màn kiểm đồ: trái danh sách món, phải cột tóm tắt dính */
+.kd { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.kd-main { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.kd-sum { position: sticky; top: 92px; display: flex; flex-direction: column; gap: 12px; }
+.kd-bar { display: flex; flex-direction: column; gap: 10px; }
+.kd-total { font-size: 24px; color: var(--accent-deep); }
+.kd-extra { border-style: dashed; color: var(--accent-deep); }
+
+/* Ô tăng/giảm số lượng */
+.kd-step { width: 44px; height: 44px; flex: none; padding: 0; }
+.kd-qty { flex: 1; max-width: 220px; height: 44px; border-radius: var(--radius-control); border: 2px solid var(--accent); background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.kd-qty input { width: 80px; border: 0; outline: none; background: transparent; text-align: center; font-family: var(--mono); font-size: 20px; }
+
+/* Nút viên thuốc (tình trạng đồ, lý do thất bại) */
+.kd-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.kd-pill { height: 34px; padding: 0 14px; border-radius: var(--radius-pill); border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink-2); font-size: 13px; }
+.kd-pill.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+/* Ảnh tiếp nhận */
+.kd-photos { display: flex; gap: 8px; overflow-x: auto; align-items: flex-start; }
+.kd-photo { margin: 0; width: 120px; flex: none; position: relative; }
+.kd-photo img { width: 120px; height: 90px; object-fit: cover; border-radius: var(--radius-control); display: block; background: var(--paper-2); }
+.kd-photo .btn { position: absolute; top: 4px; right: 4px; width: 32px; padding: 0; }
+.kd-shot { width: 90px; height: 90px; flex: none; flex-direction: column; gap: 2px; border-style: dashed; border-color: var(--accent); background: var(--accent-soft); color: var(--accent-deep); }
+.kd-preview { max-height: 280px; object-fit: contain; border-radius: var(--radius-control); background: var(--paper-2); }
+
+/* Trong hộp thoại */
+.kd-warn { padding: 10px 12px; border-radius: var(--radius-control); background: var(--warn-bg); color: var(--warn-ink); }
+.kd-options { display: flex; flex-direction: column; gap: 6px; max-height: 260px; overflow-y: auto; }
+.kd-option { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border-radius: var(--radius-control); border: 1px solid var(--rule); font-size: 14px; cursor: pointer; }
+.kd-option.on { border-color: var(--accent); background: var(--accent-soft); }
+.kd-option span:first-of-type { flex: 1; }
+.kd-num { width: 140px; }
+
+/* Màn vừa: kiểm đồ còn 1 cột, cột tóm tắt thành thanh dính dưới đáy */
+@media (max-width: 1000px) {
+  .kd { grid-template-columns: minmax(0, 1fr); }
+  .kd-sum { display: contents; }
+  .kd-extra { order: 1; }
+  .kd-bar {
+    order: 2; position: sticky; bottom: 0; z-index: 10; margin: 0 -28px -24px; padding: 12px 28px;
+    background: var(--surface); border-top: 1px solid var(--rule); box-shadow: var(--shadow-lg);
+  }
+}
+
+/* Lề trang còn 16px khi menu gập (≤860px, xem AdminLayout.css) */
+@media (max-width: 860px) {
+  .kd-bar { margin: 0 -16px -16px; padding: 10px 16px 14px; }
+}
+
+/* Điện thoại: nút chính cao ≥ 44px cho dễ bấm */
+@media (max-width: 760px) {
+  .kd-actions .btn, .kd-extra, .kd-page .modal-foot .btn { height: 44px; }
+  .kd-actions .kd-icon { width: 44px; }
+  .kd-pill { height: 44px; }
+}
