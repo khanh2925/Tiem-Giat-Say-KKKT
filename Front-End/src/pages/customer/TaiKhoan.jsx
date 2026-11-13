@@ -26,27 +26,49 @@ export default function TaiKhoan() {
 
   return (
     <div className="kh-page">
-      <PageHeader title="Tài khoản" sub="Thông tin liên lạc, sổ địa chỉ và mật khẩu." />
+      <PageHeader title="Tài khoản của tôi" sub="Quản lý thông tin liên hệ, sổ địa chỉ giao nhận và bảo mật tài khoản." />
+
       <div className="kh-account">
-        <aside className="kh-stack">
-          <div className="card kh-card">
-            <div className="kh-top">
+        {/* Cột trái: Thẻ định danh & Lối tắt điều hướng */}
+        <aside className="kh-account-side">
+          <div className="card kh-card kh-profile-summary">
+            <div className="kh-profile-head">
               <span className="kh-avatar">{initials(profile.name)}</span>
-              <span className="kh-grow">
+              <div className="kh-profile-meta">
+                <span className="chip chip-blue">Khách hàng thành viên</span>
                 <strong>{profile.name}</strong>
-                <span className="small ink2">{profile.phoneNumber}</span>
+                <span className="small ink2">{profile.phoneNumber || 'Chưa cập nhật SĐT'}</span>
                 <span className="xs muted">{profile.email}</span>
-              </span>
+              </div>
+            </div>
+
+            <nav className="kh-nav" aria-label="Lối tắt tài khoản">
+              <Link to="/don-cua-toi">
+                <span className="kh-nav-icon"><Icon name="orders" size={17} /></span>
+                <span className="spacer">Đơn giặt của tôi</span>
+                <Icon name="next" size={16} />
+              </Link>
+              <Link to="/danh-gia">
+                <span className="kh-nav-icon"><Icon name="star" size={17} /></span>
+                <span className="spacer">Đánh giá dịch vụ</span>
+                <Icon name="next" size={16} />
+              </Link>
+              <Link to="/ho-tro">
+                <span className="kh-nav-icon"><Icon name="help" size={17} /></span>
+                <span className="spacer">Hỗ trợ & khiếu nại</span>
+                <Icon name="next" size={16} />
+              </Link>
+            </nav>
+
+            <div className="kh-profile-foot">
+              <button type="button" className="btn btn-danger btn-wide" onClick={doLogout}>
+                <Icon name="logout" size={16} />Đăng xuất tài khoản
+              </button>
             </div>
           </div>
-          <nav className="card kh-nav" aria-label="Lối tắt tài khoản">
-            <Link to="/don-cua-toi"><Icon name="orders" /><span className="spacer">Đơn của tôi</span><Icon name="next" size={16} /></Link>
-            <Link to="/danh-gia"><Icon name="star" /><span className="spacer">Đánh giá của tôi</span><Icon name="next" size={16} /></Link>
-            <Link to="/ho-tro"><Icon name="help" /><span className="spacer">Hỗ trợ</span><Icon name="next" size={16} /></Link>
-          </nav>
-          <button className="btn btn-danger" onClick={doLogout}><Icon name="logout" size={16} />Đăng xuất</button>
         </aside>
 
+        {/* Cột phải: Chi tiết hồ sơ, Sổ địa chỉ & Bảo mật */}
         <div className="kh-stack">
           <ProfileCard profile={profile} onSaved={setProfile} notify={showToast} />
           <div className="kh-2col">
@@ -74,7 +96,7 @@ function ProfileCard({ profile, onSaved, notify }) {
         name: form.name.trim(), phoneNumber: form.phoneNumber, dateOfBirth: form.dateOfBirth || null
       });
       onSaved(res);
-      setUser({ ...user, name: res.name, phoneNumber: res.phoneNumber, roleName: user.roleName }); // giữ vai trò khi cập nhật
+      setUser({ ...user, name: res.name, phoneNumber: res.phoneNumber, roleName: user.roleName });
       setForm(null);
       notify('Đã lưu thông tin cá nhân.');
     } catch (e) { setErr(e.message); }
@@ -85,25 +107,38 @@ function ProfileCard({ profile, onSaved, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Thông tin cá nhân" sub="Tiệm gọi số điện thoại này khi tới lấy và giao đồ.">
-        <button className="btn btn-sm" onClick={edit}><Icon name="edit" size={16} />Sửa</button>
+      <CardTitle title="Thông tin cá nhân" sub="Tiệm liên hệ qua số điện thoại này khi shipper tới lấy và giao trả đồ.">
+        <button type="button" className="btn btn-sm" onClick={edit}><Icon name="edit" size={15} />Chỉnh sửa</button>
       </CardTitle>
+
       <dl className="kh-dl">
-        <div><dt>Họ tên</dt><dd>{profile.name}</dd></div>
-        <div><dt>SĐT</dt><dd>{profile.phoneNumber || '—'}</dd></div>
-        <div><dt>Email</dt><dd>{profile.email}</dd></div>
-        <div><dt>Ngày sinh</dt><dd>{date(profile.dateOfBirth) || '—'}</dd></div>
+        <div className="kh-dl-item">
+          <dt><Icon name="user" size={14} />Họ và tên</dt>
+          <dd>{profile.name || '—'}</dd>
+        </div>
+        <div className="kh-dl-item">
+          <dt><Icon name="phone" size={14} />Số điện thoại</dt>
+          <dd className="mono">{profile.phoneNumber || '—'}</dd>
+        </div>
+        <div className="kh-dl-item">
+          <dt><Icon name="info" size={14} />Địa chỉ Email</dt>
+          <dd>{profile.email || '—'}</dd>
+        </div>
+        <div className="kh-dl-item">
+          <dt><Icon name="clock" size={14} />Ngày sinh</dt>
+          <dd>{date(profile.dateOfBirth) || 'Chưa cập nhật'}</dd>
+        </div>
       </dl>
 
       {form && (
         <Modal title="Sửa thông tin cá nhân" onClose={() => setForm(null)} footer={<>
-          <button className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button className="btn btn-primary" onClick={save}>Lưu</button>
+          <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
+          <button type="button" className="btn btn-primary" onClick={save}>Lưu thay đổi</button>
         </>}>
           <div className="grid-form">
             <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} autoComplete="name" /></label>
             <label><span className="lbl">Số điện thoại *</span><input className="in" type="tel" inputMode="numeric" value={form.phoneNumber} onChange={set('phoneNumber')} autoComplete="tel" /></label>
-            <label><span className="lbl">Email (không đổi được)</span><input className="in" value={profile.email} disabled /></label>
+            <label><span className="lbl">Email (cố định)</span><input className="in" value={profile.email} disabled /></label>
             <label><span className="lbl">Ngày sinh</span><input className="in" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} /></label>
           </div>
           {form.phoneNumber !== profile.phoneNumber && <p className="small muted">Đổi số điện thoại thì lần đăng nhập sau bạn dùng số mới.</p>}
@@ -153,52 +188,64 @@ function AddressCard({ customerId, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Sổ địa chỉ" sub="Địa chỉ mặc định được chọn sẵn khi đặt lịch lấy đồ.">
-        <button className="btn btn-sm" onClick={() => { setErr(''); setForm({ address: '', deliveryAreaId: '', isDefault: false }); }}><Icon name="plus" size={16} />Thêm địa chỉ</button>
+      <CardTitle title="Sổ địa chỉ" sub="Địa chỉ mặc định được tự động điền khi đặt lịch lấy đồ.">
+        <button type="button" className="btn btn-sm btn-primary" onClick={() => { setErr(''); setForm({ address: '', deliveryAreaId: '', isDefault: false }); }}>
+          <Icon name="plus" size={15} />Thêm địa chỉ
+        </button>
       </CardTitle>
 
       {!addresses && !err && <Loading />}
-      {addresses?.length === 0 && <Empty text="Chưa có địa chỉ nào." />}
-      <div>
-        {addresses?.map(a => (
-          <div key={a.id} className="kh-addr">
-            <Icon name="map" />
-            <span className="kh-grow">
-              <span className="row">
-                <strong>{a.deliveryAreaName || 'Chưa chọn khu vực'}</strong>
-                {a.isDefault && <span className="chip chip-blue">Mặc định</span>}
+      {addresses?.length === 0 && (
+        <div className="kh-empty-box">
+          <Empty text="Bạn chưa lưu địa chỉ giao nhận nào." />
+        </div>
+      )}
+      {addresses?.length > 0 && (
+        <div className="kh-addr-list">
+          {addresses.map(a => (
+            <div key={a.id} className={'kh-addr' + (a.isDefault ? ' is-default' : '')}>
+              <span className="kh-addr-pin"><Icon name="map" size={18} /></span>
+              <span className="kh-grow">
+                <span className="row">
+                  <strong>{a.deliveryAreaName || 'Khu vực giao nhận'}</strong>
+                  {a.isDefault && <span className="chip chip-blue">Mặc định</span>}
+                </span>
+                <span className="kh-addr-text">{a.address}</span>
+                {feeOf(a.deliveryAreaId) !== undefined && (
+                  <span className="xs muted">Phí giao nhận: {vnd(feeOf(a.deliveryAreaId))} mỗi lượt</span>
+                )}
               </span>
-              <span>{a.address}</span>
-              {feeOf(a.deliveryAreaId) !== undefined && <span className="xs muted">Phí giao nhận {vnd(feeOf(a.deliveryAreaId))} / lượt</span>}
-            </span>
-            {!a.isDefault && (
-              <button className="btn btn-sm btn-quiet" aria-label="Xóa địa chỉ" title="Xóa địa chỉ" onClick={() => remove(a.id)}><Icon name="trash" size={16} /></button>
-            )}
-          </div>
-        ))}
-      </div>
+              {!a.isDefault && (
+                <button type="button" className="btn btn-sm btn-quiet" aria-label="Xóa địa chỉ" title="Xóa địa chỉ" onClick={() => remove(a.id)}>
+                  <Icon name="trash" size={16} />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
       {!form && <ErrorBox text={err} />}
-      <p className="xs muted">Không xóa được địa chỉ mặc định.</p>
+      <p className="xs muted kh-foot-hint">Địa chỉ mặc định được bảo vệ để tránh xóa nhầm.</p>
 
       {form && (
-        <Modal title="Thêm địa chỉ" onClose={() => setForm(null)} footer={<>
-          <button className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button className="btn btn-primary" onClick={save}>Lưu</button>
+        <Modal title="Thêm địa chỉ giao nhận" onClose={() => setForm(null)} footer={<>
+          <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
+          <button type="button" className="btn btn-primary" onClick={save}>Lưu địa chỉ</button>
         </>}>
           <label>
             <span className="lbl">Khu vực giao nhận *</span>
             <select className="in" value={form.deliveryAreaId} onChange={e => set('deliveryAreaId', e.target.value)}>
-              <option value="">Chọn phường</option>
-              {areas.map(a => <option key={a.id} value={a.id}>{a.name} · {vnd(a.feePerTurn)}/lượt</option>)}
+              <option value="">Chọn phường / khu vực</option>
+              {areas.map(a => <option key={a.id} value={a.id}>{a.name} ({vnd(a.feePerTurn)}/lượt)</option>)}
             </select>
           </label>
           <label>
             <span className="lbl">Số nhà, tên đường *</span>
-            <input className="in" value={form.address} onChange={e => set('address', e.target.value)} placeholder="VD: 18 Quang Trung" autoComplete="street-address" />
+            <input className="in" value={form.address} onChange={e => set('address', e.target.value)} placeholder="VD: 18 Quang Trung, Phường 10" autoComplete="street-address" />
           </label>
-          <label className="row small">
+          <label className="check">
             <input type="checkbox" checked={form.isDefault} onChange={e => set('isDefault', e.target.checked)} />
-            Đặt làm địa chỉ mặc định
+            <span>Đặt làm địa chỉ nhận/giao đồ mặc định</span>
           </label>
           <ErrorBox text={err} />
         </Modal>
@@ -227,12 +274,25 @@ function PasswordCard({ userId, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Đổi mật khẩu" sub="Áp dụng từ lần đăng nhập sau." />
-      <label><span className="lbl">Mật khẩu mới</span><input className="in" type={show ? 'text' : 'password'} value={pw.next} onChange={set('next')} placeholder="Ít nhất 6 ký tự" autoComplete="new-password" /></label>
-      <label><span className="lbl">Nhập lại mật khẩu mới</span><input className="in" type={show ? 'text' : 'password'} value={pw.again} onChange={set('again')} autoComplete="new-password" /></label>
-      <label className="row small"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />Hiện mật khẩu</label>
-      <ErrorBox text={err} />
-      <div><button className="btn btn-primary" onClick={change}>Đổi mật khẩu</button></div>
+      <CardTitle title="Đổi mật khẩu" sub="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản của bạn." />
+      <div className="kh-pw-form">
+        <label>
+          <span className="lbl">Mật khẩu mới</span>
+          <input className="in" type={show ? 'text' : 'password'} value={pw.next} onChange={set('next')} placeholder="Nhập ít nhất 6 ký tự" autoComplete="new-password" />
+        </label>
+        <label>
+          <span className="lbl">Nhập lại mật khẩu mới</span>
+          <input className="in" type={show ? 'text' : 'password'} value={pw.again} onChange={set('again')} placeholder="Nhập lại mật khẩu vừa gõ" autoComplete="new-password" />
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} />
+          <span>Hiển thị mật khẩu</span>
+        </label>
+        <ErrorBox text={err} />
+        <div className="kh-pw-actions">
+          <button type="button" className="btn btn-primary" onClick={change}>Cập nhật mật khẩu</button>
+        </div>
+      </div>
     </section>
   );
 }
