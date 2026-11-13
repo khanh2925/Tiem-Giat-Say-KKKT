@@ -158,7 +158,7 @@ export default function TrangChu() {
         <div className="kh-stack">
           <div className="tc-head">
             <h2 className="section-title">{searching ? 'Đang tìm…' : title}</h2>
-            <span className="ink2">{shown.length} dịch vụ</span>
+            {services.length > 0 && <span className="ink2">{shown.length} dịch vụ</span>}
             {results && <button type="button" className="btn btn-quiet btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>}
             <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
               <span className="chip chip-vio tc-ai">AI · tìm theo nghĩa</span>
