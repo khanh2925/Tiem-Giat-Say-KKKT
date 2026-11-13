@@ -14,7 +14,7 @@ import java.time.LocalDateTime;
 public class OrderImage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @Column(length = 500)
+    @Column(columnDefinition = "LONGTEXT")   // chứa được ảnh dạng dataURL (base64) chụp từ điện thoại
     private String imgUrl;
     private String note;              // ghi chú vấn đề thấy trong ảnh (rách, ố...)
     private LocalDateTime createdAt;

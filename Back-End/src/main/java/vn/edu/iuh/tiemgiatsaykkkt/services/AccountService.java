@@ -7,6 +7,8 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.RegisterRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.AccountResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.User;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.LoginRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 
@@ -61,6 +63,31 @@ public class AccountService {
         if (request.getPhoneNumber() != null) user.setPhoneNumber(request.getPhoneNumber());
         if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
         return toResponse(userRepository.save(user));
+    }
+
+    // Đăng nhập bằng email hoặc số điện thoại (bản demo: so mật khẩu dạng chữ thường, chưa mã hoá)
+    @Transactional(readOnly = true)
+    public AccountResponse login(LoginRequest request) {
+        require(request.getUsername(), "Email hoặc số điện thoại");
+        require(request.getPassword(), "Mật khẩu");
+        String u = request.getUsername().trim();
+        User user = u.contains("@")
+                ? userRepository.findByEmailIgnoreCase(u).orElse(null)
+                : userRepository.findFirstByPhoneNumber(u.replace(" ", "")).orElse(null);
+        if (user == null || !request.getPassword().equals(user.getPassword())) {
+            throw new IllegalArgumentException("Sai tài khoản hoặc mật khẩu");
+        }
+        if (Boolean.FALSE.equals(user.getActive())) {
+            throw new IllegalArgumentException("Tài khoản đã bị khoá");
+        }
+        AccountResponse r = toResponse(user);
+        if (user instanceof Employee e && e.getRole() != null) {
+            r.setRoleId(e.getRole().getId());
+            r.setRoleName(e.getRole().getName());
+        } else if (user instanceof Customer) {
+            r.setRoleName("CUSTOMER");
+        }
+        return r;
     }
 
     public AccountResponse toResponse(User user) {

@@ -1,0 +1,44 @@
+/* Kiểu dùng chung cho 3 màn điện thoại: NV hôm nay, Kiểm đồ, Shipper */
+
+/* Khối xanh đầu trang (tràn ra hết bề ngang, bù padding 16px của MobileLayout) */
+.m-panel { margin: -16px -16px 0; padding: 18px 20px 14px; background: var(--grad-panel); color: #fff; display: flex; flex-direction: column; gap: 14px; }
+.m-panel h1 { color: #fff; font-size: 22px; }
+.m-panel .sub { font-size: 12px; color: #DCEEFF; }
+.m-avatar { width: 42px; height: 42px; border-radius: 50%; background: var(--sun); color: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 500; flex: none; }
+
+/* Ô tìm kiếm trên nền xanh */
+.m-search { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 10px; background: #0A66D3; color: #DCEEFF; }
+.m-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: #fff; outline: none; font-size: 14px; }
+.m-search input::placeholder { color: #B9DBFF; }
+
+/* Tab dạng nút chia đều */
+.m-seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: #0A66D3; }
+.m-seg button { height: 44px; border: 0; border-radius: 8px; background: transparent; color: #DCEEFF; font-size: 14px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.m-seg button.on { background: var(--sun); color: var(--accent); font-weight: 500; }
+.m-seg .n { min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: rgba(255,255,255,.2); font-size: 12px; display: inline-flex; align-items: center; justify-content: center; }
+.m-seg .on .n { background: var(--accent); color: #fff; }
+
+/* Danh sách thẻ */
+.m-list { display: flex; flex-direction: column; gap: 12px; padding-top: 14px; }
+.m-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 12px; box-shadow: var(--shadow-md); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.m-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.m-actions .btn { height: 44px; flex: 1; }
+.m-actions .m-icon { flex: none; width: 44px; padding: 0; }
+
+/* Ô tròn tăng/giảm số lượng */
+.m-step { width: 48px; height: 48px; flex: none; padding: 0; font-size: 16px; }
+.m-qty { flex: 1; height: 48px; border-radius: 10px; border: 2px solid var(--accent); background: var(--surface); display: flex; align-items: center; justify-content: center; gap: 6px; }
+.m-qty input { width: 80px; border: 0; text-align: center; font-family: var(--mono); font-size: 22px; outline: none; background: transparent; }
+
+/* Nút nhỏ dạng viên thuốc (gắn nhãn tình trạng, lý do) */
+.m-pill { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink-2); font-size: 13px; }
+.m-pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Thanh dưới cố định (tổng tiền + nút xong) */
+.m-foot { position: sticky; bottom: 0; margin: 16px -16px -16px; padding: 10px 16px 14px; background: var(--surface); border-top: 1px solid var(--rule); box-shadow: 0 -4px 12px rgba(16,24,40,.06); display: flex; flex-direction: column; gap: 8px; }
+
+/* Bảng trượt từ dưới lên */
+.m-sheet-back { position: fixed; inset: 0; z-index: 50; background: rgba(16,24,40,.45); display: flex; align-items: flex-end; justify-content: center; }
+.m-sheet { width: 100%; max-width: 480px; max-height: 88vh; overflow-y: auto; background: var(--surface); border-radius: 18px 18px 0 0; padding: 16px 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.m-sheet .btn { height: 48px; }
+.m-warn { padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn-ink); font-size: 14px; }

@@ -1,0 +1,81 @@
+/* Trang chủ khách: Dịch vụ & bảng giá */
+.tc { display: flex; flex-direction: column; gap: 36px; }
+
+.tc-hero { display: grid; grid-template-columns: minmax(0, 1fr) 480px; gap: 48px; align-items: center; padding-top: 16px; }
+.tc-hero h1 { font-size: 48px; max-width: 18ch; text-wrap: balance; }
+.tc-hero p { margin-top: 16px; font-size: 18px; max-width: 42ch; }
+.tc-hero img { width: 100%; height: 320px; object-fit: cover; border-radius: var(--radius-card); }
+
+.tc-promos { margin-top: 10px; max-width: 760px; }
+.tc-promo { display: flex; gap: 16px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); }
+.tc-off { width: 72px; font-size: 22px; font-weight: 600; color: var(--accent); flex: none; }
+
+.tc-main { display: grid; grid-template-columns: 220px minmax(0, 1fr) 300px; gap: 32px; align-items: start; }
+.tc-cats { position: sticky; top: 88px; display: flex; flex-direction: column; gap: 2px; }
+.tc-cat { display: flex; justify-content: space-between; gap: 8px; padding: 9px 12px; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); text-align: left; font-size: 15px; }
+.tc-cat:hover { background: var(--paper-3); }
+.tc-cat.on { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
+
+.tc-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.tc-search { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+.tc-search .in { width: 280px; }
+.tc-search .btn { width: 40px; padding: 0; }
+.tc-ai { display: inline-flex; align-items: center; height: 26px; padding: 0 10px; border-radius: var(--radius-pill); background: var(--vio-bg); color: var(--vio-ink); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tc-samples { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+.tc-samples .btn { height: 32px; border-radius: var(--radius-pill); }
+
+.tc-rec { margin-top: 16px; padding: 18px 20px; display: flex; gap: 14px; align-items: flex-start; background: var(--accent-soft); border-color: #C6DEFB; }
+.tc-rec p { font-size: 15px; }
+.tc-rec-ico { width: 36px; height: 36px; flex: none; border-radius: 10px; background: var(--grad-brand); color: #fff; display: flex; align-items: center; justify-content: center; }
+
+.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 16px; }
+.tc-tile { background: var(--surface); border: 1px solid var(--rule); border-radius: var(--radius-tile); padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tc-tile.pick { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.tc-tile-view { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: transparent; text-align: left; }
+.tc-tile-view img { width: 100%; height: 140px; object-fit: cover; border-radius: 10px; background: var(--paper-2); }
+.tc-tile-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; flex-wrap: wrap; }
+.tc-price { font-size: 18px; font-weight: 600; white-space: nowrap; }
+.tc-tag { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; margin-top: 6px; margin-left: 6px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 600; }
+.tc-tag.vio { background: var(--vio-bg); color: var(--vio-ink); }
+.tc-tag.hot { background: var(--warn-bg); color: var(--warn-ink); }
+
+.stepper { display: inline-flex; align-items: center; height: 36px; border: 1px solid var(--rule-2); background: var(--surface); border-radius: var(--radius-control); overflow: hidden; }
+.stepper button { width: 36px; height: 100%; border: 0; background: transparent; color: var(--accent); font-size: 18px; font-weight: 500; }
+.stepper button:hover { background: var(--paper-2); }
+.stepper span { min-width: 36px; text-align: center; font-weight: 600; }
+
+.tc-cart { position: sticky; top: 88px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+.tc-cart h3 { font-size: 20px; }
+.tc-line { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); }
+.tc-sum { display: flex; justify-content: space-between; align-items: baseline; padding-top: 12px; border-top: 2px solid var(--rule); }
+
+/* Máy tính bảng: bỏ cột giỏ */
+@media (max-width: 1080px) {
+  .tc-main { grid-template-columns: 200px minmax(0, 1fr); }
+  .tc-cart { display: none; }
+}
+
+/* Điện thoại: danh mục thành hàng cuộn ngang, thẻ dịch vụ thành dòng */
+@media (max-width: 760px) {
+  .tc { gap: 26px; }
+  .tc-hero { grid-template-columns: 1fr; gap: 14px; padding-top: 0; }
+  .tc-hero img { order: -1; height: 170px; }
+  .tc-hero h1 { font-size: 30px; }
+  .tc-hero p { font-size: 15px; margin-top: 6px; }
+  .tc-hero .btn { flex: 1; }
+  .tc-main { grid-template-columns: 1fr; gap: 14px; }
+  .tc-cats { position: static; flex-direction: row; overflow-x: auto; padding-bottom: 2px; }
+  .tc-cat { flex: none; gap: 6px; border-radius: var(--radius-pill); background: var(--surface); border: 1px solid var(--rule); font-size: 14px; }
+  .tc-search { margin-left: 0; width: 100%; }
+  .tc-search .in { flex: 1; width: auto; font-size: 16px; }
+  .tc-ai { display: none; }
+  .tc-samples { flex-wrap: nowrap; overflow-x: auto; }
+  .tc-samples .btn { flex: none; }
+  .tc-grid { grid-template-columns: 1fr; gap: 0; }
+  .tc-tile { flex-direction: row; align-items: center; border-width: 0 0 1px; border-radius: 0; background: transparent; padding: 12px 0; }
+  .tc-tile.pick { box-shadow: none; background: transparent; border-color: var(--rule); }
+  .tc-tile-view { flex-direction: row; flex: 1; min-width: 0; gap: 12px; }
+  .tc-tile-view img { width: 56px; height: 56px; flex: none; }
+  .tc-tile-foot { flex-direction: column; align-items: flex-end; margin-top: 0; }
+  .tc-price { font-size: 15px; }
+}

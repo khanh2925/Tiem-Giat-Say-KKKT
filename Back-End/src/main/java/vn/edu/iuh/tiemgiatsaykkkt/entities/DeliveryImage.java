@@ -12,6 +12,7 @@ import lombok.Setter;
 public class DeliveryImage {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(columnDefinition = "LONGTEXT")   // chứa được ảnh dạng dataURL (base64) chụp từ điện thoại
     private String imgUrl;
     @ManyToOne private DeliveryAssignment deliveryAssignment;
 }
