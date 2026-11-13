@@ -65,10 +65,10 @@ export default function AdminLayout() {
       <nav className="side" aria-label="Menu chính">
         <Link to={home} className="side-logo">
           <span className="logo-box"><Icon name="logo" size={20} /></span>
-          <span><strong>KKKT</strong><small>Tiệm giặt sấy · Gò Vấp</small></span>
+          <span><strong>KKKT</strong><small>Quản trị &amp; Vận hành</small></span>
         </Link>
         {!isShipper && (
-          <Link to={base + '/tao-don'} className="btn btn-secondary side-new">
+          <Link to={base + '/tao-don'} className="btn btn-primary side-new">
             <Icon name="plus" size={16} stroke={2.4} />Tạo đơn tại quầy
           </Link>
         )}

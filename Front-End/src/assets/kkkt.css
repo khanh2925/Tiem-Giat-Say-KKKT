@@ -411,6 +411,8 @@ textarea.in {
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  white-space: nowrap;
+  flex-shrink: 0;
   text-decoration: none;
   cursor: pointer;
   user-select: none;
@@ -506,24 +508,28 @@ textarea.in {
 .avatar-lg { width: 48px; height: 48px; font-size: 16px; }
 
 /* THÔNG SỐ SỐNG CÒN / KPI STAT CARD (SCALE & PROPORTION) */
-.stat-card {
-  flex: 1;
+.stat-card, .stat {
+  flex: 1 1 180px;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 18px 20px;
+  padding: 18px 22px;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-radius: var(--radius-card);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-card);
   min-width: 170px;
+  transition: box-shadow 220ms var(--ease-spring), transform 220ms var(--ease-spring), border-color 220ms var(--ease-spring);
+}
+.stat-card:hover, .stat:hover {
+  box-shadow: var(--shadow-card-hover);
+  border-color: var(--rule-2);
+  transform: translateY(-2px);
 }
 .stat-card .stat-label {
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 600;
   color: var(--muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -531,12 +537,13 @@ textarea.in {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.stat-card .stat-fig {
+.stat-card .stat-fig, .stat .fig {
   font-size: 30px;
-  font-weight: 700;
+  font-weight: 750;
   color: var(--ink);
-  line-height: 1.1;
-  letter-spacing: -0.02em;
+  line-height: 1.15;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
 }
 .stat-card .stat-sub {
   font-size: 12.5px;
@@ -631,12 +638,13 @@ textarea.in {
 }
 .page-head {
   display: flex;
-  align-items: flex-end;
-  gap: 12px 16px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
   flex-wrap: wrap;
 }
-.page-head h1 { font-size: 24px; }
-.page-head p { margin-top: 4px; }
+.page-head h1 { font-size: 24px; letter-spacing: -0.02em; }
+.page-head p { margin-top: 3px; }
 .page-actions {
   margin-left: auto;
   display: flex;
