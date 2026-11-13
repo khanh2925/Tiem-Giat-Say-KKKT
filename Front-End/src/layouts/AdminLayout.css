@@ -29,14 +29,25 @@
   background: var(--surface); border-bottom: 1px solid var(--rule); box-shadow: var(--shadow-sm);
 }
 
-/* Màn hẹp: menu thành thanh ngang ở trên */
+/* Thanh trên cùng + nút ☰: chỉ hiện trên điện thoại / màn hẹp */
+.topbar, .side-back { display: none; }
+
+/* Màn hẹp (điện thoại, máy tính bảng dọc): menu trái thành ngăn kéo trượt ra khi bấm ☰ */
 @media (max-width: 860px) {
   .admin { flex-direction: column; }
-  .side { width: 100%; height: auto; position: static; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 10px 12px; gap: 4px; }
-  .side-group { display: none; }
-  .side > div { display: contents; }
-  .side-logo { height: auto; margin: 0; padding: 0 8px 0 0; border: 0; }
-  .admin-main .page > .page-head { margin: -16px -16px 4px; padding: 12px 16px; height: auto; flex-wrap: wrap; position: static; }
-  .side .btn { margin: 0 !important; }
-  .side-user { margin: 0 0 0 auto; padding: 0; border: 0; flex-direction: row; align-items: center; }
+  .topbar {
+    display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 30;
+    height: 56px; padding: 0 12px; background: var(--surface); border-bottom: 1px solid var(--rule);
+  }
+  .topbar .logo-box { width: 30px; height: 30px; }
+  .side {
+    position: fixed; z-index: 50; left: 0; top: 0; width: 264px; height: 100vh;
+    transform: translateX(-100%); transition: transform .2s var(--ease-out); box-shadow: var(--shadow-lg);
+  }
+  .admin.menu-open .side { transform: none; }
+  .admin.menu-open .side-back { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(16,24,40,.4); }
+  .side-logo { height: 56px; margin: -20px -14px 12px; }
+  .admin-main .page { padding: 16px; }
+  /* Đầu trang không dính nữa (thanh trên cùng đã dính), cho xuống dòng */
+  .admin-main .page > .page-head { position: static; height: auto; flex-wrap: wrap; margin: -16px -16px 4px; padding: 14px 16px; }
 }

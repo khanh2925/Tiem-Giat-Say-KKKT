@@ -1,18 +1,22 @@
-import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import { useAuth, useBase } from '../context/AuthContext';
 import { ROLE_LABEL } from '../constants/status';
 import { initials } from '../utils/format';
 import './AdminLayout.css';
 
-// Menu bên trái cho nhân viên quầy và quản lý.
-// Nhân viên (STAFF) chỉ thấy nhóm Vận hành; quản lý (ADMIN) thấy hết.
+// Menu bên trái cho quản lý, nhân viên quầy và shipper (cùng một khung, khác số mục).
+// Nhân viên (STAFF) chỉ thấy nhóm Vận hành + Hỗ trợ; quản lý (ADMIN) thấy hết; shipper chỉ có việc giao nhận.
+// Trên điện thoại menu gập lại, bấm nút ☰ ở thanh trên cùng để mở.
+const SHIPPER_MENU = [{ group: 'Giao nhận', items: [{ to: '/shipper', icon: 'truck', label: 'Việc giao nhận' }] }];
+
 const MENU = [
   { group: 'Vận hành', items: [
     { to: '/don-hang', icon: 'orders', label: 'Đơn hàng' },
     { to: '/giao-nhan', icon: 'truck', label: 'Giao nhận', admin: true },
     { to: '/tra-cuu', icon: 'search', label: 'Tra cứu' },
-    { to: '/hom-nay', icon: 'camera', label: 'Kiểm đồ (điện thoại)' }
+    { to: '/hom-nay', icon: 'camera', label: 'Kiểm đồ hôm nay' }
   ] },
   { group: 'Danh mục', admin: true, items: [
     { to: '/dich-vu', icon: 'shirt', label: 'Dịch vụ' },
@@ -34,20 +38,42 @@ export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const isAdmin = user?.roleName === 'ADMIN';
-  const base = useBase();   // '/admin' hoặc '/employee'
+  const isShipper = user?.roleName === 'SHIPPER';
+  const workBase = useBase();
+  const base = isShipper ? '' : workBase;   // '/admin', '/employee' (shipper dùng đường dẫn tuyệt đối)
+  const menu = isShipper ? SHIPPER_MENU : MENU.filter(g => isAdmin || !g.admin);
+  const home = isShipper ? '/shipper' : base + (isAdmin ? '/bao-cao' : '/don-hang');
+
+  // Ngăn kéo menu trên điện thoại: mở bằng ☰, tự đóng khi chuyển trang
+  const [menuOpen, setMenuOpen] = useState(false);
+  const location = useLocation();
+  useEffect(() => setMenuOpen(false), [location.pathname]);
 
   return (
-    <div className="admin">
+    <div className={'admin' + (menuOpen ? ' menu-open' : '')}>
+      <header className="topbar">
+        <button type="button" className="btn btn-quiet btn-sm" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
+          <Icon name="menu" size={22} />
+        </button>
+        <Link to={home} className="row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
+          <span className="logo-box"><Icon name="logo" size={16} /></span><strong>KKKT</strong>
+        </Link>
+        <span className="spacer" />
+      </header>
+      <div className="side-back" onClick={() => setMenuOpen(false)} />
+
       <nav className="side" aria-label="Menu chính">
-        <Link to={base + (isAdmin ? '/bao-cao' : '/don-hang')} className="side-logo">
+        <Link to={home} className="side-logo">
           <span className="logo-box"><Icon name="logo" size={20} /></span>
           <span><strong>KKKT</strong><small>Tiệm giặt sấy · Gò Vấp</small></span>
         </Link>
-        <Link to={base + '/tao-don'} className="btn btn-primary" style={{ marginBottom: 8 }}>
-          <Icon name="plus" size={16} stroke={2.4} />Tạo đơn tại quầy
-        </Link>
+        {!isShipper && (
+          <Link to={base + '/tao-don'} className="btn btn-primary" style={{ marginBottom: 8 }}>
+            <Icon name="plus" size={16} stroke={2.4} />Tạo đơn tại quầy
+          </Link>
+        )}
 
-        {MENU.filter(g => isAdmin || !g.admin).map(g => (
+        {menu.map(g => (
           <div key={g.group}>
             <div className="side-group">{g.group}</div>
             {g.items.filter(i => isAdmin || !i.admin).map(i => (

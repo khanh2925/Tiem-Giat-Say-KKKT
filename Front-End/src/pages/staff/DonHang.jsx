@@ -95,7 +95,7 @@ export default function DonHang() {
           <Empty text={keyword ? `Không có kết quả cho “${keyword}”.` : 'Chưa có đơn nào.'} />
         ) : (
           <div className="tbl-wrap">
-            <table className="tbl">
+            <table className="tbl dh-table">
               <thead><tr>
                 <th>Mã đơn</th><th>Khách hàng</th><th>Đồ gửi</th><th>Ngày nhận</th>
                 <th>Trạng thái</th><th className="num">Tổng tiền</th><th className="num">Thao tác</th>
