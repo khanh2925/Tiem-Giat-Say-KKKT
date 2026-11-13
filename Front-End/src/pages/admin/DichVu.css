@@ -1,16 +1,84 @@
 /* Màn Bảng giá dịch vụ: danh mục dọc bên trái, bảng bên phải */
-.dv-layout { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
-.dv-cats { flex: 0 0 190px; gap: 2px; }
-.dv-cats .tab { justify-content: space-between; text-align: left; border-radius: var(--radius-md); }
-.dv-manage { align-self: flex-start; margin-top: 8px; }
-.dv-main { flex: 1 1 520px; min-width: 0; }
-.dv-title { align-items: baseline; }
-.dv-off { opacity: .6; }
-.dv-img { width: 52px; padding-right: 0 !important; }
-.dv-img img { width: 40px; height: 40px; max-width: none; object-fit: cover; border-radius: var(--radius-control); display: block; }
-.dv-name { min-width: 170px; }
+.dv-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+  align-items: flex-start;
+}
+.dv-cats {
+  flex: 0 0 220px;
+  gap: 4px;
+  padding: 10px;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  position: sticky;
+  top: 96px;
+}
+.dv-cats .tab {
+  justify-content: space-between;
+  text-align: left;
+  border-radius: 10px;
+  width: 100%;
+  padding: 0 12px;
+}
+.dv-manage {
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+  border-top: 1px solid var(--rule);
+  padding-top: 8px;
+  border-radius: 8px;
+}
+.dv-main {
+  flex: 1 1 560px;
+  min-width: 0;
+}
+.dv-title {
+  align-items: baseline;
+}
+.dv-off {
+  opacity: .6;
+}
+.dv-img {
+  width: 56px;
+  padding-right: 0 !important;
+}
+.dv-img img {
+  width: 42px;
+  height: 42px;
+  max-width: none;
+  object-fit: cover;
+  border-radius: 10px;
+  border: 1px solid var(--rule);
+  display: block;
+}
+.dv-name {
+  min-width: 180px;
+}
 /* Mô tả nằm dưới tên, tối đa 2 dòng */
-.dv-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 2px; }
-.dv-nowrap { white-space: nowrap; }
-.dv-count { min-width: 48px; }
-.dv-new-cat { border-top: 1px solid var(--rule); padding-top: 14px; }
+.dv-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+}
+.dv-nowrap {
+  white-space: nowrap;
+}
+.dv-count {
+  min-width: 48px;
+}
+.dv-new-cat {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
+
+@media (max-width: 860px) {
+  .dv-cats {
+    flex: 1 1 100%;
+    position: static;
+  }
+}
