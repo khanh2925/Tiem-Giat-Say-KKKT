@@ -22,6 +22,11 @@ public class ProfileController {
 
     @PutMapping("/{id}/profile")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
-        var result = service.updateProfile(id, request); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result);
+        try {
+            var result = service.updateProfile(id, request);
+            return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
     }
 }
