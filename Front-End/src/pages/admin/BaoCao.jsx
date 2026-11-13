@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import { PageHeader, Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
+import Icon from '../../components/common/Icon';
+import { PageHeader, Tabs, Loading, Empty, ErrorBox, StatCard } from '../../components/common/ui';
 import { ORDER_STATUS } from '../../constants/status';
 import { vnd, date } from '../../utils/format';
 import './BaoCao.css';
@@ -10,8 +11,8 @@ const isoDay = (d) => d.toLocaleDateString('sv-SE');
 // Khoảng thời gian: back = số ngày lùi lại tính từ hôm nay (null = từ đầu tháng)
 const RANGES = [
   { key: 'today', label: 'Hôm nay', back: 0 },
-  { key: 'd7', label: '7 ngày', back: 6 },
-  { key: 'd30', label: '30 ngày', back: 29 },
+  { key: 'd7', label: '7 ngày qua', back: 6 },
+  { key: 'd30', label: '30 ngày qua', back: 29 },
   { key: 'month', label: 'Tháng này', back: null }
 ];
 
@@ -34,7 +35,10 @@ export default function BaoCao() {
 
   return (
     <div className="page">
-      <PageHeader title="Báo cáo" sub={report ? `Tình hình kinh doanh từ ${date(report.from)} đến ${date(report.to)}` : 'Tình hình kinh doanh của tiệm'}>
+      <PageHeader
+        title="Báo cáo kinh doanh"
+        sub={report ? `Dữ liệu vận hành từ ${date(report.from)} đến ${date(report.to)}` : 'Tổng hợp doanh thu và số lượng đơn giặt của tiệm'}
+      >
         <Tabs items={RANGES} value={range} onChange={setRange} />
       </PageHeader>
 
@@ -47,40 +51,58 @@ export default function BaoCao() {
 
 function ReportBody({ report }) {
   const avgOrder = report.totalOrders ? report.revenue / report.totalOrders : 0;
-  const statuses = Object.entries(report.ordersByStatus);              // [["PENDING", 11], ...]
+  const statuses = Object.entries(report.ordersByStatus);
   const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
   const services = Object.entries(report.revenueByService).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const maxService = Math.max(1, ...services.map(([, v]) => v));
 
   return (
     <>
-      {/* 4 ô số liệu */}
+      {/* 4 ô chỉ số sống còn (Scale & Proportion - Font số 32px đậm nét) */}
       <section className="bc-kpis">
-        <div className="bc-kpi bc-panel">
-          <span className="small b">Doanh thu</span><strong>{vnd(report.revenue)}</strong><span className="small">không tính đơn đã hủy</span>
-        </div>
-        <div className="bc-kpi bc-sun">
-          <span className="small b">Số đơn</span><strong>{report.totalOrders}</strong><span className="small">{report.completedOrders} đơn đã hoàn tất</span>
-        </div>
-        <div className="bc-kpi bc-plain">
-          <span className="small b">Giá trị TB/đơn</span><strong>{vnd(avgOrder)}</strong><span className="small muted">doanh thu chia số đơn</span>
-        </div>
-        <div className="bc-kpi bc-brand">
-          <span className="small b">Khách hàng</span><strong>{report.totalCustomers}</strong><span className="small">{report.activeCustomers} tài khoản đang hoạt động</span>
-        </div>
+        <StatCard
+          label="Tổng doanh thu"
+          figure={vnd(report.revenue)}
+          sub="Doanh thu thực tế (đã trừ đơn hủy)"
+          icon="card"
+          variant="primary"
+        />
+        <StatCard
+          label="Tổng số đơn giặt"
+          figure={report.totalOrders}
+          sub={`${report.completedOrders} đơn đã hoàn tất sạch sẽ`}
+          icon="orders"
+        />
+        <StatCard
+          label="Giá trị trung bình / đơn"
+          figure={vnd(avgOrder)}
+          sub="Doanh thu chia đều theo đơn"
+          icon="chart"
+        />
+        <StatCard
+          label="Khách hàng sử dụng"
+          figure={report.totalCustomers}
+          sub={`${report.activeCustomers} tài khoản đang hoạt động`}
+          icon="users"
+        />
       </section>
 
       <div className="bc-charts">
-        {/* Biểu đồ cột: số đơn theo trạng thái, vẽ bằng div */}
-        <section className="card card-pad col bc-chart" style={{ flex: '3 1 420px' }}>
-          <h3 className="section-title">Đơn theo trạng thái</h3>
+        {/* Biểu đồ cột: số đơn theo từng trạng thái */}
+        <section className="card card-pad col bc-chart" style={{ flex: '3 1 440px' }}>
+          <div className="row">
+            <Icon name="chart" size={18} />
+            <h3 className="section-title">Phân bố đơn hàng theo trạng thái</h3>
+          </div>
           {statuses.length === 0 ? <Empty text="Chưa có đơn trong khoảng này." /> : (
             <div role="img" aria-label="Biểu đồ số đơn theo trạng thái" className="bc-cols" style={{ gridTemplateColumns: `repeat(${statuses.length}, minmax(0, 1fr))` }}>
               {statuses.map(([key, n]) => (
                 <div key={key} className="col bc-colwrap">
-                  <span className="xs muted">{n}</span>
-                  <span className="bc-col" style={{ height: (n * 100 / maxStatus) + '%', background: barColor(key) }} />
-                  <span className="xs muted bc-col-label">{ORDER_STATUS[key]?.label || key}</span>
+                  <span className="xs b" style={{ color: 'var(--ink)' }}>{n}</span>
+                  <div className="bc-bar-track">
+                    <span className="bc-col" style={{ height: (n * 100 / maxStatus) + '%', background: barColor(key) }} />
+                  </div>
+                  <span className="xs bc-col-label">{ORDER_STATUS[key]?.label || key}</span>
                 </div>
               ))}
             </div>
@@ -88,23 +110,33 @@ function ReportBody({ report }) {
         </section>
 
         {/* Dịch vụ có doanh thu cao nhất */}
-        <section className="card card-pad col bc-chart" style={{ flex: '2 1 320px' }}>
-          <h3 className="section-title">Dịch vụ doanh thu cao</h3>
+        <section className="card card-pad col bc-chart" style={{ flex: '2 1 340px' }}>
+          <div className="row">
+            <Icon name="star" size={18} />
+            <h3 className="section-title">Top dịch vụ doanh thu cao nhất</h3>
+          </div>
           {services.length === 0 && <Empty text="Chưa có số liệu." />}
-          {services.map(([name, value]) => (
-            <div key={name} className="col" style={{ gap: 6 }}>
-              <div className="row small bc-line"><strong className="b">{name}</strong><span>{vnd(value)}</span></div>
-              <div className="bc-track"><div className="bc-fill" style={{ width: (value * 100 / maxService) + '%' }} /></div>
-            </div>
-          ))}
+          <div className="col" style={{ gap: 14, marginTop: 4 }}>
+            {services.map(([name, value]) => (
+              <div key={name} className="col" style={{ gap: 6 }}>
+                <div className="row small bc-line">
+                  <strong className="b">{name}</strong>
+                  <span className="code" style={{ fontSize: 13 }}>{vnd(value)}</span>
+                </div>
+                <div className="bc-track">
+                  <div className="bc-fill" style={{ width: (value * 100 / maxService) + '%' }} />
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       </div>
     </>
   );
 }
 
-// Màu cột lấy theo màu chữ của chip trạng thái, vd st-process -> var(--st-process-ink)
+// Màu cột lấy theo màu chuẩn của hệ thống trạng thái
 function barColor(status) {
   const cls = ORDER_STATUS[status]?.cls;
-  return cls ? `var(--${cls}-ink)` : 'var(--muted)';
+  return cls ? `var(--${cls}-ink)` : 'var(--brand)';
 }

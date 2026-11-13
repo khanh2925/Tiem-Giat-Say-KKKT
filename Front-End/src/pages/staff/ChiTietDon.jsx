@@ -227,7 +227,9 @@ export default function ChiTietDon() {
                   <input className="in" placeholder="Mã giao dịch (nếu có)" aria-label="Mã giao dịch"
                     value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                 )}
-                <button type="button" className="btn btn-primary" onClick={confirmPay}>Xác nhận đã thu {vnd(order.totalPrice)}</button>
+                <button type="button" className="btn btn-action btn-wide" onClick={confirmPay}>
+                  <Icon name="card" size={16} />Xác nhận đã thu {vnd(order.totalPrice)}
+                </button>
               </div>
             )}
           </section>

@@ -70,8 +70,10 @@ export default function DonHang() {
 
   return (
     <div className="page">
-      <PageHeader title="Đơn hàng" sub="Theo dõi và đổi trạng thái các đơn của tiệm.">
-        <Link to={base + '/tao-don'} className="btn btn-primary"><Icon name="plus" size={16} />Tạo đơn</Link>
+      <PageHeader title="Đơn hàng" sub="Theo dõi, điều phối và cập nhật trạng thái các đơn giặt sấy.">
+        <Link to={base + '/tao-don'} className="btn btn-action">
+          <Icon name="plus" size={16} stroke={2.4} />Tạo đơn giặt mới
+        </Link>
       </PageHeader>
 
       <div className="toolbar">

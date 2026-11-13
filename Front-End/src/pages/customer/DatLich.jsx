@@ -231,8 +231,9 @@ export default function DatLich() {
           <TotalRow amount={grand} tentative />
           <p className="kh-note warn">Bạn trả tiền <strong>một lần khi nhận lại đồ</strong> (quét VietQR khi shipper giao).</p>
           <ErrorBox text={saveError} />
-          <button type="button" className="btn btn-primary btn-lg btn-wide" disabled={!canSubmit} onClick={submit}>
-            {saving ? 'Đang đặt…' : 'Đặt lịch lấy đồ'}
+          <button type="button" className="btn btn-action btn-lg btn-wide" disabled={!canSubmit} onClick={submit}>
+            <Icon name="clock" size={18} />
+            {saving ? 'Đang đặt lịch…' : 'Xác nhận đặt lịch lấy đồ'}
           </button>
         </aside>
       </div>

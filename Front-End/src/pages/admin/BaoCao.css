@@ -1,17 +1,62 @@
 /* Màn Báo cáo */
-.bc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
-.bc-kpi { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: var(--radius-card); box-shadow: var(--shadow-md); }
-.bc-kpi strong { font-size: 28px; line-height: 1; font-weight: 600; }
-.bc-panel { background: var(--grad-panel); color: var(--on-accent); }
-.bc-sun { background: var(--sun); color: var(--accent-2); }
-.bc-plain { background: var(--surface); border: 1px solid var(--rule); }
-.bc-brand { background: var(--grad-brand); color: var(--on-accent); }
-.bc-charts { display: flex; flex-wrap: wrap; gap: 20px; }
-.bc-chart { min-width: 0; gap: 12px; }
-.bc-cols { display: grid; gap: 10px; height: 220px; align-items: end; }
-.bc-colwrap { height: 100%; justify-content: flex-end; gap: 4px; align-items: center; }
-.bc-col { width: 100%; max-width: 56px; min-height: 4px; border-radius: 6px 6px 0 0; }
-.bc-col-label { text-align: center; height: 32px; }
+.bc-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.bc-charts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.bc-chart { min-width: 0; gap: 14px; }
+.bc-cols {
+  display: grid;
+  gap: 12px;
+  height: 230px;
+  align-items: end;
+  padding-top: 10px;
+}
+.bc-colwrap {
+  height: 100%;
+  justify-content: flex-end;
+  gap: 6px;
+  align-items: center;
+}
+.bc-bar-track {
+  width: 100%;
+  max-width: 48px;
+  height: 160px;
+  background: var(--paper-2);
+  border-radius: 6px 6px 0 0;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+.bc-col {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 4px 4px 0 0;
+  transition: height 300ms var(--ease-out);
+}
+.bc-col-label {
+  text-align: center;
+  height: 36px;
+  line-height: 1.25;
+  color: var(--muted);
+  font-weight: 500;
+}
 .bc-line { justify-content: space-between; }
-.bc-track { height: 8px; border-radius: var(--radius-pill); background: var(--paper-2); }
-.bc-fill { height: 100%; border-radius: var(--radius-pill); background: var(--accent); }
+.bc-track {
+  height: 9px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.bc-fill {
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--grad-brand);
+  transition: width 300ms var(--ease-out);
+}

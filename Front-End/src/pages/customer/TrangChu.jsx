@@ -120,8 +120,12 @@ export default function TrangChu() {
           <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
           <p className="ink2">Tiệm tới lấy, cân và kiểm đồ rồi báo giá chính thức. Bạn trả tiền một lần khi nhận lại đồ.</p>
           <div className="tc-cta">
-            <Link to="/dat-lich" className="btn btn-primary btn-lg">Đặt lịch lấy đồ</Link>
-            <Link to="/tra-cuu-don" className="btn btn-lg">Tra cứu đơn</Link>
+            <Link to="/dat-lich" className="btn btn-action btn-lg">
+              <Icon name="clock" size={18} />Đặt lịch lấy đồ
+            </Link>
+            <Link to="/tra-cuu-don" className="btn btn-secondary btn-lg">
+              <Icon name="search" size={16} />Tra cứu đơn
+            </Link>
           </div>
           {promos.map(p => (
             <p key={p.id} className="tc-promo">
