@@ -51,10 +51,12 @@ export default function BaoCao() {
 
 function ReportBody({ report }) {
   const avgOrder = report.totalOrders ? report.revenue / report.totalOrders : 0;
-  const statuses = Object.entries(report.ordersByStatus);
+  const statuses = Object.entries(report.ordersByStatus || {});
   const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
-  const services = Object.entries(report.revenueByService).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // Số lượng đã dùng của từng dịch vụ (kg hoặc món)
+  const services = Object.entries(report.serviceQuantities || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const maxService = Math.max(1, ...services.map(([, v]) => v));
+  const shippers = report.shipperDeliverySummaries || [];
 
   return (
     <>
@@ -70,11 +72,11 @@ function ReportBody({ report }) {
         <StatCard
           label="Tổng số đơn giặt"
           figure={report.totalOrders}
-          sub={`${report.completedOrders} đơn đã hoàn tất sạch sẽ`}
+          sub={`${report.completedOrders} đơn đã hoàn tất`}
           icon="orders"
         />
         <StatCard
-          label="Giá trị trung bình / đơn"
+          label="Giá trị TB / đơn"
           figure={vnd(avgOrder)}
           sub="Doanh thu chia đều theo đơn"
           icon="chart"
@@ -109,11 +111,11 @@ function ReportBody({ report }) {
           )}
         </section>
 
-        {/* Dịch vụ có doanh thu cao nhất */}
+        {/* Dịch vụ được dùng nhiều nhất */}
         <section className="card card-pad col bc-chart" style={{ flex: '2 1 340px' }}>
           <div className="row">
             <Icon name="star" size={18} />
-            <h3 className="section-title">Top dịch vụ doanh thu cao nhất</h3>
+            <h3 className="section-title">Dịch vụ dùng nhiều nhất</h3>
           </div>
           {services.length === 0 && <Empty text="Chưa có số liệu." />}
           <div className="col" style={{ gap: 14, marginTop: 4 }}>
@@ -121,7 +123,7 @@ function ReportBody({ report }) {
               <div key={name} className="col" style={{ gap: 6 }}>
                 <div className="row small bc-line">
                   <strong className="b">{name}</strong>
-                  <span className="code" style={{ fontSize: 13 }}>{vnd(value)}</span>
+                  <strong className="small">{value.toLocaleString('vi-VN')}</strong>
                 </div>
                 <div className="bc-track">
                   <div className="bc-fill" style={{ width: (value * 100 / maxService) + '%' }} />
@@ -131,6 +133,20 @@ function ReportBody({ report }) {
           </div>
         </section>
       </div>
+
+      {/* Số đơn mỗi shipper đã lấy / giao trong khoảng thời gian */}
+      {shippers.length > 0 && (
+        <section className="card tbl-wrap">
+          <table className="tbl">
+            <thead><tr><th>Shipper</th><th className="num">Đơn đã lấy</th><th className="num">Đơn đã giao</th></tr></thead>
+            <tbody>
+              {shippers.map(s => (
+                <tr key={s.shipperId}><td className="b">{s.shipperName}</td><td className="num">{s.pickedUpOrders}</td><td className="num">{s.deliveredOrders}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+      )}
     </>
   );
 }

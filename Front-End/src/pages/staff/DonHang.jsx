@@ -71,8 +71,8 @@ export default function DonHang() {
   return (
     <div className="page">
       <PageHeader title="Đơn hàng" sub="Theo dõi, điều phối và cập nhật trạng thái các đơn giặt sấy.">
-        <Link to={base + '/tao-don'} className="btn btn-action">
-          <Icon name="plus" size={16} stroke={2.4} />Tạo đơn giặt mới
+        <Link to={base + '/tao-don'} className="btn btn-primary">
+          <Icon name="plus" size={16} stroke={2.4} />Tạo đơn
         </Link>
       </PageHeader>
 
@@ -99,8 +99,7 @@ export default function DonHang() {
           <div className="tbl-wrap">
             <table className="tbl dh-table">
               <thead><tr>
-                <th>Mã đơn</th><th>Khách hàng</th><th>Đồ gửi</th><th>Ngày nhận</th>
-                <th>Trạng thái</th><th className="num">Tổng tiền</th><th className="num">Thao tác</th>
+                <th>Mã đơn</th><th>Khách hàng</th><th>Đồ gửi</th><th>Trạng thái</th><th className="num">Tổng tiền</th><th className="num">Thao tác</th>
               </tr></thead>
               <tbody>
                 {rows.map(o => {
@@ -110,10 +109,10 @@ export default function DonHang() {
                       <td><span className="dh-code">{orderCode(o.id)}</span><br />{pickupTag(o)}</td>
                       <td><span className="b">{o.customerName}</span><br /><span className="xs muted">{o.customerPhone}</span></td>
                       <td className="ink2 dh-items">{itemsText(o)}</td>
-                      <td className="small dh-nowrap">{dateTime(o.receivedDate) || <span className="muted">Chưa nhận</span>}</td>
-                      <td><StatusChip status={o.status} /></td>
+                      <td className="dh-nowrap"><StatusChip status={o.status} /><br /><span className="xs muted">{o.receivedDate ? 'Nhận ' + dateTime(o.receivedDate) : 'Chưa nhận đồ'}</span></td>
                       <td className="num b dh-nowrap">{vnd(o.totalPrice)}</td>
-                      <td className="num dh-nowrap" onClick={e => e.stopPropagation()}>
+                      <td className="num" onClick={e => e.stopPropagation()}>
+                        <div className="dh-acts">
                         {action && (
                           <button type="button" className="btn btn-sm" onClick={() => (action.to ? changeStatus(o, action.to) : openDetail(o))}>{action.label}</button>
                         )}
@@ -121,6 +120,7 @@ export default function DonHang() {
                           onChange={e => changeStatus(o, e.target.value)}>
                           {ORDER_STATUS_KEYS.map(k => <option key={k} value={k}>{ORDER_STATUS[k].label}</option>)}
                         </select>
+                        </div>
                       </td>
                     </tr>
                   );

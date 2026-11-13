@@ -46,14 +46,15 @@
   border-radius: 4px;
   margin-top: 4px;
 }
-.dh-items { max-width: 280px; }
+.dh-items { min-width: 180px; max-width: 280px; }
 .dh-nowrap { white-space: nowrap; }
+/* Thao tác: nút việc kế tiếp ở trên, ô đổi trạng thái ở dưới (để bảng không tràn ngang) */
+.dh-acts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 .dh-select {
   display: inline-block;
-  width: auto;
-  height: 36px;
-  min-height: 36px;
-  margin-left: 6px;
+  width: 156px;
+  height: 34px;
+  min-height: 34px;
   font-size: 13px;
   border-radius: var(--radius-sm);
 }
@@ -139,10 +140,12 @@
     border-bottom: 1px solid var(--rule);
   }
   .dh-table td { display: block; padding: 0; border: 0; text-align: left; }
+  /* cột: 1 mã · 2 khách · 3 đồ gửi · 4 trạng thái · 5 tiền · 6 thao tác */
   .dh-table td:nth-child(1) { grid-area: 1 / 1; }
-  .dh-table td:nth-child(5) { grid-area: 1 / 2; justify-self: end; }
+  .dh-table td:nth-child(4) { grid-area: 1 / 2; justify-self: end; text-align: right; }
   .dh-table td:nth-child(2) { grid-area: 2 / 1; }
-  .dh-table td:nth-child(6) { grid-area: 2 / 2; justify-self: end; }
-  .dh-table td:nth-child(3), .dh-table td:nth-child(4), .dh-table td:nth-child(7) { grid-column: 1 / -1; }
-  .dh-table td:nth-child(7) { margin-top: 8px; }
+  .dh-table td:nth-child(5) { grid-area: 2 / 2; justify-self: end; }
+  .dh-table td:nth-child(3), .dh-table td:nth-child(6) { grid-column: 1 / -1; min-width: 0; max-width: none; }
+  .dh-table td:nth-child(6) { margin-top: 8px; }
+  .dh-acts { flex-direction: row; justify-content: flex-end; }
 }
