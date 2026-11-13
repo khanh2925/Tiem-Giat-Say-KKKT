@@ -1,7 +1,7 @@
 import { NavLink, Outlet, Link } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import ChatWidget from '../components/customer/ChatWidget';
-import { useAuth } from '../context/AuthContext';
+import { useAuth, homeOf } from '../context/AuthContext';
 import { initials } from '../utils/format';
 import './CustomerLayout.css';
 
@@ -41,6 +41,9 @@ export default function CustomerLayout() {
                 <span className="avatar">{initials(me.name)}</span>
                 <strong className="small">{me.name}</strong>
               </Link>
+            ) : user ? (
+              // Nhân viên đang đăng nhập mà mở trang khách: cho lối quay về trang làm việc
+              <Link to={homeOf(user)} className="btn btn-sm">Vào trang làm việc</Link>
             ) : (
               <Link to="/khach/dang-nhap" className="btn btn-sm">Đăng nhập</Link>
             )}

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import { ErrorBox } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, homeOf } from '../../context/AuthContext';
 import './DangNhap.css';
 
 const POINTS = [
@@ -45,10 +45,12 @@ export default function KhachDangNhap() {
           email: form.email.trim(), password: form.password
         });
         await login(form.email.trim(), form.password);
+        navigate('/');
       } else {
-        await login(form.username.trim(), form.password);
+        // Lỡ đăng nhập tài khoản nhân viên ở đây thì vẫn đưa về đúng trang làm việc
+        const user = await login(form.username.trim(), form.password);
+        navigate(homeOf(user));
       }
-      navigate('/');
     } catch (err) {
       setError(err.message);
     } finally {
