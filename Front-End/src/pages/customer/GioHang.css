@@ -1,0 +1,19 @@
+/* Giỏ dịch vụ */
+.gh { display: flex; flex-direction: column; gap: 16px; max-width: 960px; margin: 0 auto; width: 100%; }
+.gh h1 { font-size: 24px; }
+.gh-sub { font-size: 14px; font-weight: 400; }
+.gh-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
+.gh-line { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 16px; }
+.gh-line img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; background: var(--paper-2); flex: none; }
+.gh-qty { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--rule-2); background: var(--surface); display: inline-flex; align-items: center; justify-content: center; padding: 0; }
+.gh-qty.plus { border: 0; background: var(--grad-brand); color: var(--on-accent); }
+.gh-qty:disabled { opacity: .4; cursor: not-allowed; }
+.gh-money { color: var(--accent-deep); white-space: nowrap; }
+.gh-sum { position: sticky; top: 88px; gap: 8px; font-size: 14px; }
+.gh-total { border-top: 1px solid var(--rule); padding-top: 8px; align-items: baseline; }
+.gh-big { font-size: 24px; font-weight: 600; }
+
+@media (max-width: 760px) {
+  .gh-grid { grid-template-columns: 1fr; }
+  .gh-sum { position: static; }
+}

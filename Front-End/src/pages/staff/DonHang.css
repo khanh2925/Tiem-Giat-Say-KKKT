@@ -1,0 +1,30 @@
+/* Màn Quản lý đơn hàng */
+.dh-top { height: 60px; background: var(--surface); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 16px; padding: 0 28px; }
+.dh-search { position: relative; width: min(380px, 100%); }
+.dh-search svg { position: absolute; left: 12px; top: 11px; color: var(--muted); }
+.dh-search .in { padding-left: 38px; }
+
+/* Tab gạch chân có số đếm */
+.dh-tabs { display: flex; flex-wrap: wrap; padding: 0 16px; border-bottom: 1px solid var(--rule); align-items: center; }
+.dh-tab { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 2px; margin-right: 18px; border: 0; background: transparent; color: var(--muted); font-size: 14px; font-weight: 500; box-shadow: inset 0 -2px 0 transparent; }
+.dh-tab:hover { color: var(--ink); }
+.dh-tab.on { color: var(--ink); box-shadow: inset 0 -2px 0 var(--accent); }
+.dh-tab .n { font-size: 12px; font-weight: 600; background: var(--paper-2); color: var(--ink-2); border-radius: 999px; padding: 0 7px; line-height: 20px; }
+.dh-tab.on .n { background: var(--accent-soft); color: var(--accent); }
+.dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex: none; background: currentColor; }
+
+/* Nút chuyển Danh sách / Bảng điều phối */
+.seg { display: inline-flex; border: 1px solid var(--rule-2); border-radius: 8px; padding: 2px; background: var(--surface); }
+.seg button { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 13px; font-weight: 500; }
+.seg button.on { background: var(--paper-2); color: var(--ink); }
+
+.code { font-weight: 600; color: var(--ink); text-decoration: none; white-space: nowrap; }
+.code:hover { color: var(--accent); }
+.ship-tag { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--ink-2); white-space: nowrap; }
+.dh-row { cursor: pointer; }
+
+/* Bảng điều phối dạng cột */
+.board { display: grid; grid-template-columns: repeat(6, minmax(170px, 1fr)); gap: 12px; padding: 16px; overflow-x: auto; }
+.board-col { background: var(--paper-2); border-radius: 10px; padding: 10px; min-width: 0; }
+.kcard { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--surface); border: 1px solid var(--rule); border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 13px; }
+.kcard:hover { border-color: var(--rule-2); box-shadow: 0 2px 6px rgba(17,24,39,.06); }

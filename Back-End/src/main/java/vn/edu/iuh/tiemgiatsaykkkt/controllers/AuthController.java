@@ -3,6 +3,7 @@ package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.LoginRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.RegisterRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
 
@@ -21,6 +22,13 @@ public class AuthController {
                 "message", "Auth API is running",
                 "registerEndpoint", "/api/auth/register"
         ));
+    }
+
+    // POST /api/auth/login {username, password} -> thông tin tài khoản + roleName (ADMIN/STAFF/SHIPPER/CUSTOMER)
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody LoginRequest request) {
+        try { return ResponseEntity.ok(service.login(request)); }
+        catch (IllegalArgumentException e) { return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage()); }
     }
 
     @PostMapping("/register")
