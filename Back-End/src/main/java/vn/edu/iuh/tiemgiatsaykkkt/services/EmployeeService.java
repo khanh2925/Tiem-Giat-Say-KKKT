@@ -51,6 +51,7 @@ public class EmployeeService {
         Employee employee = employeeRepository.findById(id).orElse(null); if (employee == null) return null;
         if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(employee.getEmail()) && userRepository.existsByEmailIgnoreCase(request.getEmail()))
             throw new IllegalArgumentException("Email đã được sử dụng");
+        if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
         copy(request, employee);
         if (request.getActive() != null) employee.setActive(request.getActive());
         if (request.getWorkStatus() != null) employee.setWorkStatus(request.getWorkStatus());
@@ -68,6 +69,7 @@ public class EmployeeService {
         if (request.getEmail() == null || request.getEmail().isBlank() || request.getPassword() == null || request.getPassword().isBlank() || request.getName() == null || request.getName().isBlank())
             throw new IllegalArgumentException("Email, mật khẩu và họ tên là bắt buộc");
         if (userRepository.existsByEmailIgnoreCase(request.getEmail().trim())) throw new IllegalArgumentException("Email đã được sử dụng");
+        validatePhoneNumber(request.getPhoneNumber(), null);
     }
 
     private Role role(Long roleId) {
@@ -79,7 +81,7 @@ public class EmployeeService {
         if (request.getEmail() != null) employee.setEmail(request.getEmail().trim());
         if (request.getPassword() != null && !request.getPassword().isBlank()) employee.setPassword(request.getPassword());
         if (request.getName() != null) employee.setName(request.getName().trim());
-        if (request.getPhoneNumber() != null) employee.setPhoneNumber(request.getPhoneNumber());
+        if (request.getPhoneNumber() != null) employee.setPhoneNumber(request.getPhoneNumber().trim());
         if (request.getDateOfBirth() != null) employee.setDateOfBirth(request.getDateOfBirth());
         if (request.getJoinDate() != null) employee.setJoinDate(request.getJoinDate());
         if (request.getAddress() != null) employee.setAddress(request.getAddress());
@@ -92,5 +94,15 @@ public class EmployeeService {
         response.setWorkStatus(employee.getWorkStatus()); response.setShift(employee.getShift());
         if (employee.getRole() != null) { response.setRoleId(employee.getRole().getId()); response.setRoleName(employee.getRole().getName()); }
         return response;
+    }
+
+    private void validatePhoneNumber(String phoneNumber, Long currentUserId) {
+        if (phoneNumber == null || phoneNumber.isBlank())
+            throw new IllegalArgumentException("Số điện thoại là bắt buộc");
+        String normalized = phoneNumber.trim();
+        boolean alreadyUsed = currentUserId == null
+                ? userRepository.existsByPhoneNumber(normalized)
+                : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);
+        if (alreadyUsed) throw new IllegalArgumentException("Số điện thoại đã được sử dụng");
     }
 }
