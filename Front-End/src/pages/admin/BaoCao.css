@@ -1,0 +1,17 @@
+/* Màn Báo cáo */
+.bc-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.bc-kpi { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: var(--radius-card); box-shadow: var(--shadow-md); }
+.bc-kpi strong { font-size: 28px; line-height: 1; font-weight: 600; }
+.bc-panel { background: var(--grad-panel); color: var(--on-accent); }
+.bc-sun { background: var(--sun); color: var(--accent-2); }
+.bc-plain { background: var(--surface); border: 1px solid var(--rule); }
+.bc-brand { background: var(--grad-brand); color: var(--on-accent); }
+.bc-charts { display: flex; flex-wrap: wrap; gap: 20px; }
+.bc-chart { min-width: 0; gap: 12px; }
+.bc-cols { display: grid; gap: 10px; height: 220px; align-items: end; }
+.bc-colwrap { height: 100%; justify-content: flex-end; gap: 4px; align-items: center; }
+.bc-col { width: 100%; max-width: 56px; min-height: 4px; border-radius: 6px 6px 0 0; }
+.bc-col-label { text-align: center; height: 32px; }
+.bc-line { justify-content: space-between; }
+.bc-track { height: 8px; border-radius: var(--radius-pill); background: var(--paper-2); }
+.bc-fill { height: 100%; border-radius: var(--radius-pill); background: var(--accent); }

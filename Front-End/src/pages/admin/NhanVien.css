@@ -1,0 +1,16 @@
+/* Màn Quản lý nhân viên */
+.nv-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.nv-cards { flex: 3 1 520px; min-width: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.nv-card { padding: 16px; gap: 12px; }
+.nv-card.off { opacity: .65; }
+.nv-avatar { width: 48px; height: 48px; font-size: 15px; }
+.nv-name { font-size: 16px; font-weight: 600; }
+.nv-between { justify-content: space-between; }
+.nv-side { flex: 1 1 300px; min-width: 0; gap: 10px; }
+.nv-shift { gap: 2px; padding: 10px 12px; border-radius: 12px; background: var(--paper-2); }
+.nv-select { width: 180px; }
+/* Màu theo vai trò (ảnh đại diện + chip) */
+.nv-ADMIN { background: var(--vio-bg); color: var(--vio-ink); }
+.nv-STAFF { background: var(--accent-soft); color: var(--accent); }
+.nv-SHIPPER { background: var(--warn-bg); color: var(--warn-ink); }
+.nv-cards > .empty, .nv-cards > .err { grid-column: 1 / -1; }

@@ -22,6 +22,7 @@
 
 @media (max-width: 760px) {
   .cus-nav, .cus-hotline, .cus-right .icon-btn, .cus-me strong { display: none; }
+  .cus-head .cus-wrap { gap: 12px; padding: 0 16px; }
   .cus-main { padding: 16px 16px 88px; }
   .cus-tabbar {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;

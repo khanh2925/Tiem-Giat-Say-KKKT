@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
+import { PageHeader, Tabs, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { vnd, orderCode, date, initials } from '../../utils/format';
+import './KhachHang.css';
 
 const EMPTY_FORM = { name: '', phoneNumber: '', email: '', dateOfBirth: '', password: '' };
-const TABS = [['ALL', 'Tất cả'], ['ACTIVE', 'Đang hoạt động'], ['LOCKED', 'Đã khoá']];
 
-// Màn quản lý khách hàng: danh sách, xem chi tiết, thêm/sửa, khoá
+// Màn quản lý khách hàng: danh sách, xem chi tiết, thêm/sửa, khóa
 export default function KhachHang() {
   const [customers, setCustomers] = useState([]);
   const [keyword, setKeyword] = useState('');
@@ -19,7 +20,7 @@ export default function KhachHang() {
   const [detail, setDetail] = useState(null);   // { orders, addresses } của khách đang mở
   const [form, setForm] = useState(null);       // null = đóng form; có id = đang sửa
   const [formErr, setFormErr] = useState('');
-  const [toast, setToast] = useState('');
+  const [toast, showToast] = useToast();
 
   // Tìm theo tên/SĐT/email: đợi gõ xong 300ms rồi mới gọi API
   useEffect(() => {
@@ -33,11 +34,6 @@ export default function KhachHang() {
       .then(data => { setCustomers(data); setError(''); })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
-  }
-
-  function showToast(msg) {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2500);
   }
 
   // Mở/đóng chi tiết: lấy đơn và địa chỉ của khách
@@ -63,94 +59,71 @@ export default function KhachHang() {
     try {
       if (form.id) await api.put('/api/customers/' + form.id, body);
       else await api.post('/api/customers', body);
-      showToast(form.id ? 'Đã lưu thông tin khách' : 'Đã thêm khách mới');
+      showToast(form.id ? 'Đã lưu thông tin khách' : 'Đã thêm khách');
       setForm(null);
       load();
     } catch (err) { setFormErr(err.message); }
   }
 
-  // Khoá / mở khoá tài khoản khách
+  // Khóa / mở khóa tài khoản khách
   async function toggleLock(c) {
-    if (!window.confirm(c.active ? `Khoá tài khoản của ${c.name}?` : `Mở khoá tài khoản của ${c.name}?`)) return;
+    if (!window.confirm(c.active ? `Khóa tài khoản của ${c.name}?` : `Mở khóa tài khoản của ${c.name}?`)) return;
     try {
       await api.put('/api/customers/' + c.id, { active: !c.active });
-      showToast(c.active ? 'Đã khoá tài khoản' : 'Đã mở khoá tài khoản');
+      showToast(c.active ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản');
       load();
-    } catch (err) { showToast(err.message); }
+    } catch (err) { showToast(err.message, true); }
   }
 
   const activeCount = customers.filter(c => c.active).length;
+  const lockedCount = customers.length - activeCount;
   const shown = customers.filter(c => tab === 'ALL' || (tab === 'ACTIVE') === !!c.active);
   const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h1>Khách hàng</h1>
-        <span className="spacer" />
-        <label className="row" style={{ position: 'relative', width: 300, maxWidth: '100%' }}>
-          <span className="sr">Tìm kiếm</span>
-          <Icon name="search" size={16} style={{ position: 'absolute', left: 12, color: 'var(--muted)' }} />
-          <input className="in" type="search" style={{ paddingLeft: 36 }} placeholder="Tên, SĐT hoặc email"
-            value={keyword} onChange={e => setKeyword(e.target.value)} />
-        </label>
+      <PageHeader title="Khách hàng" sub="Tìm khách, xem đơn gần đây và địa chỉ, khóa tài khoản">
         <button className="btn btn-primary" onClick={() => openForm(null)}><Icon name="plus" size={16} />Thêm khách</button>
-      </div>
+      </PageHeader>
 
       {/* Ô thống kê */}
-      <div className="row" style={{ flexWrap: 'wrap', gap: 14 }}>
+      <div className="qkh-stats">
         <div className="stat"><span className="small b">Tổng khách</span><span className="fig">{customers.length}</span></div>
         <div className="stat"><span className="small b">Đang hoạt động</span><span className="fig">{activeCount}</span></div>
-        <div className="stat"><span className="small b">Đã khoá</span><span className="fig" style={{ color: 'var(--bad-ink)' }}>{customers.length - activeCount}</span></div>
+        <div className="stat"><span className="small b">Đã khóa</span><span className="fig">{lockedCount}</span></div>
       </div>
 
-      {/* Form thêm / sửa khách */}
-      {form && (
-        <form className="card card-pad col" style={{ borderColor: 'var(--accent)', gap: 12 }} onSubmit={save}>
-          <h3>{form.id ? 'Sửa thông tin khách' : 'Thêm khách mới'}</h3>
-          <div className="grid-form">
-            <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} /></label>
-            <label><span className="lbl">Số điện thoại *</span><input className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} /></label>
-            <label><span className="lbl">Email {!form.id && '*'}</span><input className="in" type="email" placeholder="ten@email.com" value={form.email} onChange={set('email')} /></label>
-            <label><span className="lbl">Ngày sinh</span><input className="in" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} /></label>
-            <label><span className="lbl">{form.id ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu *'}</span>
-              <input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
-          </div>
-          {formErr && <p className="err" role="alert">{formErr}</p>}
-          <div className="row">
-            <button className="btn btn-primary">Lưu</button>
-            <button type="button" className="btn" onClick={() => setForm(null)}>Huỷ</button>
-          </div>
-        </form>
-      )}
-
-      <div className="tabs">
-        {TABS.map(([key, label]) => (
-          <button key={key} className={'tab' + (tab === key ? ' on' : '')} onClick={() => setTab(key)}>{label}</button>
-        ))}
+      <div className="toolbar">
+        <Tabs value={tab} onChange={setTab} items={[
+          { key: 'ALL', label: 'Tất cả', count: customers.length },
+          { key: 'ACTIVE', label: 'Đang hoạt động', count: activeCount },
+          { key: 'LOCKED', label: 'Đã khóa', count: lockedCount }
+        ]} />
+        <span className="spacer" />
+        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên, SĐT hoặc email" />
       </div>
 
       {/* Bảng khách, bấm 1 dòng để mở chi tiết ngay bên dưới */}
       <div className="card tbl-wrap">
-        <table className="tbl" style={{ minWidth: 640 }}>
+        <table className="tbl qkh-tbl">
           <thead><tr><th style={{ width: 28 }} /><th>Khách hàng</th><th>Email</th><th>Ngày sinh</th><th>Trạng thái</th></tr></thead>
           <tbody>
             {shown.map(c => [
-              <tr key={c.id} onClick={() => toggleDetail(c)} style={{ cursor: 'pointer' }}>
-                <td className="muted"><Icon name="next" size={14} style={{ transform: openId === c.id ? 'rotate(90deg)' : 'none' }} /></td>
+              <tr key={c.id} className="qkh-line" onClick={() => toggleDetail(c)}>
+                <td className="muted"><Icon name="next" size={14} style={openId === c.id ? { transform: 'rotate(90deg)' } : undefined} /></td>
                 <td>
-                  <div className="row" style={{ gap: 10 }}>
+                  <div className="row">
                     <span className="avatar">{initials(c.name)}</span>
                     <div><div className="b">{c.name}</div><div className="xs muted">{c.phoneNumber}</div></div>
                   </div>
                 </td>
                 <td className="ink2">{c.email}</td>
                 <td>{date(c.dateOfBirth)}</td>
-                <td><span className={'chip ' + (c.active ? 'chip-ok' : 'chip-bad')}>{c.active ? 'Đang hoạt động' : 'Đã khoá'}</span></td>
+                <td><span className={'chip ' + (c.active ? 'chip-ok' : 'chip-bad')}>{c.active ? 'Đang hoạt động' : 'Đã khóa'}</span></td>
               </tr>,
               openId === c.id && (
                 <tr key={c.id + '-detail'}>
-                  <td colSpan={5} style={{ background: 'var(--paper)', borderBottom: '2px solid var(--accent)' }}>
+                  <td colSpan={5} className="qkh-detail-cell">
                     <CustomerDetail customer={c} detail={detail} onEdit={() => openForm(c)} onLock={() => toggleLock(c)} />
                   </td>
                 </tr>
@@ -158,12 +131,30 @@ export default function KhachHang() {
             ])}
           </tbody>
         </table>
-        {loading && <div className="empty">Đang tải…</div>}
-        {!loading && error && <div className="empty err">{error}</div>}
-        {!loading && !error && shown.length === 0 && <div className="empty">Không có khách nào khớp.</div>}
+        {loading && <Loading />}
+        {!loading && error && <ErrorBox text={error} />}
+        {!loading && !error && shown.length === 0 && <Empty text="Không có khách nào khớp." />}
       </div>
 
-      {toast && <div className="toast">{toast}</div>}
+      {/* Hộp thoại thêm / sửa khách */}
+      {form && (
+        <Modal title={form.id ? 'Sửa thông tin khách' : 'Thêm khách'} onClose={() => setForm(null)} footer={<>
+          <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
+          <button type="submit" form="qkh-form" className="btn btn-primary">Lưu</button>
+        </>}>
+          <form id="qkh-form" className="grid-form" onSubmit={save}>
+            <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} /></label>
+            <label><span className="lbl">Số điện thoại *</span><input className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} /></label>
+            <label><span className="lbl">Email {!form.id && '*'}</span><input className="in" type="email" placeholder="ten@email.com" value={form.email} onChange={set('email')} /></label>
+            <label><span className="lbl">Ngày sinh</span><input className="in" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} /></label>
+            <label><span className="lbl">{form.id ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu *'}</span>
+              <input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
+          </form>
+          <ErrorBox text={formErr} />
+        </Modal>
+      )}
+
+      {toast}
     </div>
   );
 }
@@ -172,40 +163,36 @@ export default function KhachHang() {
 function CustomerDetail({ customer, detail, onEdit, onLock }) {
   const orders = detail?.orders || [];
   const spent = orders.filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
-  const box = { padding: '12px 14px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--rule)' };
 
   return (
-    <div className="col" style={{ gap: 14, padding: '8px 4px' }}>
-      <div className="row" style={{ flexWrap: 'wrap', gap: 12 }}>
-        <span className="avatar" style={{ width: 48, height: 48, fontSize: 16, background: 'var(--grad-brand)', color: '#fff' }}>{initials(customer.name)}</span>
-        <div style={{ flex: 1, minWidth: 200 }}>
+    <div className="col qkh-detail">
+      <div className="row qkh-head">
+        <span className="avatar qkh-big-avatar">{initials(customer.name)}</span>
+        <div className="qkh-head-info">
           <h3>{customer.name}</h3>
-          <div className="small muted row" style={{ flexWrap: 'wrap', columnGap: 16 }}>
-            <span>{customer.phoneNumber}</span><span>{customer.email}</span>
-          </div>
+          <div className="small muted row qkh-head"><span>{customer.phoneNumber}</span><span>{customer.email}</span></div>
         </div>
         <Link to="/quan-ly/tao-don" className="btn btn-primary btn-sm">Tạo đơn cho khách</Link>
-        <button className="btn btn-sm" onClick={onEdit}><Icon name="edit" size={14} />Sửa thông tin</button>
+        <button className="btn btn-sm" onClick={onEdit}><Icon name="edit" size={14} />Sửa</button>
         <button className={'btn btn-sm' + (customer.active ? ' btn-danger' : '')} onClick={onLock}>
-          {customer.active ? 'Khoá tài khoản' : 'Mở khoá'}
+          {customer.active ? 'Khóa' : 'Mở khóa'}
         </button>
       </div>
 
-      {!detail && <p className="muted small">Đang tải…</p>}
-      {detail?.error && <p className="err">{detail.error}</p>}
+      {!detail && <Loading />}
+      <ErrorBox text={detail?.error} />
       {detail && !detail.error && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, alignItems: 'start' }}>
-          <div style={box}><span className="xs muted">Số đơn</span><br /><strong style={{ fontSize: 24, fontWeight: 600 }}>{orders.length}</strong></div>
-          <div style={box}><span className="xs muted">Đã chi</span><br /><strong style={{ fontSize: 24, fontWeight: 600 }}>{vnd(spent)}</strong></div>
+        <div className="qkh-grid">
+          <div className="qkh-box"><span className="xs muted">Số đơn</span><strong>{orders.length}</strong></div>
+          <div className="qkh-box"><span className="xs muted">Đã chi</span><strong>{vnd(spent)}</strong></div>
 
-          <div className="col" style={{ gap: 6, gridColumn: 'span 2' }}>
+          <div className="col qkh-wide">
             <strong className="xs muted">Đơn gần đây</strong>
             {orders.length === 0 && <span className="small muted">Khách chưa có đơn nào.</span>}
             {[...orders].sort((a, b) => b.id - a.id).slice(0, 3).map(o => (
-              <Link key={o.id} to={'/quan-ly/don-hang/' + o.id} className="row small"
-                style={{ ...box, padding: '6px 10px', textDecoration: 'none', color: 'inherit' }}>
-                <span className="mono xs muted" style={{ width: 64 }}>{orderCode(o.id)}</span>
-                <span style={{ flex: 1 }} className="b">{o.items?.map(i => i.serviceName).join(', ')}</span>
+              <Link key={o.id} to={'/quan-ly/don-hang/' + o.id} className="row small qkh-item">
+                <span className="mono xs muted">{orderCode(o.id)}</span>
+                <span className="b spacer">{o.items?.map(i => i.serviceName).join(', ')}</span>
                 <StatusChip status={o.status} />
                 <strong>{vnd(o.totalPrice)}</strong>
               </Link>
@@ -216,9 +203,9 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
             <strong className="xs muted">Địa chỉ</strong>
             {detail.addresses.length === 0 && <span className="small muted">Chưa có địa chỉ.</span>}
             {detail.addresses.map(a => (
-              <div key={a.id} className="small" style={{ ...box, padding: '6px 10px' }}>
+              <div key={a.id} className="small qkh-item">
                 {a.address}{a.deliveryAreaName && <span className="muted">, {a.deliveryAreaName}</span>}
-                {a.isDefault && <span className="chip chip-blue" style={{ marginLeft: 6 }}>Mặc định</span>}
+                {a.isDefault && <> <span className="chip chip-blue">Mặc định</span></>}
               </div>
             ))}
           </div>

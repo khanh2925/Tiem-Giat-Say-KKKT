@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
+import { ErrorBox } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import './DangNhap.css';
@@ -30,8 +31,8 @@ export default function KhachDangNhap() {
     // Kiểm tra nhanh trước khi gọi API
     if (tab === 'register') {
       if (!form.name.trim()) return setError('Chưa nhập họ tên.');
-      if (!/^0\d{9}$/.test(form.phoneNumber.replace(/\s/g, ''))) return setError('SĐT phải có 10 số, bắt đầu bằng 0.');
-      if (!form.email.includes('@')) return setError('Email chưa đúng.');
+      if (!/^0\d{9}$/.test(form.phoneNumber.replace(/\s/g, ''))) return setError('Số điện thoại phải có 10 số, bắt đầu bằng 0.');
+      if (!form.email.includes('@')) return setError('Email chưa đúng định dạng.');
     } else if (!form.username.trim()) return setError('Nhập số điện thoại hoặc email.');
     if (form.password.length < 6) return setError('Mật khẩu cần ít nhất 6 ký tự.');
 
@@ -61,10 +62,10 @@ export default function KhachDangNhap() {
     <div className="auth">
       <section className="auth-intro">
         <Link to="/" className="auth-logo">
-          <span className="box"><Icon name="logo" size={22} /></span>
-          <span className="col" style={{ gap: 0, lineHeight: 1.15 }}><strong style={{ fontSize: 20 }}>KKKT</strong><small className="xs muted">Giặt sấy · Gò Vấp</small></span>
+          <span className="auth-box"><Icon name="logo" size={22} /></span>
+          <span><strong>KKKT</strong><small>Tiệm giặt sấy, 45 Lê Đức Thọ, Gò Vấp</small></span>
         </Link>
-        <h1 style={{ fontSize: 48 }}>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
+        <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
         <p className="lead">Đặt lịch trên web, shipper của tiệm tới tận nhà lấy đồ và giao lại đúng khung giờ bạn chọn.</p>
         <ul className="auth-points">
           {POINTS.map(p => (
@@ -75,14 +76,14 @@ export default function KhachDangNhap() {
 
       <section className="auth-side">
         <form onSubmit={submit} className="card auth-card">
-          <div className="seg2" role="tablist">
+          <div className="auth-seg" role="tablist">
             <button type="button" role="tab" aria-selected={isLogin} className={isLogin ? 'on' : ''} onClick={() => switchTab('login')}>Đăng nhập</button>
             <button type="button" role="tab" aria-selected={!isLogin} className={!isLogin ? 'on' : ''} onClick={() => switchTab('register')}>Đăng ký</button>
           </div>
 
           <div>
-            <h2 style={{ fontSize: 26 }}>{isLogin ? 'Chào mừng quay lại' : 'Tạo tài khoản'}</h2>
-            <p className="small muted" style={{ marginTop: 4 }}>
+            <h2>{isLogin ? 'Chào mừng quay lại' : 'Tạo tài khoản'}</h2>
+            <p className="small muted auth-sub">
               {isLogin ? 'Đăng nhập để đặt lịch lấy đồ và theo dõi đơn của bạn.' : 'Chỉ mất một phút, dùng để đặt lịch và theo dõi đơn.'}
             </p>
           </div>
@@ -90,27 +91,27 @@ export default function KhachDangNhap() {
           {isLogin ? (
             <div>
               <label className="lbl" htmlFor="u">Số điện thoại hoặc email</label>
-              <input id="u" className="in" value={form.username} onChange={set('username')} placeholder="VD 0912 345 678" autoComplete="username" />
+              <input id="u" className="in" value={form.username} onChange={set('username')} placeholder="VD: 0912 345 678" autoComplete="username" />
             </div>
           ) : (
             <>
               <div>
                 <label className="lbl" htmlFor="n">Họ tên</label>
-                <input id="n" className="in" value={form.name} onChange={set('name')} placeholder="VD Phạm Thu Hà" autoComplete="name" />
+                <input id="n" className="in" value={form.name} onChange={set('name')} placeholder="VD: Phạm Thu Hà" autoComplete="name" />
               </div>
               <div>
                 <label className="lbl" htmlFor="p">Số điện thoại</label>
-                <input id="p" className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} placeholder="VD 0988 777 666" autoComplete="tel" />
+                <input id="p" className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} placeholder="VD: 0988 777 666" autoComplete="tel" />
               </div>
               <div>
                 <label className="lbl" htmlFor="e">Email</label>
-                <input id="e" className="in" type="email" value={form.email} onChange={set('email')} placeholder="VD ha@gmail.com" autoComplete="email" />
+                <input id="e" className="in" type="email" value={form.email} onChange={set('email')} placeholder="VD: ha@gmail.com" autoComplete="email" />
               </div>
             </>
           )}
 
           <div>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div className="auth-pw">
               <label className="lbl" htmlFor="pw">Mật khẩu</label>
               <button type="button" className="link-btn" onClick={() => setShowPass(!showPass)}>{showPass ? 'Ẩn' : 'Hiện'}</button>
             </div>
@@ -118,15 +119,15 @@ export default function KhachDangNhap() {
               placeholder="Ít nhất 6 ký tự" autoComplete={isLogin ? 'current-password' : 'new-password'} />
           </div>
 
-          {error && <p role="alert" className="err">{error}</p>}
+          <ErrorBox text={error} />
 
           <button type="submit" className="btn btn-primary btn-lg btn-wide" disabled={loading}>
-            {loading ? 'Đang xử lý…' : isLogin ? 'Đăng nhập' : 'Tạo tài khoản'}
+            {loading ? (isLogin ? 'Đang đăng nhập…' : 'Đang tạo tài khoản…') : (isLogin ? 'Đăng nhập' : 'Tạo tài khoản')}
           </button>
 
           <div className="auth-or">hoặc</div>
-          <Link to="/" className="btn btn-wide" style={{ height: 44 }}>Tiếp tục không đăng nhập<Icon name="next" size={16} /></Link>
-          <p className="xs muted" style={{ textAlign: 'center' }}>
+          <Link to="/" className="btn btn-lg btn-wide">Tiếp tục không đăng nhập<Icon name="next" size={16} /></Link>
+          <p className="small muted auth-note">
             Xem bảng giá và hỏi tiệm không cần tài khoản. Đặt lịch lấy đồ cần số điện thoại để shipper liên hệ.
           </p>
         </form>

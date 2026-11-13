@@ -9,10 +9,9 @@
 .side-logo { display: flex; align-items: center; gap: 10px; padding: 2px 8px 18px; text-decoration: none; color: var(--ink); }
 .side-logo strong { display: block; font-size: 17px; font-weight: 600; }
 .side-logo small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.logo-box { width: 36px; height: 36px; border-radius: 10px; background: linear-gradient(160deg,#3A9DFB 0%,#0B72E7 100%); color: #fff; display: flex; align-items: center; justify-content: center; flex: none; }
-.side-group { padding: 14px 12px 6px; font-size: 11px; font-weight: 500; color: #667085; }
+.side-group { padding: 14px 12px 6px; font-size: 11px; font-weight: 500; color: var(--muted-2); }
 .side-link { display: flex; align-items: center; gap: 10px; color: var(--ink-2); text-decoration: none; padding: 9px 12px; border-radius: 8px; font-size: 14px; }
-.side-link svg { color: #667085; }
+.side-link svg { color: var(--muted-2); }
 .side-link:hover { background: var(--paper-2); }
 .side-link.active { background: var(--accent-soft); color: var(--accent); font-weight: 500; }
 .side-link.active svg { color: var(--accent); }
@@ -21,7 +20,6 @@
 .side-user-name strong { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-user-name small { color: var(--muted); font-size: 12px; }
 .side-logout { width: 36px; height: 36px; border-radius: 8px; border: 0; display: flex; align-items: center; justify-content: center; color: var(--bad-ink); background: var(--bad-bg); flex: none; }
-.avatar { width: 34px; height: 34px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 500; flex: none; }
 
 /* Màn hẹp: menu thành thanh ngang ở trên */
 @media (max-width: 860px) {

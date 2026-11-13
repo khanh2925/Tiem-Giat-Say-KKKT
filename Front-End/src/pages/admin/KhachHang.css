@@ -1,0 +1,14 @@
+/* Màn Quản lý khách hàng (admin) */
+.qkh-stats { display: flex; flex-wrap: wrap; gap: 14px; }
+.qkh-tbl { min-width: 640px; }
+.qkh-tbl tr.qkh-line { cursor: pointer; }
+.qkh-detail-cell { background: var(--paper); border-bottom: 2px solid var(--accent); }
+.qkh-detail { gap: 14px; padding: 8px 4px; }
+.qkh-head { flex-wrap: wrap; gap: 12px; }
+.qkh-head-info { flex: 1; min-width: 200px; }
+.qkh-big-avatar { width: 48px; height: 48px; font-size: 16px; background: var(--grad-brand); color: var(--on-accent); }
+.qkh-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: start; }
+.qkh-box { padding: 12px 14px; border-radius: 10px; background: var(--surface); border: 1px solid var(--rule); }
+.qkh-box strong { display: block; font-size: 24px; font-weight: 600; }
+.qkh-item { padding: 6px 10px; border-radius: 10px; background: var(--surface); border: 1px solid var(--rule); text-decoration: none; color: inherit; }
+.qkh-wide { gap: 6px; grid-column: span 2; }

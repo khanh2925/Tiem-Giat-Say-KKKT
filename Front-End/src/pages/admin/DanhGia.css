@@ -1,0 +1,22 @@
+/* Màn Đánh giá của khách */
+.dg-top { display: flex; flex-wrap: wrap; gap: 20px; }
+.dg-avg { gap: 6px; padding: 18px 22px; border-radius: var(--radius-card); background: var(--grad-panel); color: var(--on-accent); min-width: 220px; }
+.dg-avg .dg-soft { opacity: .85; }
+.dg-avg-fig { font-size: 30px; font-weight: 600; line-height: 1; }
+.dg-avg-fig span { font-size: 20px; }
+.dg-avg-stars { color: var(--star); font-size: 20px; letter-spacing: 2px; }
+.dg-bars { flex: 1 1 320px; gap: 4px; }
+.dg-bar { gap: 12px; border: 0; border-radius: var(--radius-md); padding: 4px 8px; background: transparent; }
+.dg-bar:hover { background: var(--paper-2); }
+.dg-bar[aria-pressed="true"] { background: var(--accent-soft); }
+.dg-bar-n { width: 36px; }
+.dg-track { flex: 1; height: 10px; border-radius: var(--radius-pill); background: var(--paper-2); overflow: hidden; }
+.dg-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
+.dg-bar-count { width: 28px; text-align: right; }
+.dg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 14px; }
+.dg-card { padding: 16px; gap: 10px; }
+.dg-card.low { border-color: var(--st-fail-bg); }
+.dg-icon { width: 44px; height: 44px; border-radius: 12px; }
+.dg-stars { color: var(--star); letter-spacing: 1px; }
+.dg-card .chip { align-self: flex-start; }
+.dg-text { line-height: 1.55; }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
+import { ErrorBox } from '../../components/common/ui';
 import { useAuth, homeOf } from '../../context/AuthContext';
 import './DangNhap.css';
 
@@ -19,7 +20,9 @@ export default function DangNhap() {
 
   const submit = async (e) => {
     e.preventDefault();
-    if (!username.trim() || !password) { setError('Nhập đủ email hoặc SĐT và mật khẩu.'); return; }
+    setError('');
+    if (!username.trim()) return setError('Nhập số điện thoại hoặc email.');
+    if (!password) return setError('Nhập mật khẩu.');
     setLoading(true);
     try {
       const user = await login(username.trim(), password);
@@ -35,11 +38,9 @@ export default function DangNhap() {
   return (
     <div className="auth">
       <section className="auth-intro">
-        <Link to="/" className="auth-logo" style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
-          <span className="row" style={{ gap: 10 }}>
-            <span className="box"><Icon name="logo" size={22} /></span><strong>KKKT</strong>
-          </span>
-          <small className="small muted">Tiệm giặt sấy, 45 Lê Đức Thọ, Gò Vấp</small>
+        <Link to="/" className="auth-logo">
+          <span className="auth-box"><Icon name="logo" size={22} /></span>
+          <span><strong>KKKT</strong><small>Tiệm giặt sấy, 45 Lê Đức Thọ, Gò Vấp</small></span>
         </Link>
         <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
         <p className="lead">Trang làm việc của tiệm: nhận đồ, kiểm đồ, điều phối giao nhận trong ngày.</p>
@@ -47,31 +48,34 @@ export default function DangNhap() {
 
       <section className="auth-side">
         <form onSubmit={submit} className="card auth-card">
-          <h2>Đăng nhập</h2>
           <div>
-            <label className="lbl" htmlFor="user">Email hoặc số điện thoại</label>
-            <input id="user" className="in" value={username} autoComplete="username" placeholder="0912 345 678"
+            <h2>Đăng nhập</h2>
+            <p className="small muted auth-sub">Dành cho nhân viên quầy, quản lý và shipper.</p>
+          </div>
+          <div>
+            <label className="lbl" htmlFor="user">Số điện thoại hoặc email</label>
+            <input id="user" className="in" value={username} autoComplete="username" placeholder="VD: 0912 345 678"
               onChange={(e) => { setUsername(e.target.value); setError(''); }} />
           </div>
           <div>
-            <div className="row" style={{ justifyContent: 'space-between' }}>
+            <div className="auth-pw">
               <label className="lbl" htmlFor="pass">Mật khẩu</label>
               <button type="button" className="link-btn" onClick={() => setShowPass(!showPass)}>{showPass ? 'Ẩn' : 'Hiện'}</button>
             </div>
             <input id="pass" className="in" type={showPass ? 'text' : 'password'} value={password}
-              autoComplete="current-password" placeholder="Ít nhất 6 ký tự" aria-invalid={!!error}
+              autoComplete="current-password" placeholder="Ít nhất 6 ký tự"
               onChange={(e) => { setPassword(e.target.value); setError(''); }} />
-            {error && <p role="alert" className="err" style={{ marginTop: 8 }}>{error}</p>}
           </div>
+          <ErrorBox text={error} />
           <button type="submit" className="btn btn-primary btn-lg btn-wide" disabled={loading}>
             {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </button>
-          <p className="small muted" style={{ textAlign: 'center' }}>
+          <p className="small muted auth-note">
             Bạn là khách hàng? <Link to="/khach/dang-nhap" className="b">Đặt lịch giặt</Link>
           </p>
         </form>
 
-        <p className="small muted row" style={{ flexWrap: 'wrap', gap: '4px 8px' }}>
+        <p className="small muted auth-demo">
           Tài khoản demo
           {DEMO_EMAILS.map(email => (
             <button key={email} type="button" className="link-btn ul" onClick={() => { setUsername(email); setError(''); }}>{email}</button>

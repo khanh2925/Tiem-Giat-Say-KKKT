@@ -1,0 +1,12 @@
+/* Màn Khuyến mãi: lưới thẻ, đầu thẻ tô màu theo trạng thái */
+.km-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.km-card { overflow: hidden; display: flex; flex-direction: column; }
+.km-head { display: flex; flex-direction: column; gap: 6px; padding: 16px; }
+.km-fig { font-size: 30px; line-height: 1; font-weight: 600; }
+.km-run { background: var(--grad-brand); color: var(--on-accent); }
+.km-soon { background: var(--sun); color: var(--sun-ink); }
+.km-off { background: var(--paper-2); color: var(--ink-2); }
+.km-exp { background: var(--bad-bg); color: var(--bad-ink); }
+.km-body { padding: 14px 16px; flex: 1; }
+.km-actions { margin-top: auto; }
+.km-actions .btn:not(.btn-danger) { flex: 1; }

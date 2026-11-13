@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
+import { PageHeader, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd } from '../../utils/format';
-import './GioHang.css';
-
-const UNIT = { KG: 'kg', ITEM: 'món' };
+import { unit, TotalRow } from './KhachChung';
 
 // Màn Giỏ dịch vụ: sửa số lượng, xóa, xem tổng tạm tính rồi sang đặt lịch
 export default function GioHang() {
@@ -14,7 +13,7 @@ export default function GioHang() {
   const [cart, setCart] = useState(null);
   const [images, setImages] = useState({});   // serviceId -> ảnh (giỏ không trả ảnh nên lấy từ danh sách dịch vụ)
   const [error, setError] = useState('');
-  const [toast, setToast] = useState('');
+  const [toast, showToast] = useToast();
   const base = `/api/carts/${user.id}`;
 
   useEffect(() => {
@@ -26,70 +25,67 @@ export default function GioHang() {
   async function setQty(line, quantity) {
     if (quantity < 1) return;
     try { setCart(await api.put(`${base}/items/${line.id}`, { serviceId: line.serviceId, quantity })); }
-    catch (e) { setToast(e.message); }
+    catch (e) { showToast(e.message, true); }
   }
 
   // Xóa 1 dòng rồi tải lại giỏ
   async function remove(line) {
     try { await api.del(`${base}/items/${line.id}`); setCart(await api.get(base)); }
-    catch (e) { setToast(e.message); }
+    catch (e) { showToast(e.message, true); }
   }
 
-  if (error) return <div className="empty err">{error}</div>;
-  if (!cart) return <div className="empty">Đang tải giỏ…</div>;
+  if (error) return <ErrorBox text={error} />;
+  if (!cart) return <Loading />;
 
   const items = cart.items;
   const kg = items.filter(l => l.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0);
   const pieces = items.filter(l => l.unit !== 'KG').reduce((sum, l) => sum + l.quantity, 0);
+  const sub = `${items.length} dịch vụ đã chọn · ` + ([kg && kg + ' kg', pieces && pieces + ' món'].filter(Boolean).join(', ') || 'trống');
 
   return (
-    <div className="gh">
-      <h1>{items.length} dịch vụ đã chọn <span className="muted gh-sub">· {[kg && kg + ' kg', pieces && pieces + ' món'].filter(Boolean).join(', ') || 'trống'}</span></h1>
+    <div className="kh-page">
+      <PageHeader title="Giỏ dịch vụ" sub={sub} />
 
       {items.length === 0 ? (
-        <div className="card empty col" style={{ alignItems: 'center' }}>
-          <Icon name="bag" size={32} />
-          <span>Giỏ đang trống.</span>
+        <div className="card kh-card">
+          <Empty text="Giỏ đang trống." />
           <Link to="/" className="btn btn-primary">Chọn dịch vụ</Link>
         </div>
       ) : (
-        <div className="gh-grid">
-          <div className="col" style={{ gap: 10 }}>
-            {items.map(l => (
-              <div key={l.id} className="card gh-line">
-                <img src={images[l.serviceId]} alt="" />
-                <span className="col" style={{ flex: 1, minWidth: 0, gap: 4 }}>
-                  <strong>{l.serviceName}</strong>
-                  <span className="small muted">{vnd(l.unitPrice)}/{UNIT[l.unit] || l.unit}</span>
-                  <span className="row">
-                    <button type="button" className="gh-qty" onClick={() => setQty(l, l.quantity - 1)} disabled={l.quantity <= 1} aria-label="Giảm">−</button>
-                    <span className="b" style={{ minWidth: 48, textAlign: 'center' }}>{l.quantity} {UNIT[l.unit] || l.unit}</span>
-                    <button type="button" className="gh-qty plus" onClick={() => setQty(l, l.quantity + 1)} aria-label="Tăng">+</button>
+        <div className="kh-main">
+          <section className="card kh-card">
+            <h2 className="section-title">Dịch vụ đã chọn</h2>
+            <div>
+              {items.map(l => (
+                <div key={l.id} className="kh-line">
+                  <img src={images[l.serviceId]} alt="" />
+                  <span className="kh-grow">
+                    <strong>{l.serviceName}</strong>
+                    <span className="small muted">{vnd(l.unitPrice)}/{unit(l.unit)}</span>
+                    <span className="kh-money">{vnd(l.subtotal)}</span>
                   </span>
-                </span>
-                <span className="col" style={{ alignItems: 'flex-end', alignSelf: 'stretch', justifyContent: 'space-between' }}>
-                  <button type="button" className="gh-qty" onClick={() => remove(l)} aria-label={'Xóa ' + l.serviceName}><Icon name="x" size={16} /></button>
-                  <strong className="gh-money">{vnd(l.subtotal)}</strong>
-                </span>
-              </div>
-            ))}
-            <Link to="/" className="small b">+ Thêm dịch vụ khác</Link>
-          </div>
-
-          <aside className="card card-pad col gh-sum">
-            <div className="row"><span className="ink2">Tạm tính dịch vụ</span><span className="spacer" />{vnd(cart.total)}</div>
-            <div className="row gh-total">
-              <strong>Tổng</strong><span className="chip st-pending">Giá tạm tính</span>
-              <span className="spacer" /><strong className="gh-big">{vnd(cart.total)}</strong>
+                  <span className="kh-qty">
+                    <button type="button" onClick={() => setQty(l, l.quantity - 1)} disabled={l.quantity <= 1} aria-label="Giảm">−</button>
+                    <span>{l.quantity} {unit(l.unit)}</span>
+                    <button type="button" onClick={() => setQty(l, l.quantity + 1)} aria-label="Tăng">+</button>
+                  </span>
+                  <button type="button" className="btn btn-sm btn-quiet" onClick={() => remove(l)} aria-label={'Xóa ' + l.serviceName}><Icon name="trash" size={16} /></button>
+                </div>
+              ))}
             </div>
-            <p className="xs muted">* Tiệm sẽ cân đồ thực tế khi nhận và chụp ảnh xác nhận trước khi giặt.</p>
+            <Link to="/" className="small b">+ Thêm dịch vụ khác</Link>
+          </section>
+
+          <aside className="card kh-card kh-aside">
+            <h2 className="section-title">Tóm tắt</h2>
+            <div className="kh-sum"><span>Tạm tính dịch vụ</span><span>{vnd(cart.total)}</span></div>
+            <TotalRow amount={cart.total} tentative />
             <p className="xs muted">Chưa gồm phí giao nhận.</p>
             <Link to="/dat-lich" className="btn btn-primary btn-lg btn-wide">Đặt lịch lấy đồ <Icon name="next" size={18} /></Link>
           </aside>
         </div>
       )}
-
-      {toast && <div className="toast bad" role="status" onClick={() => setToast('')}>{toast}</div>}
+      {toast}
     </div>
   );
 }

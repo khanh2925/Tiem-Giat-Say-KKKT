@@ -1,0 +1,14 @@
+/* Màn Bảng giá dịch vụ: danh mục dọc bên trái, bảng bên phải */
+.dv-layout { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.dv-cats { flex: 0 0 220px; gap: 2px; }
+.dv-cats .tab { justify-content: space-between; border-radius: var(--radius-md); }
+.dv-manage { align-self: flex-start; margin-top: 8px; }
+.dv-main { flex: 1 1 520px; min-width: 0; }
+.dv-title { align-items: baseline; }
+.dv-off { opacity: .6; }
+.dv-img { padding-right: 0 !important; }
+.dv-img img { width: 40px; height: 40px; object-fit: cover; border-radius: var(--radius-control); display: block; }
+.dv-desc { min-width: 180px; }
+.dv-nowrap { white-space: nowrap; }
+.dv-count { min-width: 48px; }
+.dv-new-cat { border-top: 1px solid var(--rule); padding-top: 14px; }
