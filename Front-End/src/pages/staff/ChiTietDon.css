@@ -18,7 +18,7 @@
   height: 5px;
   border-radius: 999px;
   background: var(--rule);
-  transition: all 150ms ease;
+  transition: background-color 180ms var(--ease-spring), box-shadow 180ms var(--ease-spring);
 }
 .ct-steps li.done { color: var(--ink-2); font-weight: 600; }
 .ct-steps li.done::before { background: var(--brand); }
@@ -111,7 +111,7 @@
   font-size: 13.5px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 120ms ease;
+  transition: background-color 160ms var(--ease-spring), border-color 160ms var(--ease-spring), color 160ms var(--ease-spring), box-shadow 160ms var(--ease-spring), transform 120ms var(--ease-tactile);
 }
 .ct-methods button:hover { border-color: var(--brand); }
 .ct-methods button.on {
