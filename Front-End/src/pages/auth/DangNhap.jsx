@@ -5,8 +5,12 @@ import { ErrorBox } from '../../components/common/ui';
 import { useAuth, homeOf } from '../../context/AuthContext';
 import './DangNhap.css';
 
-// Tài khoản demo: bấm để điền sẵn email (mật khẩu tự nhập)
-const DEMO_EMAILS = ['quay@kkkt.vn', 'admin@kkkt.vn', 'ship@kkkt.vn'];
+// Tài khoản demo: bấm 1 chạm để điền sẵn tài khoản & mật khẩu (123456) theo từng vai trò
+const DEMO_ACCOUNTS = [
+  { role: 'Quản lý', email: 'admin@kkkt.vn', icon: 'shield' },
+  { role: 'Nhân viên quầy', email: 'quay@kkkt.vn', icon: 'store' },
+  { role: 'Shipper', email: 'ship@kkkt.vn', icon: 'truck' }
+];
 
 // Đăng nhập cho nhân viên quầy, quản lý, shipper
 export default function DangNhap() {
@@ -17,6 +21,12 @@ export default function DangNhap() {
   const [showPass, setShowPass] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  const fillDemo = (email) => {
+    setUsername(email);
+    setPassword('123456');
+    setError('');
+  };
 
   const submit = async (e) => {
     e.preventDefault();
@@ -42,8 +52,8 @@ export default function DangNhap() {
           <span className="auth-box"><Icon name="logo" size={22} /></span>
           <span><strong>KKKT</strong><small>Tiệm giặt sấy, 45 Lê Đức Thọ, Gò Vấp</small></span>
         </Link>
-        <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
-        <p className="lead">Trang làm việc của tiệm: nhận đồ, kiểm đồ, điều phối giao nhận trong ngày.</p>
+        <h1>Trang làm việc của tiệm</h1>
+        <p className="lead">Nhận đồ, kiểm đồ, điều phối giao nhận trong ngày.</p>
       </section>
 
       <section className="auth-side">
@@ -54,7 +64,7 @@ export default function DangNhap() {
           </div>
           <div>
             <label className="lbl" htmlFor="user">Số điện thoại hoặc email</label>
-            <input id="user" className="in" value={username} autoComplete="username" placeholder="VD: 0912 345 678"
+            <input id="user" className="in" value={username} autoComplete="username" placeholder="VD: admin@kkkt.vn"
               onChange={(e) => { setUsername(e.target.value); setError(''); }} />
           </div>
           <div>
@@ -66,6 +76,27 @@ export default function DangNhap() {
               autoComplete="current-password" placeholder="Ít nhất 6 ký tự"
               onChange={(e) => { setPassword(e.target.value); setError(''); }} />
           </div>
+
+          <div className="auth-demo-box">
+            <span className="xs muted b">Tài khoản dùng thử (mật khẩu 123456)</span>
+            <div className="auth-demo-pills">
+              {DEMO_ACCOUNTS.map(acc => (
+                <button
+                  key={acc.email}
+                  type="button"
+                  className={'auth-demo-pill' + (username === acc.email ? ' on' : '')}
+                  onClick={() => fillDemo(acc.email)}
+                >
+                  <Icon name={acc.icon} size={14} />
+                  <span>
+                    <strong>{acc.role}</strong>
+                    <small>{acc.email}</small>
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <ErrorBox text={error} />
           <button type="submit" className="btn btn-primary btn-lg btn-wide" disabled={loading}>
             {loading ? 'Đang đăng nhập…' : 'Đăng nhập'}
@@ -74,13 +105,6 @@ export default function DangNhap() {
             Bạn là khách hàng? <Link to="/khach/dang-nhap" className="b">Đặt lịch giặt</Link>
           </p>
         </form>
-
-        <p className="small muted auth-demo">
-          Tài khoản demo
-          {DEMO_EMAILS.map(email => (
-            <button key={email} type="button" className="link-btn ul" onClick={() => { setUsername(email); setError(''); }}>{email}</button>
-          ))}
-        </p>
       </section>
     </div>
   );

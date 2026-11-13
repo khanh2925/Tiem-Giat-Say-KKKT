@@ -1,22 +1,111 @@
 /* Màn Đánh giá của khách */
-.dg-top { display: flex; flex-wrap: wrap; gap: 20px; }
-.dg-avg { gap: 6px; padding: 18px 22px; border-radius: var(--radius-card); background: var(--grad-panel); color: var(--on-accent); min-width: 220px; }
-.dg-avg .dg-soft { opacity: .85; }
-.dg-avg-fig { font-size: 30px; font-weight: 600; line-height: 1; }
-.dg-avg-fig span { font-size: 20px; }
-.dg-avg-stars { color: var(--star); font-size: 20px; letter-spacing: 2px; }
-.dg-bars { flex: 1 1 320px; gap: 4px; }
-.dg-bar { gap: 12px; border: 0; border-radius: var(--radius-md); padding: 4px 8px; background: transparent; }
-.dg-bar:hover { background: var(--paper-2); }
-.dg-bar[aria-pressed="true"] { background: var(--accent-soft); }
-.dg-bar-n { width: 36px; }
-.dg-track { flex: 1; height: 10px; border-radius: var(--radius-pill); background: var(--paper-2); overflow: hidden; }
-.dg-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-pill); }
-.dg-bar-count { width: 28px; text-align: right; }
-.dg-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr)); gap: 14px; }
-.dg-card { padding: 16px; gap: 10px; }
-.dg-card.low { border-color: var(--st-fail-bg); }
-.dg-icon { width: 44px; height: 44px; border-radius: 12px; }
-.dg-stars { color: var(--star); letter-spacing: 1px; }
-.dg-card .chip { align-self: flex-start; }
-.dg-text { line-height: 1.55; }
+.dg-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+.dg-avg {
+  gap: 6px;
+  padding: 22px 26px;
+  border-radius: var(--radius-card);
+  background: var(--grad-panel);
+  color: var(--on-accent);
+  min-width: 240px;
+  box-shadow: var(--shadow-md);
+}
+.dg-avg .dg-soft {
+  opacity: .88;
+}
+.dg-avg-fig {
+  font-size: 36px;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+.dg-avg-fig span {
+  font-size: 20px;
+  font-weight: 500;
+}
+.dg-avg-stars {
+  color: #FBBF24;
+  font-size: 20px;
+  letter-spacing: 2px;
+}
+.dg-bars {
+  flex: 1 1 320px;
+  gap: 6px;
+  justify-content: center;
+}
+.dg-bar {
+  gap: 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  padding: 5px 10px;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 160ms var(--ease-spring), border-color 160ms var(--ease-spring);
+}
+.dg-bar:hover {
+  background: var(--paper-2);
+}
+.dg-bar[aria-pressed="true"] {
+  background: var(--brand-soft);
+  border-color: #BFDBFE;
+}
+.dg-bar-n {
+  width: 40px;
+  text-align: left;
+}
+.dg-track {
+  flex: 1;
+  height: 10px;
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  overflow: hidden;
+}
+.dg-fill {
+  display: block;
+  height: 100%;
+  background: var(--brand);
+  border-radius: var(--radius-pill);
+  transition: width 260ms var(--ease-spring);
+}
+.dg-bar-count {
+  width: 30px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.dg-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(360px, 100%), 1fr));
+  gap: 16px;
+}
+.dg-card {
+  padding: 18px 20px;
+  gap: 12px;
+  transition: transform 200ms var(--ease-spring), box-shadow 200ms var(--ease-spring), border-color 200ms var(--ease-spring);
+}
+.dg-card:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-card-hover);
+}
+.dg-card.low {
+  border-color: var(--st-fail-line);
+  background: #FFFDFD;
+}
+.dg-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+}
+.dg-stars {
+  color: var(--star);
+  letter-spacing: 1.5px;
+  font-size: 15px;
+}
+.dg-card .chip {
+  align-self: flex-start;
+}
+.dg-text {
+  line-height: 1.6;
+}
