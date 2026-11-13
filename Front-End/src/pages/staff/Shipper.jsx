@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
+import { Tabs, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { DELIVERY_STATUS } from '../../constants/status';
 import { orderCode, vnd, date, dateTime, initials } from '../../utils/format';
 import './NhanVienMobile.css';
@@ -12,6 +13,7 @@ const TABS = [
   { key: 'HISTORY', label: 'Lịch sử' }
 ];
 const FAIL_REASONS = ['Không gặp khách', 'Khách hẹn lại', 'Sai địa chỉ', 'Không liên lạc được'];
+const FORM_TITLE = { pickup: 'Xác nhận đã lấy đồ', deliver: 'Xác nhận đã giao đồ', fail: 'Báo không lấy/giao được' };
 
 // Việc còn phải làm = chưa xong và chưa thất bại
 const isActive = (t) => t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING';
@@ -24,7 +26,7 @@ export default function Shipper() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState(null);   // bảng xác nhận: { task, kind: pickup|deliver|fail, ... }
-  const [toast, setToast] = useState(null);
+  const [toast, showToast] = useToast();
 
   // Tải việc đang có và lịch sử của shipper đang đăng nhập (staffId = id tài khoản)
   function load() {
@@ -38,22 +40,15 @@ export default function Shipper() {
   }
   useEffect(load, [user.id]);
 
-  // Tự tắt thông báo
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 2500);
-    return () => clearTimeout(t);
-  }, [toast]);
-
   // Gọi 1 thao tác trên lượt giao nhận rồi tải lại
   async function act(task, action, body) {
     try {
       const res = await api.put(`/api/delivery-assignments/${task.id}/${action}?staffId=${user.id}`, body);
-      setToast(res.message || 'Đã cập nhật');
+      showToast(res.message || 'Đã cập nhật');
       setForm(null);
       load();
     } catch (e) {
-      setToast(e.message);
+      showToast(e.message, true);
     }
   }
 
@@ -66,38 +61,30 @@ export default function Shipper() {
   }
 
   const list = tab === 'HISTORY' ? history : tasks.filter((t) => t.assignmentType === tab);
-  const countOf = (key) => (key === 'HISTORY' ? history.length : tasks.filter((t) => t.assignmentType === key).length);
+  const tabItems = TABS.map((t) => ({ ...t, count: t.key === 'HISTORY' ? history.length : tasks.filter((x) => x.assignmentType === t.key).length }));
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
-  const FORM_TITLE = { pickup: 'Xác nhận đã lấy đồ', deliver: 'Xác nhận đã giao đồ', fail: 'Báo không lấy/giao được' };
 
   return (
     <>
       <header className="m-panel">
-        <div className="row">
-          <div className="col" style={{ gap: 0, flex: 1 }}>
+        <div className="m-head">
+          <div className="m-head-text">
             <span className="sub">Shipper · {today}</span>
             <h1>Chào {user.name}</h1>
           </div>
           <span className="m-avatar">{initials(user.name)}</span>
         </div>
-        <div className="m-seg" role="tablist">
-          {TABS.map((t) => (
-            <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'on' : ''} onClick={() => setTab(t.key)}>
-              {t.label}<span className="n">{countOf(t.key)}</span>
-            </button>
-          ))}
-        </div>
+        <Tabs items={tabItems} value={tab} onChange={setTab} />
       </header>
 
       <div className="m-list">
-        {loading && <p className="empty">Đang tải việc…</p>}
-        {error && <p className="err">{error}</p>}
+        {loading && <Loading />}
+        <ErrorBox text={error} />
         {!loading && !error && list.length === 0 && (
-          <div className="empty col" style={{ alignItems: 'center' }}>
-            <Icon name="truck" size={28} />
-            <span>Hết việc ở mục này rồi.</span>
-            <button className="btn btn-sm" onClick={load}>Làm mới</button>
-          </div>
+          <>
+            <Empty text="Hết việc ở mục này rồi." />
+            <button className="btn btn-sm m-empty-act" onClick={load}>Làm mới</button>
+          </>
         )}
 
         {list.map((t) => {
@@ -111,9 +98,9 @@ export default function Shipper() {
                 <span className="spacer" />
                 <span className={'chip ' + st.cls}>{st.label}</span>
               </div>
-              <div className="col" style={{ gap: 2 }}>
-                <strong style={{ fontSize: 16 }}>{t.receiverName || t.customerName} <a href={`tel:${phone}`} className="ink2" style={{ fontWeight: 500 }}>· {phone}</a></strong>
-                <span className="small ink2 row" style={{ alignItems: 'flex-start', gap: 6 }}><Icon name="map" size={16} />{t.receiverAddress || 'Chưa có địa chỉ'}</span>
+              <div className="m-card-title">
+                <strong>{t.receiverName || t.customerName} <a href={`tel:${phone}`} className="ink2 b">· {phone}</a></strong>
+                <span className="small ink2 row"><Icon name="map" size={16} />{t.receiverAddress || 'Chưa có địa chỉ'}</span>
               </div>
               <div className="row small ink2">
                 <Icon name="clock" size={16} />
@@ -130,7 +117,7 @@ export default function Shipper() {
                     <button className="btn btn-primary" onClick={() => act(t, 'start')}>Bắt đầu đi</button>
                   ) : (
                     <>
-                      <button className="btn" style={{ color: 'var(--bad-ink)' }} onClick={() => setForm({ task: t, kind: 'fail', reason: FAIL_REASONS[0], note: '' })}>Không gặp</button>
+                      <button className="btn btn-danger" onClick={() => setForm({ task: t, kind: 'fail', reason: FAIL_REASONS[0], note: '' })}>Không gặp</button>
                       <button className="btn btn-primary" onClick={() => setForm({ task: t, kind: isPickup ? 'pickup' : 'deliver', bagCount: 1, paid: false, note: '' })}>
                         {isPickup ? 'Lấy thành công' : 'Giao thành công'}
                       </button>
@@ -147,25 +134,25 @@ export default function Shipper() {
       {form && (
         <div className="m-sheet-back" onClick={() => setForm(null)}>
           <div className="m-sheet" role="dialog" aria-label={FORM_TITLE[form.kind]} onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ fontSize: 18 }}>{FORM_TITLE[form.kind]}</h2>
+            <h2>{FORM_TITLE[form.kind]}</h2>
             <span className="small muted">{orderCode(form.task.orderId)} · {form.task.receiverName || form.task.customerName}</span>
 
             {form.kind === 'pickup' && (
-              <label className="row">
-                <span className="small" style={{ flex: 1 }}>Số túi đồ đã nhận</span>
-                <input className="in" style={{ width: 100, height: 44 }} type="number" min="1" inputMode="numeric" value={form.bagCount} onChange={(e) => setForm({ ...form, bagCount: e.target.value })} />
+              <label className="m-field">
+                <span>Số túi đồ đã nhận</span>
+                <input className="in" type="number" min="1" inputMode="numeric" value={form.bagCount} onChange={(e) => setForm({ ...form, bagCount: e.target.value })} />
               </label>
             )}
             {form.kind === 'deliver' && (
-              <label className="row" style={{ minHeight: 44 }}>
-                <input type="checkbox" style={{ width: 22, height: 22 }} checked={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.checked })} />
-                <span className="small">Khách đã chuyển khoản đủ {vnd(form.task.totalPrice)}</span>
+              <label className="m-field">
+                <input type="checkbox" checked={form.paid} onChange={(e) => setForm({ ...form, paid: e.target.checked })} />
+                <span>Khách đã chuyển khoản đủ {vnd(form.task.totalPrice)}</span>
               </label>
             )}
             {form.kind === 'fail' && (
-              <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <div className="m-pills">
                 {FAIL_REASONS.map((r) => (
-                  <button key={r} className={'m-pill' + (form.reason === r ? ' on' : '')} style={{ height: 44 }} onClick={() => setForm({ ...form, reason: r })}>{r}</button>
+                  <button key={r} className={'m-pill' + (form.reason === r ? ' on' : '')} onClick={() => setForm({ ...form, reason: r })}>{r}</button>
                 ))}
               </div>
             )}
@@ -179,7 +166,7 @@ export default function Shipper() {
         </div>
       )}
 
-      {toast && <div className="toast">{toast}</div>}
+      {toast}
     </>
   );
 }

@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 
 // Khung cho màn nhân viên dùng trên điện thoại (kiểm đồ, shipper): cột hẹp, thanh trên gọn
 export default function MobileLayout() {
-  const { user, logout } = useAuth();
+  const { logout } = useAuth();
   const navigate = useNavigate();
   return (
     <div style={{ minHeight: '100vh', background: 'var(--grad-page)' }}>
@@ -13,7 +13,6 @@ export default function MobileLayout() {
           <span className="logo-box" style={{ width: 30, height: 30 }}><Icon name="logo" size={16} /></span>
           <strong>KKKT</strong>
           <span className="spacer" />
-          <span className="small muted">{user?.name}</span>
           <button className="btn btn-quiet btn-sm" aria-label="Đăng xuất" onClick={() => { logout(); navigate('/dang-nhap'); }}>
             <Icon name="logout" size={16} />
           </button>

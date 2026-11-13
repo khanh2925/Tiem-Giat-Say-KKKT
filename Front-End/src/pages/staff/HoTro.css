@@ -1,0 +1,16 @@
+/* Màn Hỗ trợ khách (nhân viên/quản lý) */
+.ht-layout { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.ht-list { flex: 2 1 340px; min-width: 0; gap: 10px; }
+.ht-item { gap: 6px; padding: 12px 14px; text-align: left; background: var(--surface); }
+.ht-item[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.ht-between { justify-content: space-between; }
+.ht-codes { gap: 12px; }
+.ht-detail { flex: 3 1 420px; min-width: 0; padding: 20px; gap: 14px; }
+.ht-detail-head { justify-content: space-between; align-items: flex-start; flex-wrap: wrap; }
+.ht-customer { gap: 10px; padding: 10px; border-radius: 12px; background: var(--paper-2); }
+.ht-icon { width: 44px; height: 44px; border-radius: 12px; }
+.ht-msg { gap: 4px; padding: 10px 14px; border-radius: 12px; max-width: 90%; }
+.ht-msg.them { background: var(--paper-2); align-self: flex-start; }
+.ht-msg.us { background: var(--accent); color: var(--on-accent); align-self: flex-end; }
+.ht-msg.us .ht-time { opacity: .75; }
+.ht-done { padding: 10px 12px; border-radius: 10px; background: var(--ok-bg); color: var(--ok-ink); }

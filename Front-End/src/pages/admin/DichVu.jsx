@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { vnd } from '../../utils/format';
+import Icon from '../../components/common/Icon';
+import { PageHeader, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import './DichVu.css';
 
 const UNITS = { KG: 'kg', ITEM: 'cái' };
 const EMPTY = { name: '', categoryId: '', price: '', unit: 'KG', description: '', imageUrl: '', isActive: true };
@@ -16,21 +19,16 @@ export default function DichVu() {
   const [editId, setEditId] = useState(null);
   const [error, setError] = useState('');
   const [showCats, setShowCats] = useState(false);
-  const [toast, setToast] = useState('');
+  const [toast, showToast] = useToast();
 
   // Tải dịch vụ (cả cái đang tắt) và danh mục
   function load() {
     Promise.all([api.get('/api/services?all=true'), api.get('/api/service-categories')])
       .then(([svcs, cats]) => { setServices(svcs); setCategories(cats); })
-      .catch(e => flash(e.message))
+      .catch(e => showToast(e.message, true))
       .finally(() => setLoading(false));
   }
   useEffect(load, []);
-
-  function flash(msg) {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2500);
-  }
 
   // Lọc theo danh mục và tên
   const keyword = q.trim().toLowerCase();
@@ -38,6 +36,7 @@ export default function DichVu() {
     (catId === 'ALL' || s.categoryId === catId) && s.name.toLowerCase().includes(keyword));
   const countOf = (id) => services.filter(s => s.categoryId === id).length;
   const title = catId === 'ALL' ? 'Tất cả dịch vụ' : categories.find(c => c.id === catId)?.name;
+  const cats = [{ id: 'ALL', name: 'Tất cả', n: services.length }, ...categories.map(c => ({ ...c, n: countOf(c.id) }))];
 
   function openAdd() {
     setEditId(null);
@@ -59,74 +58,61 @@ export default function DichVu() {
     try {
       if (editId) await api.put('/api/services/' + editId, body);
       else await api.post('/api/services', body);
-      flash(editId ? 'Đã lưu thay đổi' : 'Đã thêm ' + body.name);
+      showToast(editId ? 'Đã lưu' : 'Đã thêm ' + body.name);
       setForm(null);
       load();
     } catch (e) { setError(e.message); }
   }
 
   async function toggle(s) {
-    const question = s.isActive ? 'Tạm ngưng bán "' + s.name + '"? Dịch vụ sẽ ẩn khỏi app khách và quầy.' : 'Bán lại "' + s.name + '"?';
+    const question = s.isActive ? 'Tạm ngưng "' + s.name + '"? Dịch vụ sẽ ẩn khỏi app khách và quầy.' : 'Dùng lại "' + s.name + '"?';
     if (!window.confirm(question)) return;
     try { await api.put('/api/services/' + s.id + '/toggle-active'); load(); }
-    catch (e) { flash(e.message); }
+    catch (e) { showToast(e.message, true); }
   }
 
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1>Bảng giá dịch vụ</h1>
-          <p className="ink2 small" style={{ marginTop: 4 }}>
-            {services.length} dịch vụ trong {categories.length} nhóm. Đơn cũ giữ giá lúc tạo.
-          </p>
-        </div>
-        <span className="spacer" />
-        <input className="in" type="search" placeholder="Tìm dịch vụ, VD vest" value={q}
-          onChange={e => setQ(e.target.value)} style={{ width: 260 }} />
-        <button className="btn btn-primary" onClick={openAdd}>+ Thêm dịch vụ</button>
-      </div>
+      <PageHeader title="Dịch vụ" sub={`${services.length} dịch vụ trong ${categories.length} nhóm. Đơn cũ giữ giá lúc tạo.`}>
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm dịch vụ, VD vest" />
+        <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" />Thêm dịch vụ</button>
+      </PageHeader>
 
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 32, alignItems: 'flex-start' }}>
+      <div className="dv-layout">
         {/* Danh mục bên trái */}
-        <nav className="col" style={{ flex: '0 0 220px', gap: 2 }} aria-label="Danh mục dịch vụ">
-          {[{ id: 'ALL', name: 'Tất cả', n: services.length }, ...categories.map(c => ({ ...c, n: countOf(c.id) }))].map(c => (
-            <button key={c.id} className={'tab' + (catId === c.id ? ' on' : '')}
-              style={{ justifyContent: 'space-between', borderRadius: 8 }} onClick={() => setCatId(c.id)}>
-              <span>{c.name}</span><span className="muted xs">{c.n}</span>
+        <nav className="col dv-cats" aria-label="Danh mục dịch vụ">
+          {cats.map(c => (
+            <button key={c.id} className={'tab' + (catId === c.id ? ' on' : '')} onClick={() => setCatId(c.id)}>
+              <span>{c.name}</span><span className="tab-count">{c.n}</span>
             </button>
           ))}
-          <button className="btn btn-quiet btn-sm" style={{ alignSelf: 'flex-start', marginTop: 8 }} onClick={() => setShowCats(true)}>
-            Quản lý danh mục
-          </button>
+          <button className="btn btn-quiet btn-sm dv-manage" onClick={() => setShowCats(true)}>Quản lý danh mục</button>
         </nav>
 
         {/* Bảng dịch vụ */}
-        <section className="col" style={{ flex: '1 1 520px', minWidth: 0 }}>
-          <div className="row" style={{ alignItems: 'baseline' }}>
-            <h2>{title}</h2><span className="ink2 small">{shown.length} dịch vụ</span>
+        <section className="col dv-main">
+          <div className="row dv-title">
+            <h2 className="section-title">{title}</h2><span className="ink2 small">{shown.length} dịch vụ</span>
           </div>
           <div className="card tbl-wrap">
-            {loading ? <div className="empty">Đang tải…</div> : shown.length === 0 ? <div className="empty">Không có dịch vụ nào khớp.</div> : (
+            {loading ? <Loading /> : shown.length === 0 ? <Empty text="Không có dịch vụ nào khớp." /> : (
               <table className="tbl">
                 <thead><tr><th></th><th>Dịch vụ</th><th>Danh mục</th><th>Mô tả</th><th className="num">Đơn giá</th><th>Đơn vị</th><th>Trạng thái</th><th></th></tr></thead>
                 <tbody>
                   {shown.map(s => (
-                    <tr key={s.id} style={s.isActive ? undefined : { opacity: 0.6 }}>
-                      <td style={{ paddingRight: 0 }}>
-                        {s.imageUrl && <img src={s.imageUrl} alt="" style={{ width: 40, height: 40, objectFit: 'cover', borderRadius: 10, display: 'block' }} />}
-                      </td>
+                    <tr key={s.id} className={s.isActive ? undefined : 'dv-off'}>
+                      <td className="dv-img">{s.imageUrl && <img src={s.imageUrl} alt="" />}</td>
                       <td className="b">{s.name}</td>
                       <td className="ink2 small">{s.categoryName}</td>
-                      <td className="ink2 small" style={{ minWidth: 180 }}>{s.description}</td>
-                      <td className="num b" style={{ whiteSpace: 'nowrap' }}>{vnd(s.price)}</td>
+                      <td className="ink2 small dv-desc">{s.description}</td>
+                      <td className="num b dv-nowrap">{vnd(s.price)}</td>
                       <td className="ink2 small">{UNITS[s.unit] || s.unit}</td>
-                      <td><span className={'chip ' + (s.isActive ? 'chip-ok' : 'chip-gray')}>{s.isActive ? 'Đang bán' : 'Tạm ngưng'}</span></td>
-                      <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
-                        <button className="btn btn-quiet btn-sm" onClick={() => openEdit(s)}>Sửa</button>
-                        <button className="btn btn-quiet btn-sm" onClick={() => toggle(s)}>{s.isActive ? 'Tạm ngưng' : 'Bán lại'}</button>
+                      <td><span className={'chip ' + (s.isActive ? 'chip-ok' : 'chip-gray')}>{s.isActive ? 'Đang dùng' : 'Tạm ngưng'}</span></td>
+                      <td className="num dv-nowrap">
+                        <button className="btn btn-sm" onClick={() => openEdit(s)}>Sửa</button>{' '}
+                        <button className="btn btn-sm" onClick={() => toggle(s)}>{s.isActive ? 'Tạm ngưng' : 'Dùng lại'}</button>
                       </td>
                     </tr>
                   ))}
@@ -139,67 +125,60 @@ export default function DichVu() {
 
       {/* Hộp thoại thêm / sửa dịch vụ */}
       {form && (
-        <div className="modal-back" onClick={() => setForm(null)}>
-          <div className="modal" role="dialog" aria-label="Dịch vụ" onClick={e => e.stopPropagation()}>
-            <h2>{editId ? 'Sửa dịch vụ' : 'Thêm dịch vụ'}</h2>
-            <div><label className="lbl">Tên dịch vụ *</label><input className="in" value={form.name} onChange={set('name')} placeholder="VD Giặt ủi áo sơ mi" /></div>
-            <div className="grid-form">
-              <div>
-                <label className="lbl">Danh mục *</label>
-                <select className="in" value={form.categoryId} onChange={set('categoryId')}>
-                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-                </select>
-              </div>
-              <div><label className="lbl">Giá (đồng) *</label><input className="in" type="number" min="0" value={form.price} onChange={set('price')} placeholder="30000" /></div>
-              <div>
-                <label className="lbl">Đơn vị</label>
-                <select className="in" value={form.unit} onChange={set('unit')}>
-                  <option value="KG">kg</option>
-                  <option value="ITEM">cái (theo món)</option>
-                </select>
-              </div>
+        <Modal title={editId ? 'Sửa dịch vụ' : 'Thêm dịch vụ'} onClose={() => setForm(null)}
+          footer={<><button className="btn" onClick={() => setForm(null)}>Hủy</button><button className="btn btn-primary" onClick={save}>Lưu</button></>}>
+          <div><label className="lbl">Tên dịch vụ *</label><input className="in" value={form.name} onChange={set('name')} placeholder="VD Giặt ủi áo sơ mi" /></div>
+          <div className="grid-form">
+            <div>
+              <label className="lbl">Danh mục *</label>
+              <select className="in" value={form.categoryId} onChange={set('categoryId')}>
+                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
             </div>
-            <div><label className="lbl">Mô tả</label><textarea className="in" rows={2} value={form.description} onChange={set('description')} /></div>
-            <div><label className="lbl">Link ảnh</label><input className="in" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" /></div>
-            <label className="row small">
-              <input type="checkbox" checked={form.isActive} style={{ width: 18, height: 18 }}
-                onChange={e => setForm({ ...form, isActive: e.target.checked })} />
-              Đang bán
-            </label>
-            {error && <p className="err" role="alert">{error}</p>}
-            <div className="row" style={{ justifyContent: 'flex-end' }}>
-              <button className="btn" onClick={() => setForm(null)}>Hủy</button>
-              <button className="btn btn-primary" onClick={save}>Lưu</button>
+            <div><label className="lbl">Giá (đồng) *</label><input className="in" type="number" min="0" value={form.price} onChange={set('price')} placeholder="30000" /></div>
+            <div>
+              <label className="lbl">Đơn vị</label>
+              <select className="in" value={form.unit} onChange={set('unit')}>
+                <option value="KG">kg</option>
+                <option value="ITEM">cái (theo món)</option>
+              </select>
             </div>
           </div>
-        </div>
+          <div><label className="lbl">Mô tả</label><textarea className="in" rows={2} value={form.description} onChange={set('description')} /></div>
+          <div><label className="lbl">Link ảnh</label><input className="in" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" /></div>
+          <label className="row small check">
+            <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />
+            Đang dùng
+          </label>
+          <ErrorBox text={error} />
+        </Modal>
       )}
 
       {showCats && <CategoryModal categories={categories} countOf={countOf}
-        onClose={() => setShowCats(false)} onChanged={load} flash={flash} />}
+        onClose={() => setShowCats(false)} onChanged={load} showToast={showToast} />}
 
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast}
     </div>
   );
 }
 
 // Hộp thoại quản lý danh mục: sửa tên, xóa, thêm mới
-function CategoryModal({ categories, countOf, onClose, onChanged, flash }) {
+function CategoryModal({ categories, countOf, onClose, onChanged, showToast }) {
   const [names, setNames] = useState(() => Object.fromEntries(categories.map(c => [c.id, c.name])));
   const [newName, setNewName] = useState('');
 
   async function rename(c) {
     const name = names[c.id].trim();
     if (!name || name === c.name) return;
-    try { await api.put('/api/service-categories/' + c.id, { name }); flash('Đã đổi tên'); onChanged(); }
-    catch (e) { flash(e.message); }
+    try { await api.put('/api/service-categories/' + c.id, { name }); showToast('Đã đổi tên'); onChanged(); }
+    catch (e) { showToast(e.message, true); }
   }
 
   async function remove(c) {
-    if (countOf(c.id) > 0) { flash('Danh mục còn dịch vụ, hãy chuyển dịch vụ sang danh mục khác trước.'); return; }
+    if (countOf(c.id) > 0) return showToast('Danh mục còn dịch vụ, hãy chuyển dịch vụ sang danh mục khác trước.', true);
     if (!window.confirm('Xóa danh mục "' + c.name + '"?')) return;
-    try { await api.del('/api/service-categories/' + c.id); flash('Đã xóa'); onChanged(); }
-    catch (e) { flash(e.message); }
+    try { await api.del('/api/service-categories/' + c.id); showToast('Đã xóa'); onChanged(); }
+    catch (e) { showToast(e.message, true); }
   }
 
   async function add() {
@@ -209,27 +188,23 @@ function CategoryModal({ categories, countOf, onClose, onChanged, flash }) {
       setNames({ ...names, [created.id]: created.name });
       setNewName('');
       onChanged();
-    } catch (e) { flash(e.message); }
+    } catch (e) { showToast(e.message, true); }
   }
 
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className="modal" role="dialog" aria-label="Danh mục" onClick={e => e.stopPropagation()}>
-        <h2>Danh mục dịch vụ</h2>
-        {categories.map(c => (
-          <div key={c.id} className="row">
-            <input className="in" value={names[c.id] ?? c.name} onChange={e => setNames({ ...names, [c.id]: e.target.value })} />
-            <span className="muted xs" style={{ minWidth: 48 }}>{countOf(c.id)} DV</span>
-            <button className="btn btn-sm" onClick={() => rename(c)}>Lưu</button>
-            <button className="btn btn-sm btn-quiet" style={{ color: 'var(--bad-ink)' }} onClick={() => remove(c)}>Xóa</button>
-          </div>
-        ))}
-        <div className="row" style={{ borderTop: '1px solid var(--rule)', paddingTop: 14 }}>
-          <input className="in" placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} />
-          <button className="btn btn-primary btn-sm" onClick={add}>Thêm</button>
+    <Modal title="Danh mục dịch vụ" onClose={onClose} footer={<button className="btn" onClick={onClose}>Đóng</button>}>
+      {categories.map(c => (
+        <div key={c.id} className="row">
+          <input className="in" aria-label="Tên danh mục" value={names[c.id] ?? c.name} onChange={e => setNames({ ...names, [c.id]: e.target.value })} />
+          <span className="muted xs dv-count">{countOf(c.id)} DV</span>
+          <button className="btn btn-sm" onClick={() => rename(c)}>Lưu</button>
+          <button className="btn btn-sm btn-danger" onClick={() => remove(c)}>Xóa</button>
         </div>
-        <div className="row" style={{ justifyContent: 'flex-end' }}><button className="btn" onClick={onClose}>Đóng</button></div>
+      ))}
+      <div className="row dv-new-cat">
+        <input className="in" placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} />
+        <button className="btn btn-primary btn-sm" onClick={add}><Icon name="plus" />Thêm</button>
       </div>
-    </div>
+    </Modal>
   );
 }

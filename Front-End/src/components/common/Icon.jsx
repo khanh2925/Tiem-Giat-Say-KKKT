@@ -34,9 +34,9 @@ const PATHS = {
   next: <path d="m9 18 6-6-6-6" />
 };
 
-export default function Icon({ name, size = 18, stroke = 2, style }) {
+export default function Icon({ name, size = 18, stroke = 2, style, className }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
       strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" style={{ flex: 'none', ...style }}>
       {PATHS[name]}
     </svg>

@@ -72,8 +72,8 @@ export default function ChatWidget() {
     <section className="card chat-box" aria-label="Trợ lý KKKT">
       <header className="chat-head">
         <span className="chat-ava"><Icon name="sparkle" size={18} /></span>
-        <span style={{ flex: 1, minWidth: 0 }}>
-          <h3>Trợ lý KKKT</h3>
+        <span className="chat-title">
+          <h2 className="section-title">Trợ lý KKKT</h2>
           <span className="small muted">Gemini · giá, giao nhận, khuyến mãi, đơn của bạn</span>
         </span>
         <button type="button" className="btn btn-quiet btn-sm" onClick={reset} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><Icon name="plus" size={18} /></button>
