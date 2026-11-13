@@ -6,6 +6,7 @@ import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { vnd, orderCode, date, initials } from '../../utils/format';
 import './KhachHang.css';
+import { useBase } from '../../context/AuthContext';
 
 const EMPTY_FORM = { name: '', phoneNumber: '', email: '', dateOfBirth: '', password: '' };
 
@@ -161,6 +162,7 @@ export default function KhachHang() {
 
 // Phần chi tiết 1 khách: nút thao tác, số đơn, đã chi, đơn gần đây, địa chỉ
 function CustomerDetail({ customer, detail, onEdit, onLock }) {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const orders = detail?.orders || [];
   const spent = orders.filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
 
@@ -172,7 +174,7 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
           <h3>{customer.name}</h3>
           <div className="small muted row qkh-head"><span>{customer.phoneNumber}</span><span>{customer.email}</span></div>
         </div>
-        <Link to="/quan-ly/tao-don" className="btn btn-primary btn-sm">Tạo đơn cho khách</Link>
+        <Link to={base + '/tao-don'} className="btn btn-primary btn-sm">Tạo đơn cho khách</Link>
         <button className="btn btn-sm" onClick={onEdit}><Icon name="edit" size={14} />Sửa</button>
         <button className={'btn btn-sm' + (customer.active ? ' btn-danger' : '')} onClick={onLock}>
           {customer.active ? 'Khóa' : 'Mở khóa'}
@@ -190,7 +192,7 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
             <strong className="xs muted">Đơn gần đây</strong>
             {orders.length === 0 && <span className="small muted">Khách chưa có đơn nào.</span>}
             {[...orders].sort((a, b) => b.id - a.id).slice(0, 3).map(o => (
-              <Link key={o.id} to={'/quan-ly/don-hang/' + o.id} className="row small qkh-item">
+              <Link key={o.id} to={base + '/don-hang/' + o.id} className="row small qkh-item">
                 <span className="mono xs muted">{orderCode(o.id)}</span>
                 <span className="b spacer">{o.items?.map(i => i.serviceName).join(', ')}</span>
                 <StatusChip status={o.status} />

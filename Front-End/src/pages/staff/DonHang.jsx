@@ -7,6 +7,7 @@ import { api } from '../../services/api';
 import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
 import { vnd, orderCode, dateTime } from '../../utils/format';
 import './DonHang.css';
+import { useBase } from '../../context/AuthContext';
 
 // Nút thao tác nhanh theo trạng thái: có "to" thì đổi trạng thái ngay, không thì mở chi tiết đơn
 const NEXT_ACTION = {
@@ -26,6 +27,7 @@ const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity}`).join(', ');
 
 export default function DonHang() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -60,7 +62,7 @@ export default function DonHang() {
   const rows = found.filter(o => tab === 'ALL' || o.status === tab);
   const tabs = [{ key: 'ALL', label: 'Tất cả', count: found.length }]
     .concat(ORDER_STATUS_KEYS.map(k => ({ key: k, label: ORDER_STATUS[k].label, count: found.filter(o => o.status === k).length })));
-  const openDetail = (o) => navigate(`/quan-ly/don-hang/${o.id}`);
+  const openDetail = (o) => navigate(`${base}/don-hang/${o.id}`);
 
   const pickupTag = (o) => (
     <span className="dh-ship"><Icon name={o.isPickup ? 'truck' : 'store'} size={13} />{o.isPickup ? 'Giao tận nơi' : 'Gửi tại quầy'}</span>
@@ -69,7 +71,7 @@ export default function DonHang() {
   return (
     <div className="page">
       <PageHeader title="Đơn hàng" sub="Theo dõi và đổi trạng thái các đơn của tiệm.">
-        <Link to="/quan-ly/tao-don" className="btn btn-primary"><Icon name="plus" size={16} />Tạo đơn</Link>
+        <Link to={base + '/tao-don'} className="btn btn-primary"><Icon name="plus" size={16} />Tạo đơn</Link>
       </PageHeader>
 
       <div className="toolbar">
@@ -146,7 +148,7 @@ export default function DonHang() {
                   {cards.length === 0 && <p className="small muted dh-none">Trống</p>}
                   <div className="col">
                     {cards.map(o => (
-                      <Link key={o.id} to={`/quan-ly/don-hang/${o.id}`} className="dh-card">
+                      <Link key={o.id} to={`${base}/don-hang/${o.id}`} className="dh-card">
                         <div className="dh-between"><strong>{orderCode(o.id)}</strong>{pickupTag(o)}</div>
                         <div><span className="b">{o.customerName}</span><br /><span className="xs muted">{itemsText(o)}</span></div>
                         <div className="dh-between dh-card-foot">

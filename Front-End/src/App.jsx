@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Navigate } from 'react-router-dom';
 import RequireRole from './routes/RequireRole';
 import AdminLayout from './layouts/AdminLayout';
 import CustomerLayout from './layouts/CustomerLayout';
@@ -32,7 +32,27 @@ import KhachDanhGia from './pages/customer/KhachDanhGia';
 import TaiKhoan from './pages/customer/TaiKhoan';
 import NotFound from './pages/error/NotFound';
 
-// Toàn bộ đường dẫn của web. Nhóm theo người dùng: khách, nhân viên quầy/quản lý, nhân viên dùng điện thoại.
+// Trang vận hành ở quầy: quản lý và nhân viên quầy cùng dùng (gắn dưới /admin và /employee)
+const counterPages = (
+  <>
+    <Route path="don-hang" element={<DonHang />} />
+    <Route path="don-hang/:id" element={<ChiTietDon />} />
+    <Route path="tao-don" element={<TaoDon />} />
+    <Route path="tra-cuu" element={<TraCuu />} />
+    <Route path="ho-tro" element={<HoTro />} />
+  </>
+);
+// Trang nhân viên quầy dùng trên điện thoại (kiểm đồ lúc nhận)
+const phonePages = (
+  <>
+    <Route path="hom-nay" element={<NVHomNay />} />
+    <Route path="kiem-do/:id" element={<NVKiemDo />} />
+  </>
+);
+
+// Toàn bộ đường dẫn của web:
+//   /            khách hàng          /admin/...   quản lý
+//   /employee/   nhân viên quầy      /shipper     shipper
 export default function App() {
   return (
     <Routes>
@@ -53,30 +73,28 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Nhân viên quầy + quản lý (máy tính) */}
-      <Route element={<RequireRole roles={['STAFF', 'ADMIN']} />}>
+      {/* Quản lý: /admin/... (thấy mọi trang) */}
+      <Route path="/admin" element={<RequireRole roles={['ADMIN']} />}>
+        <Route index element={<Navigate to="bao-cao" replace />} />
         <Route element={<AdminLayout />}>
-          <Route path="/quan-ly/don-hang" element={<DonHang />} />
-          <Route path="/quan-ly/don-hang/:id" element={<ChiTietDon />} />
-          <Route path="/quan-ly/tao-don" element={<TaoDon />} />
-          <Route path="/quan-ly/tra-cuu" element={<TraCuu />} />
-          <Route path="/quan-ly/ho-tro" element={<HoTro />} />
-          <Route element={<RequireRole roles={['ADMIN']} />}>
-            <Route path="/quan-ly/giao-nhan" element={<GiaoNhan />} />
-            <Route path="/quan-ly/dich-vu" element={<DichVu />} />
-            <Route path="/quan-ly/khuyen-mai" element={<KhuyenMai />} />
-            <Route path="/quan-ly/thanh-toan" element={<ThanhToan />} />
-            <Route path="/quan-ly/khach-hang" element={<KhachHang />} />
-            <Route path="/quan-ly/danh-gia" element={<DanhGia />} />
-            <Route path="/quan-ly/nhan-vien" element={<NhanVien />} />
-            <Route path="/quan-ly/bao-cao" element={<BaoCao />} />
-          </Route>
+          {counterPages}
+          <Route path="giao-nhan" element={<GiaoNhan />} />
+          <Route path="dich-vu" element={<DichVu />} />
+          <Route path="khuyen-mai" element={<KhuyenMai />} />
+          <Route path="thanh-toan" element={<ThanhToan />} />
+          <Route path="khach-hang" element={<KhachHang />} />
+          <Route path="danh-gia" element={<DanhGia />} />
+          <Route path="nhan-vien" element={<NhanVien />} />
+          <Route path="bao-cao" element={<BaoCao />} />
         </Route>
-        {/* Nhân viên quầy dùng điện thoại */}
-        <Route element={<MobileLayout />}>
-          <Route path="/nhan-vien/hom-nay" element={<NVHomNay />} />
-          <Route path="/nhan-vien/kiem-do/:id" element={<NVKiemDo />} />
-        </Route>
+        <Route element={<MobileLayout />}>{phonePages}</Route>
+      </Route>
+
+      {/* Nhân viên quầy: /employee/... (chỉ phần vận hành) */}
+      <Route path="/employee" element={<RequireRole roles={['STAFF']} />}>
+        <Route index element={<Navigate to="don-hang" replace />} />
+        <Route element={<AdminLayout />}>{counterPages}</Route>
+        <Route element={<MobileLayout />}>{phonePages}</Route>
       </Route>
 
       {/* Shipper */}

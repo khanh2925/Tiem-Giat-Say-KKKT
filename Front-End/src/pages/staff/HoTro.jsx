@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, useBase } from '../../context/AuthContext';
 import { SUPPORT_STATUS } from '../../constants/status';
 import { orderCode, dateTime } from '../../utils/format';
 import './HoTro.css';
@@ -19,6 +19,7 @@ function SupportChip({ status }) {
 
 // Màn hỗ trợ khách (nhân viên/quản lý): danh sách yêu cầu bên trái, chi tiết + trả lời bên phải
 export default function HoTro() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
   const [requests, setRequests] = useState([]);
   const [status, setStatus] = useState('');     // '' = tất cả
@@ -114,7 +115,7 @@ export default function HoTro() {
             <div className="row ht-customer">
               <span className="avatar ht-icon"><Icon name="user" size={20} /></span>
               <span className="small spacer"><strong className="b">{selected.customerName}</strong><br /><span className="muted">{selected.customerPhone}</span></span>
-              {selected.orderId && <Link to={'/quan-ly/don-hang/' + selected.orderId} className="small b">Mở đơn</Link>}
+              {selected.orderId && <Link to={base + '/don-hang/' + selected.orderId} className="small b">Mở đơn</Link>}
             </div>
 
             {/* Tin nhắn của khách và phản hồi của tiệm */}

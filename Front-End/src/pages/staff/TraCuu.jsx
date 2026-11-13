@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, useBase } from '../../context/AuthContext';
 import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
 import { vnd, orderCode, dateTime, initials } from '../../utils/format';
 import './TraCuu.css';
@@ -15,6 +15,7 @@ const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 
 // Tra cứu chung: đơn, khách, dịch vụ (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt)
 export default function TraCuu() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
   const navigate = useNavigate();
   const [data, setData] = useState(null); // { orders, customers, services }
@@ -82,14 +83,14 @@ export default function TraCuu() {
               <thead><tr><th>Mã đơn</th><th>Khách</th><th>Đồ</th><th>Ngày nhận</th><th className="num">Tổng</th><th>Trạng thái</th><th /></tr></thead>
               <tbody>
                 {orders.map(o => (
-                  <tr key={o.id} className="tc-row" onClick={() => navigate(`/quan-ly/don-hang/${o.id}`)}>
+                  <tr key={o.id} className="tc-row" onClick={() => navigate(`${base}/don-hang/${o.id}`)}>
                     <td className="mono">{orderCode(o.id)}</td>
                     <td><span className="b">{o.customerName}</span><br /><span className="xs muted">{o.customerPhone}</span></td>
                     <td className="ink2">{o.items.map(i => i.serviceName).join(', ')}</td>
                     <td className="ink2 tc-nowrap">{dateTime(o.receivedDate) || '—'}</td>
                     <td className="num b">{vnd(o.totalPrice)}</td>
                     <td><StatusChip status={o.status} /></td>
-                    <td className="num"><Link to={`/quan-ly/don-hang/${o.id}`} className="btn btn-sm">Mở đơn</Link></td>
+                    <td className="num"><Link to={`${base}/don-hang/${o.id}`} className="btn btn-sm">Mở đơn</Link></td>
                   </tr>
                 ))}
               </tbody>
@@ -132,7 +133,7 @@ export default function TraCuu() {
                     <td className="num">{vnd(s.price)} / {UNIT[s.unit]}</td>
                     <td className="num">
                       {/* Trang quản lý dịch vụ chỉ dành cho quản lý; nhân viên thì mở trang tạo đơn */}
-                      <Link to={user?.roleName === 'ADMIN' ? '/quan-ly/dich-vu' : '/quan-ly/tao-don'} className="btn btn-sm">
+                      <Link to={user?.roleName === 'ADMIN' ? base + '/dich-vu' : base + '/tao-don'} className="btn btn-sm">
                         {user?.roleName === 'ADMIN' ? 'Xem dịch vụ' : 'Tạo đơn'}
                       </Link>
                     </td>
