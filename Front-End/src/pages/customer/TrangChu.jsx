@@ -11,10 +11,10 @@ import './TrangChu.css';
 
 const SAMPLES = ['vết bẩn khó tẩy', 'đồ đi tiệc cưới', 'mền dày mùa lạnh', 'giày đá banh', 'áo vest dính mực'];
 
-// Điểm giống nghĩa (0..1) từ tìm kiếm AI -> nhãn mức phù hợp
+// Điểm tương đồng ngữ nghĩa từ tìm kiếm AI -> nhãn thân thiện
 function matchLabel(score) {
-  const level = score >= 0.65 ? 'Rất phù hợp' : score >= 0.55 ? 'Phù hợp' : 'Có thể phù hợp';
-  return level + ' · ' + score.toFixed(2).replace('.', ',');
+  const level = score >= 0.65 ? 'Rất phù hợp' : score >= 0.55 ? 'Phù hợp' : 'Gợi ý';
+  return `${level} (${Math.round(score * 100)}%)`;
 }
 
 // Màn Dịch vụ & bảng giá (trang chủ khách): danh mục, tìm theo nghĩa bằng AI, gợi ý, thêm vào giỏ
@@ -101,7 +101,7 @@ export default function TrangChu() {
     results.forEach(r => { if (byId[r.serviceId]) { shown.push(byId[r.serviceId]); tags[r.serviceId] = ['vio', matchLabel(r.score)]; } });
   } else if (cat === 'REC') {
     title = 'Gợi ý cho bạn';
-    (rec?.trending || []).forEach(t => { if (byId[t.serviceId]) { shown.push(byId[t.serviceId]); tags[t.serviceId] = ['hot', `Hot · ${t.score} điểm`]; } });
+    (rec?.trending || []).forEach(t => { if (byId[t.serviceId]) { shown.push(byId[t.serviceId]); tags[t.serviceId] = ['hot', 'Phổ biến tuần này']; } });
   } else if (cat === 'ALL') {
     title = 'Tất cả dịch vụ';
     shown = services;
@@ -114,77 +114,132 @@ export default function TrangChu() {
 
   return (
     <div className="kh-page tc">
-      {/* 1. Giới thiệu + ưu đãi */}
-      <section className="tc-hero card" aria-label="Giới thiệu">
+      {/* 1. Architectural Hero Stage (Chuẩn Rinse.com / Airbnb) */}
+      <section className="tc-hero" aria-label="Giới thiệu tiệm">
         <div className="tc-hero-text">
+          {promos.length > 0 && (
+            <div className="tc-promo-list">
+              {promos.map(p => (
+                <div key={p.id} className="tc-promo">
+                  <span className="chip chip-blue">−{p.discount}%</span>
+                  <span className="tc-promo-info">
+                    <strong>{p.name}</strong>
+                    <span className="muted">Đơn từ {p.kg} kg — Hạn đến {date(p.endDate)}</span>
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+
           <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
-          <p className="ink2">Tiệm tới lấy, cân và kiểm đồ rồi báo giá chính thức. Bạn trả tiền một lần khi nhận lại đồ.</p>
+          <p className="tc-hero-sub">
+            Tiệm tới lấy đồ tận nơi, cân ký và chụp ảnh kiểm đồ minh bạch rồi mới báo giá chính thức. Bạn chỉ thanh toán một lần khi đã nhận lại đồ sạch thơm.
+          </p>
+
           <div className="tc-cta">
             <Link to="/dat-lich" className="btn btn-action btn-lg">
-              <Icon name="clock" size={18} />Đặt lịch lấy đồ
+              <Icon name="clock" size={18} />Đặt lịch lấy đồ ngay
             </Link>
             <Link to="/tra-cuu-don" className="btn btn-secondary btn-lg">
-              <Icon name="search" size={16} />Tra cứu đơn
+              <Icon name="search" size={16} />Tra cứu đơn hàng
             </Link>
           </div>
-          {promos.map(p => (
-            <p key={p.id} className="tc-promo">
-              <span className="chip chip-blue">−{p.discount}%</span>
-              <span><b>{p.name}</b> <span className="muted">· đơn từ {p.kg} kg · đến {date(p.endDate)}</span></span>
-            </p>
-          ))}
+
+          <div className="tc-trust" aria-label="Cam kết dịch vụ">
+            <div className="tc-trust-item">
+              <span className="tc-trust-icon"><Icon name="truck" size={16} /></span>
+              <div>
+                <strong>Giao nhận 2 chiều</strong>
+                <span>Đúng hẹn tại Gò Vấp & lân cận</span>
+              </div>
+            </div>
+            <div className="tc-trust-item">
+              <span className="tc-trust-icon"><Icon name="camera" size={16} /></span>
+              <div>
+                <strong>Kiểm đồ minh bạch</strong>
+                <span>Chụp ảnh & cân ký từng túi</span>
+              </div>
+            </div>
+            <div className="tc-trust-item">
+              <span className="tc-trust-icon"><Icon name="shield" size={16} /></span>
+              <div>
+                <strong>Giặt riêng từng khách</strong>
+                <span>An toàn vải vóc, trả tiền sau</span>
+              </div>
+            </div>
+          </div>
         </div>
-        {hero && <img src={hero} alt="Giỏ đồ vừa giặt xong tại tiệm" />}
+
+        {hero && (
+          <div className="tc-hero-media">
+            <img src={hero} alt="Giỏ đồ vừa giặt xong tại tiệm" />
+            <div className="tc-hero-badge">
+              <span className="tc-badge-dot"><Icon name="check-circle" size={18} /></span>
+              <div>
+                <strong>Quy trình chuẩn 4 bước khép kín</strong>
+                <span>Phân loại vải — Giặt khử khuẩn — Sấy thơm — Đóng gói</span>
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
-      {/* 2. Tìm theo nghĩa bằng AI */}
-      <section className="tc-find card" aria-label="Tìm dịch vụ">
-        <div className="row">
-          <h2>Bạn cần giặt gì?</h2>
-          <span className="chip chip-vio">AI · tìm theo nghĩa</span>
+      {/* 2. Thanh tìm kiếm ngữ nghĩa tinh gọn (Compact Command Search) */}
+      <section className="tc-find" aria-label="Tìm dịch vụ">
+        <div className="tc-find-top">
+          <div className="tc-find-header">
+            <h2>Bạn cần giặt trang phục hay đồ dùng gì?</h2>
+            <span className="chip chip-smart"><Icon name="sparkle" size={13} />Tìm thông minh theo mô tả</span>
+          </div>
+          <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
+            <SearchBox value={q} onChange={setQ} placeholder="Mô tả tình trạng đồ, vd: áo sơ mi trắng ố vàng, chăn mền dày…" />
+            <button type="submit" className="btn btn-primary">Tìm dịch vụ</button>
+          </form>
         </div>
-        <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
-          <SearchBox value={q} onChange={setQ} placeholder="Tả đồ của bạn, vd: áo trắng bị ố vàng…" />
-          <button type="submit" className="btn btn-primary">Tìm</button>
-        </form>
-        <div className="kh-picks">
-          <span className="small muted">Thử:</span>
+        <div className="kh-picks tc-picks">
+          <span className="small muted">Gợi ý nhanh:</span>
           {SAMPLES.map(x => <button key={x} type="button" className="kh-pick" onClick={() => search(x)}>{x}</button>)}
         </div>
       </section>
 
-      {/* 3. Danh mục + lưới dịch vụ */}
-      <section className="kh-stack" aria-label="Dịch vụ và bảng giá">
-        <div className="tc-head">
-          <h2>{searching ? 'Đang tìm…' : title}</h2>
-          {services.length > 0 && !searching && (cat !== 'REC' || rec || results) && <span className="muted">{shown.length} dịch vụ</span>}
-          {results && <button type="button" className="btn btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>}
+      {/* 3. Danh mục + lưới dịch vụ 4 cột */}
+      <section className="kh-stack tc-services" aria-label="Dịch vụ và bảng giá">
+        <div className="tc-head-bar">
+          <div className="tc-head">
+            <h2 aria-live="polite">{searching ? 'Đang tìm…' : title}</h2>
+            {services.length > 0 && !searching && (cat !== 'REC' || rec || results) && (
+              <span className="tc-count">{shown.length} dịch vụ</span>
+            )}
+            {results && (
+              <button type="button" className="btn btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>
+            )}
+          </div>
+
+          {!results && (
+            <nav className="tc-cats" aria-label="Loại dịch vụ">
+              {[{ id: 'REC', name: 'Gợi ý cho bạn' }, { id: 'ALL', name: 'Tất cả', n: services.length }, ...cats].map(c => {
+                const n = c.id === 'REC' ? null : (c.n ?? services.filter(s => s.categoryId === c.id).length);
+                if (n === 0) return null;
+                return (
+                  <button key={c.id} type="button" className={'tab' + (cat === c.id ? ' on' : '')} aria-pressed={cat === c.id}
+                    onClick={() => setCat(c.id)}>
+                    {c.id === 'REC' && <Icon name="sparkle" size={14} />}{c.name}
+                    {n !== null && <span className="tab-count">{n}</span>}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
 
-        {!results && (
-          <nav className="tc-cats" aria-label="Loại dịch vụ">
-            {[{ id: 'REC', name: 'Gợi ý cho bạn' }, { id: 'ALL', name: 'Tất cả', n: services.length }, ...cats].map(c => {
-              const n = c.id === 'REC' ? null : (c.n ?? services.filter(s => s.categoryId === c.id).length);
-              if (n === 0) return null;
-              return (
-                <button key={c.id} type="button" className={'tab' + (cat === c.id ? ' on' : '')} aria-pressed={cat === c.id}
-                  onClick={() => setCat(c.id)}>
-                  {c.id === 'REC' && <Icon name="sparkle" size={14} />}{c.name}
-                  {n !== null && <span className="tab-count">{n}</span>}
-                </button>
-              );
-            })}
-          </nav>
-        )}
-
-        {results && <p className="small ink2">Gemini so nghĩa câu bạn gõ với từng dịch vụ, dịch vụ giống nghĩa nhất đứng đầu, không cần trùng chữ.</p>}
+        {results && <p className="small ink2">Hệ thống đối sánh ngữ nghĩa mô tả của bạn với từng dịch vụ để xếp hạng dịch vụ phù hợp nhất lên đầu.</p>}
 
         {!results && cat === 'REC' && (
           <div className="tc-rec">
             <Icon name="sparkle" size={18} />
             <div>
-              {rec ? <MdText text={rec.message || 'Chưa có gợi ý, bạn xem cả bảng giá nhé.'} /> : <p className="muted">AI đang viết gợi ý cho bạn…</p>}
-              <p className="xs muted">Gợi ý theo lượt xem, thêm giỏ và đặt đơn trong 7 ngày qua.</p>
+              {rec ? <MdText text={rec.message || 'Chưa có gợi ý, bạn xem cả bảng giá nhé.'} /> : <p className="muted">Đang tổng hợp gợi ý cho bạn…</p>}
+              <p className="xs muted">Gợi ý dựa trên xu hướng sử dụng dịch vụ trong 7 ngày qua.</p>
             </div>
           </div>
         )}
@@ -205,13 +260,18 @@ export default function TrangChu() {
             return (
               <div key={s.id} className={'tc-tile' + (qty ? ' pick' : '')}>
                 <button type="button" className="tc-tile-view" onClick={() => toggleOpen(s)} aria-expanded={openId === s.id}>
-                  <img src={s.imageUrl} alt="" />
-                  <span className="b">{s.name}</span>
-                  <span className="small muted">{openId === s.id ? s.description : s.categoryName}</span>
-                  {tag && <span className={'chip ' + (tag[0] === 'vio' ? 'chip-vio' : 'chip-warn')}>{tag[1]}</span>}
+                  <span className="tc-tile-media">
+                    <img src={s.imageUrl} alt="" loading="lazy" width="320" height="200" />
+                    {tag && <span className={'chip tc-tile-tag ' + (tag[0] === 'vio' ? 'chip-blue' : 'chip-warn')}>{tag[1]}</span>}
+                  </span>
+                  <span className="tc-tile-name">{s.name}</span>
+                  <span className="tc-tile-desc">{openId === s.id ? s.description : s.categoryName}</span>
                 </button>
                 <div className="tc-tile-foot">
-                  <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
+                  <span className="tc-price">
+                    <span className="tc-price-fig">{vnd(s.price)}</span>
+                    <span className="tc-price-unit">mỗi {unit(s.unit)}</span>
+                  </span>
                   {qty ? (
                     <span className="kh-qty">
                       <button type="button" onClick={() => changeQty(s, -1)} aria-label="Bớt một">−</button>
@@ -234,7 +294,7 @@ export default function TrangChu() {
       {items.length > 0 && (
         <div className="tc-cartbar" role="region" aria-label="Giỏ của bạn">
           <span className="kh-grow">
-            <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
+            <span className="tc-cart-total"><b>{vnd(cart.total)}</b><span className="muted">{items.length} dịch vụ</span></span>
             <span className="xs muted">Giá tạm tính, chưa gồm phí giao nhận</span>
           </span>
           <Link to="/gio-hang" className="btn">Xem giỏ</Link>
