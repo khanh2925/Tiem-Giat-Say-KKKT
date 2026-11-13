@@ -8,6 +8,7 @@ import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
 import { vnd, orderCode, dateTime, initials } from '../../utils/format';
 import './ChiTietDon.css';
 import { readPhoto } from '../../utils/image';
+import { useBase } from '../../context/AuthContext';
 
 const UNIT = { KG: 'kg', ITEM: 'món' };
 // 5 bước tiến trình, mỗi bước gồm các trạng thái thuộc về nó
@@ -21,6 +22,7 @@ const STEPS = [
 
 
 export default function ChiTietDon() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { id } = useParams();
   const [order, setOrder] = useState(null);
   const [payment, setPayment] = useState(null);
@@ -113,7 +115,7 @@ export default function ChiTietDon() {
     <div className="page">
       <PageHeader title={`Đơn ${orderCode(order.id)}`}
         sub={<><StatusChip status={order.status} /> {payment && <span className="chip chip-ok">Đã thu tiền</span>} {meta}</>}>
-        <Link to="/quan-ly/don-hang" className="btn"><Icon name="back" size={16} />Danh sách đơn</Link>
+        <Link to={base + '/don-hang'} className="btn"><Icon name="back" size={16} />Danh sách đơn</Link>
         <select className="in ct-select" aria-label="Đổi trạng thái" value={order.status}
           onChange={e => run(() => api.put(`/api/orders/${id}/status?status=${e.target.value}`), 'Đã đổi trạng thái')}>
           {ORDER_STATUS_KEYS.map(k => <option key={k} value={k}>{ORDER_STATUS[k].label}</option>)}

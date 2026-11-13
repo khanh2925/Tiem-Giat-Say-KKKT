@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, useBase } from '../../context/AuthContext';
 import { vnd, orderCode, initials, dateTime } from '../../utils/format';
 import './TaoDon.css';
 
@@ -12,6 +12,7 @@ const stepOf = (service) => (service.unit === 'KG' ? 0.5 : 1); // theo kg thì t
 
 // Nhân viên tạo đơn khi khách mang đồ tới quầy
 export default function TaoDon() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
   const [services, setServices] = useState([]);
   const [promotions, setPromotions] = useState([]);
@@ -118,7 +119,7 @@ export default function TaoDon() {
           <p className="xs muted">Giá chính thức chốt sau khi kiểm đồ. Thu tiền một lần khi khách nhận lại đồ.</p>
           <div className="row no-print td-wrap">
             <button type="button" className="btn btn-primary" onClick={() => window.print()}><Icon name="printer" />In phiếu biên nhận</button>
-            <Link to={`/quan-ly/don-hang/${created.id}`} className="btn">Mở chi tiết đơn</Link>
+            <Link to={`${base}/don-hang/${created.id}`} className="btn">Mở chi tiết đơn</Link>
             <span className="spacer" />
             <button type="button" className="btn btn-quiet" onClick={reset}>Tạo đơn khác</button>
           </div>

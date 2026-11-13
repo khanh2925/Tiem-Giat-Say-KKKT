@@ -1,4 +1,4 @@
-import { NavLink, Outlet, Link } from 'react-router-dom';
+import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import ChatWidget from '../components/customer/ChatWidget';
 import { useAuth, homeOf } from '../context/AuthContext';
@@ -17,8 +17,10 @@ const NAV = [
 ];
 
 export default function CustomerLayout() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const me = user?.roleName === 'CUSTOMER' ? user : null;
+  const navigate = useNavigate();
+  const doLogout = () => { logout(); navigate('/'); };
 
   return (
     <div className="cus">
@@ -36,14 +38,18 @@ export default function CustomerLayout() {
           <span className="cus-right">
             <span className="small muted cus-hotline"><Icon name="phone" size={14} />Hotline 0909 686 868</span>
             <Link to="/gio-hang" className="icon-btn" aria-label="Giỏ dịch vụ"><Icon name="bag" /></Link>
-            {me ? (
+            {me && (
               <Link to="/tai-khoan" className="cus-me">
                 <span className="avatar">{initials(me.name)}</span>
                 <strong className="small">{me.name}</strong>
               </Link>
-            ) : user ? (
-              // Nhân viên đang đăng nhập mà mở trang khách: cho lối quay về trang làm việc
-              <Link to={homeOf(user)} className="btn btn-sm">Vào trang làm việc</Link>
+            )}
+            {/* Nhân viên đang đăng nhập mà mở trang khách: cho lối quay về trang làm việc */}
+            {user && !me && <Link to={homeOf(user)} className="btn btn-sm">Vào trang làm việc</Link>}
+            {user ? (
+              <button type="button" className="btn btn-sm btn-quiet cus-logout" onClick={doLogout}>
+                <Icon name="logout" size={16} />Đăng xuất
+              </button>
             ) : (
               <Link to="/khach/dang-nhap" className="btn btn-sm">Đăng nhập</Link>
             )}

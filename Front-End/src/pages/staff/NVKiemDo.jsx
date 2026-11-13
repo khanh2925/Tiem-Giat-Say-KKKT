@@ -6,12 +6,14 @@ import { SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/
 import { orderCode, vnd } from '../../utils/format';
 import './NhanVienMobile.css';
 import { readPhoto } from '../../utils/image';
+import { useBase } from '../../context/AuthContext';
 
 // Nhãn tình trạng bấm nhanh, bấm vào sẽ ghép vào ô tình trạng
 const CONDITION_TAGS = ['Bình thường', 'Ố bẩn', 'Rách / sờn', 'Phai màu', 'Mất nút'];
 
 
 export default function NVKiemDo() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { id } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
@@ -97,7 +99,7 @@ export default function NVKiemDo() {
         await api.put(`/api/orders/${id}/details/${detailId}`, { quantity: Number(v.quantity), itemCondition: v.itemCondition });
       }
       await api.put(`/api/orders/${id}/status?status=PROCESSING`);
-      navigate('/nhan-vien/hom-nay', { state: { msg: `${orderCode(order.id)} đã chuyển sang Đang giặt` } });
+      navigate(base + '/hom-nay', { state: { msg: `${orderCode(order.id)} đã chuyển sang Đang giặt` } });
     } catch (e) {
       showToast(e.message, true);
       setBusy(false);
@@ -112,7 +114,7 @@ export default function NVKiemDo() {
       {/* Đầu trang: khối xanh chung — về danh sách, mã đơn, khách, nút gọi */}
       <header className="m-panel">
         <div className="m-head">
-          <button className="m-round" aria-label="Về danh sách" onClick={() => navigate('/nhan-vien/hom-nay')}><Icon name="back" size={20} /></button>
+          <button className="m-round" aria-label="Về danh sách" onClick={() => navigate(base + '/hom-nay')}><Icon name="back" size={20} /></button>
           <div className="m-head-text">
             <span className="sub">{order.customerName} · SĐT {phone}</span>
             <h1>Kiểm đồ <span className="mono">{orderCode(order.id)}</span></h1>

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
-import { useAuth } from '../../context/AuthContext';
+import { useAuth, useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
@@ -21,6 +21,7 @@ function itemsText(items) {
 }
 
 export default function NVHomNay() {
+  const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
@@ -105,7 +106,7 @@ export default function NVHomNay() {
             <div className="m-actions">
               <a className="btn m-icon" href={`tel:${o.customerPhone || o.receiverPhone}`} aria-label="Gọi khách"><Icon name="phone" size={18} /></a>
               {tab === 'CHECK' && (
-                <button className="btn btn-primary" onClick={() => navigate(`/nhan-vien/kiem-do/${o.id}`)}>Bắt đầu kiểm đồ <Icon name="next" size={16} /></button>
+                <button className="btn btn-primary" onClick={() => navigate(`${base}/kiem-do/${o.id}`)}>Bắt đầu kiểm đồ <Icon name="next" size={16} /></button>
               )}
               {tab === 'WASH' && (
                 <button className="btn btn-primary" onClick={() => changeStatus(o, 'READY_FOR_PICKUP', 'đã giặt xong, chờ trả')}>Giặt xong, sẵn sàng trả</button>

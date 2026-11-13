@@ -13,8 +13,8 @@ export default function MobileLayout() {
           <span className="logo-box" style={{ width: 30, height: 30 }}><Icon name="logo" size={16} /></span>
           <strong>KKKT</strong>
           <span className="spacer" />
-          <button className="btn btn-quiet btn-sm" aria-label="Đăng xuất" onClick={() => { logout(); navigate('/dang-nhap'); }}>
-            <Icon name="logout" size={16} />
+          <button className="btn btn-quiet btn-sm" style={{ color: 'var(--bad-ink)' }} onClick={() => { logout(); navigate('/dang-nhap'); }}>
+            <Icon name="logout" size={16} />Đăng xuất
           </button>
         </header>
         <main style={{ flex: 1, padding: 16 }}>

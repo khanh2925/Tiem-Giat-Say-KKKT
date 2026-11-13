@@ -16,6 +16,8 @@
 .icon-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--rule-2); display: flex; align-items: center; justify-content: center; color: var(--ink); background: var(--surface); }
 .cus-me { display: flex; align-items: center; gap: 8px; text-decoration: none; color: var(--ink); padding: 4px 8px 4px 4px; border-radius: 10px; }
 .cus-me:hover { background: var(--paper-2); }
+.cus-logout { color: var(--bad-ink); }
+.cus-logout:hover { background: var(--bad-bg); }
 
 /* Thanh tab đáy chỉ hiện trên điện thoại */
 .cus-tabbar { display: none; }
@@ -23,6 +25,7 @@
 @media (max-width: 760px) {
   .cus-nav, .cus-hotline, .cus-right .icon-btn, .cus-me strong { display: none; }
   .cus-head .cus-wrap { gap: 12px; padding: 0 16px; }
+  .cus-logout { padding: 0 8px; font-size: 0; gap: 0; }
   .cus-main { padding: 16px 16px 88px; }
   .cus-tabbar {
     display: grid; grid-template-columns: repeat(5, 1fr); position: fixed; left: 0; right: 0; bottom: 0; z-index: 20;

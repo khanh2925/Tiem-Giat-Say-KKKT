@@ -6,7 +6,7 @@ import { SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/
 import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd, date } from '../../utils/format';
-import { unit, TotalRow } from './KhachChung';
+import { unit } from './KhachChung';
 import './TrangChu.css';
 
 const SAMPLES = ['vết bẩn khó tẩy', 'đồ đi tiệc cưới', 'mền dày mùa lạnh', 'giày đá banh', 'áo vest dính mực'];
@@ -114,139 +114,129 @@ export default function TrangChu() {
 
   return (
     <div className="kh-page tc">
-      <section className="tc-hero" aria-label="Giới thiệu">
-        <div>
+      {/* 1. Giới thiệu + ưu đãi */}
+      <section className="tc-hero card" aria-label="Giới thiệu">
+        <div className="tc-hero-text">
           <h1>Giặt sạch, ủi phẳng, giao lại tận cửa.</h1>
           <p className="ink2">Tiệm tới lấy, cân và kiểm đồ rồi báo giá chính thức. Bạn trả tiền một lần khi nhận lại đồ.</p>
           <div className="tc-cta">
             <Link to="/dat-lich" className="btn btn-primary btn-lg">Đặt lịch lấy đồ</Link>
             <Link to="/tra-cuu-don" className="btn btn-lg">Tra cứu đơn</Link>
           </div>
+          {promos.map(p => (
+            <p key={p.id} className="tc-promo">
+              <span className="chip chip-blue">−{p.discount}%</span>
+              <span><b>{p.name}</b> <span className="muted">· đơn từ {p.kg} kg · đến {date(p.endDate)}</span></span>
+            </p>
+          ))}
         </div>
         {hero && <img src={hero} alt="Giỏ đồ vừa giặt xong tại tiệm" />}
       </section>
 
-      {promos.length > 0 && (
-        <section aria-label="Ưu đãi">
-          <h2 className="section-title">Ưu đãi đang chạy</h2>
-          <div className="tc-promos">
-            {promos.map(p => (
-              <div key={p.id} className="tc-promo">
-                <span className="tc-off">−{p.discount}%</span>
-                <span className="kh-grow"><span className="b">{p.name}</span><span className="small muted">Đơn từ {p.kg} kg · đến {date(p.endDate)}</span></span>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+      {/* 2. Tìm theo nghĩa bằng AI */}
+      <section className="tc-find card" aria-label="Tìm dịch vụ">
+        <div className="row">
+          <h2>Bạn cần giặt gì?</h2>
+          <span className="chip chip-vio">AI · tìm theo nghĩa</span>
+        </div>
+        <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
+          <SearchBox value={q} onChange={setQ} placeholder="Tả đồ của bạn, vd: áo trắng bị ố vàng…" />
+          <button type="submit" className="btn btn-primary">Tìm</button>
+        </form>
+        <div className="kh-picks">
+          <span className="small muted">Thử:</span>
+          {SAMPLES.map(x => <button key={x} type="button" className="kh-pick" onClick={() => search(x)}>{x}</button>)}
+        </div>
+      </section>
 
-      <section className="tc-main" aria-label="Dịch vụ và bảng giá">
-        <nav className="tc-cats" aria-label="Loại dịch vụ">
-          {[{ id: 'REC', name: 'Gợi ý cho bạn', n: 'AI' }, { id: 'ALL', name: 'Tất cả dịch vụ', n: services.length }, ...cats].map(c => {
-            const n = c.n ?? services.filter(s => s.categoryId === c.id).length;
-            if (n === 0) return null;
-            const on = !results && cat === c.id;
-            return (
-              <button key={c.id} type="button" className={'tc-cat' + (on ? ' on' : '')} aria-pressed={on}
-                onClick={() => { setCat(c.id); setResults(null); setQ(''); }}>
-                <span>{c.name}</span><span className="muted">{n}</span>
-              </button>
-            );
-          })}
-        </nav>
-
-        <div className="kh-stack">
-          <div className="tc-head">
-            <h2 className="section-title">{searching ? 'Đang tìm…' : title}</h2>
-            {services.length > 0 && <span className="ink2">{shown.length} dịch vụ</span>}
-            {results && <button type="button" className="btn btn-quiet btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>}
-            <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
-              <span className="chip chip-vio tc-ai">AI · tìm theo nghĩa</span>
-              <SearchBox value={q} onChange={setQ} placeholder="Tả đồ của bạn: vết bẩn khó tẩy…" />
-              <button type="submit" className="btn btn-primary" aria-label="Tìm"><Icon name="search" size={18} /></button>
-            </form>
-          </div>
-          <div className="kh-picks tc-samples">
-            <span className="small muted">Thử gõ:</span>
-            {SAMPLES.map(x => <button key={x} type="button" className="kh-pick" onClick={() => search(x)}>{x}</button>)}
-          </div>
-
-          {results && <p className="small ink2">Gemini đổi câu bạn gõ thành vector rồi so với từng dịch vụ trong kho. Dịch vụ giống nghĩa nhất đứng đầu, không cần trùng chữ.</p>}
-
-          {!results && cat === 'REC' && (
-            <div className="card tc-rec">
-              <span className="tc-rec-ico"><Icon name="sparkle" size={18} /></span>
-              <div className="kh-grow">
-                {rec ? <MdText text={rec.message || 'Chưa có gợi ý, bạn xem cả bảng giá nhé.'} /> : <p className="muted">AI đang viết gợi ý cho bạn…</p>}
-                <p className="small muted">Lời mời do Gemini viết từ số liệu thật 7 ngày qua. Điểm: xem 1, thêm giỏ 3, đặt đơn 5.</p>
-              </div>
-            </div>
-          )}
-
-          {shown.length === 0 && !searching && (
-            <div className="card">
-              <Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} />
-            </div>
-          )}
-
-          <div className="tc-grid">
-            {shown.map((s, i) => {
-              const qty = items.find(l => l.serviceId === s.id)?.quantity || 0;
-              const tag = tags[s.id];
-              return (
-                <div key={s.id} className={'tc-tile' + (qty || (results && i === 0) ? ' pick' : '')}>
-                  <button type="button" className="tc-tile-view" onClick={() => toggleOpen(s)} aria-expanded={openId === s.id}>
-                    <img src={s.imageUrl} alt="" />
-                    <span className="kh-grow">
-                      <span className="b">{s.name}</span>
-                      <span className="small muted">{s.categoryName}</span>
-                      {tag && <span className={'chip tc-' + tag[0]}>{tag[1]}</span>}
-                      {openId === s.id && <span className="small ink2">{s.description}</span>}
-                    </span>
-                  </button>
-                  <div className="tc-tile-foot">
-                    <span className="tc-price">{vnd(s.price)}/{unit(s.unit)}</span>
-                    {qty ? (
-                      <span className="kh-qty">
-                        <button type="button" onClick={() => changeQty(s, -1)} aria-label="Bớt một">−</button>
-                        <span>{qty}</span>
-                        <button type="button" onClick={() => changeQty(s, 1)} aria-label="Thêm một">+</button>
-                      </span>
-                    ) : (
-                      <button type="button" className="btn btn-sm" onClick={() => changeQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</button>
-                    )}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
+      {/* 3. Danh mục + lưới dịch vụ */}
+      <section className="kh-stack" aria-label="Dịch vụ và bảng giá">
+        <div className="tc-head">
+          <h2>{searching ? 'Đang tìm…' : title}</h2>
+          {services.length > 0 && !searching && (cat !== 'REC' || rec || results) && <span className="muted">{shown.length} dịch vụ</span>}
+          {results && <button type="button" className="btn btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>}
         </div>
 
-        <aside className="card kh-card kh-aside tc-cart" aria-label="Giỏ của bạn">
-          <h2 className="section-title">Giỏ của bạn</h2>
-          {!me && <p className="ink2">Đăng nhập để thêm dịch vụ vào giỏ và đặt lịch. <Link to="/khach/dang-nhap">Đăng nhập</Link></p>}
-          {me && items.length === 0 && <p className="ink2">Giỏ trống. Chọn dịch vụ bên trái; số kg là ước tính, tiệm cân lại khi nhận đồ.</p>}
-          {items.length > 0 && (
-            <>
-              <div>
-                {items.map(l => (
-                  <div key={l.id} className="kh-line">
-                    <span className="kh-grow">
-                      <strong>{l.serviceName}</strong>
-                      <span className="small muted">{l.quantity} {unit(l.unit)} × {vnd(l.unitPrice)}</span>
+        {!results && (
+          <nav className="tc-cats" aria-label="Loại dịch vụ">
+            {[{ id: 'REC', name: 'Gợi ý cho bạn' }, { id: 'ALL', name: 'Tất cả', n: services.length }, ...cats].map(c => {
+              const n = c.id === 'REC' ? null : (c.n ?? services.filter(s => s.categoryId === c.id).length);
+              if (n === 0) return null;
+              return (
+                <button key={c.id} type="button" className={'tab' + (cat === c.id ? ' on' : '')} aria-pressed={cat === c.id}
+                  onClick={() => setCat(c.id)}>
+                  {c.id === 'REC' && <Icon name="sparkle" size={14} />}{c.name}
+                  {n !== null && <span className="tab-count">{n}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        )}
+
+        {results && <p className="small ink2">Gemini so nghĩa câu bạn gõ với từng dịch vụ, dịch vụ giống nghĩa nhất đứng đầu, không cần trùng chữ.</p>}
+
+        {!results && cat === 'REC' && (
+          <div className="tc-rec">
+            <Icon name="sparkle" size={18} />
+            <div>
+              {rec ? <MdText text={rec.message || 'Chưa có gợi ý, bạn xem cả bảng giá nhé.'} /> : <p className="muted">AI đang viết gợi ý cho bạn…</p>}
+              <p className="xs muted">Gợi ý theo lượt xem, thêm giỏ và đặt đơn trong 7 ngày qua.</p>
+            </div>
+          </div>
+        )}
+
+        {/* Gợi ý đang chờ AI viết (vài giây) thì hiện đang tải, đừng báo "chưa có dịch vụ" */}
+        {!results && cat === 'REC' && !rec && <Loading />}
+
+        {shown.length === 0 && !searching && (results || cat !== 'REC' || rec) && (
+          <div className="card">
+            <Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} />
+          </div>
+        )}
+
+        <div className="tc-grid">
+          {shown.map(s => {
+            const qty = items.find(l => l.serviceId === s.id)?.quantity || 0;
+            const tag = tags[s.id];
+            return (
+              <div key={s.id} className={'tc-tile' + (qty ? ' pick' : '')}>
+                <button type="button" className="tc-tile-view" onClick={() => toggleOpen(s)} aria-expanded={openId === s.id}>
+                  <img src={s.imageUrl} alt="" />
+                  <span className="b">{s.name}</span>
+                  <span className="small muted">{openId === s.id ? s.description : s.categoryName}</span>
+                  {tag && <span className={'chip ' + (tag[0] === 'vio' ? 'chip-vio' : 'chip-warn')}>{tag[1]}</span>}
+                </button>
+                <div className="tc-tile-foot">
+                  <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
+                  {qty ? (
+                    <span className="kh-qty">
+                      <button type="button" onClick={() => changeQty(s, -1)} aria-label="Bớt một">−</button>
+                      <span>{qty}</span>
+                      <button type="button" onClick={() => changeQty(s, 1)} aria-label="Thêm một">+</button>
                     </span>
-                    <strong>{vnd(l.subtotal)}</strong>
-                  </div>
-                ))}
+                  ) : (
+                    <button type="button" className="btn btn-sm" onClick={() => changeQty(s, 1)} aria-label={'Thêm ' + s.name}>
+                      <Icon name="plus" size={14} />Thêm
+                    </button>
+                  )}
+                </div>
               </div>
-              <TotalRow amount={cart.total} tentative />
-              <p className="xs muted">Chưa gồm phí giao nhận.</p>
-              <Link to="/dat-lich" className="btn btn-primary btn-lg btn-wide">Chọn lịch lấy đồ</Link>
-              <Link to="/gio-hang" className="btn btn-wide">Sửa giỏ</Link>
-            </>
-          )}
-        </aside>
+            );
+          })}
+        </div>
       </section>
+
+      {/* 4. Thanh giỏ dính dưới đáy, chỉ hiện khi giỏ có đồ */}
+      {items.length > 0 && (
+        <div className="tc-cartbar" role="region" aria-label="Giỏ của bạn">
+          <span className="kh-grow">
+            <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
+            <span className="xs muted">Giá tạm tính, chưa gồm phí giao nhận</span>
+          </span>
+          <Link to="/gio-hang" className="btn">Xem giỏ</Link>
+          <Link to="/dat-lich" className="btn btn-primary">Chọn lịch lấy đồ</Link>
+        </div>
+      )}
 
       {toast}
     </div>

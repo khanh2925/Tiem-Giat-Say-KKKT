@@ -41,9 +41,15 @@ export function useAuth() {
 export function homeOf(user) {
   if (!user) return '/dang-nhap';
   switch (user.roleName) {
-    case 'ADMIN': return '/quan-ly/bao-cao';
-    case 'STAFF': return '/quan-ly/don-hang';
+    case 'ADMIN': return '/admin/bao-cao';
+    case 'STAFF': return '/employee/don-hang';
     case 'SHIPPER': return '/shipper';
     default: return '/';
   }
+}
+
+// Đầu đường dẫn trang làm việc theo vai trò: quản lý /admin, nhân viên quầy /employee
+export function useBase() {
+  const { user } = useAuth();
+  return user?.roleName === 'ADMIN' ? '/admin' : '/employee';
 }
