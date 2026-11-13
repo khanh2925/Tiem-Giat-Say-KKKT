@@ -127,6 +127,7 @@
   transition: background-color 180ms var(--ease-spring), border-color 180ms var(--ease-spring), color 180ms var(--ease-spring), transform 120ms var(--ease-tactile);
 }
 .kh-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.kh-opts.addr { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .kh-opts.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .kh-opt {
   display: flex;
