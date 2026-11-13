@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import Icon from './Icon';
 
-// Các mảnh giao diện dùng chung cho MỌI màn, để màn nào cũng giống nhau.
+// Các mảnh giao diện dùng chung cho MỌI màn, đảm bảo tính nhất quán của Hệ thống thiết kế (Design System).
 
-// Đầu trang: tiêu đề + dòng mô tả + nút bên phải
+// Đầu trang: tiêu đề + dòng mô tả + nút bên phải (tuân thủ Phân cấp thị giác Visual Hierarchy)
 export function PageHeader({ title, sub, children }) {
   return (
     <div className="page-head">
@@ -16,14 +16,14 @@ export function PageHeader({ title, sub, children }) {
   );
 }
 
-// Tab lọc có số đếm: items = [{ key, label, count }]
+// Tab lọc có số đếm và chuẩn WCAG: items = [{ key, label, count }]
 export function Tabs({ items, value, onChange }) {
   return (
     <div className="tabs" role="tablist">
       {items.map(t => (
         <button key={t.key} type="button" role="tab" aria-selected={value === t.key}
           className={'tab' + (value === t.key ? ' on' : '')} onClick={() => onChange(t.key)}>
-          {t.label}
+          <span>{t.label}</span>
           {t.count !== undefined && <span className="tab-count">{t.count}</span>}
         </button>
       ))}
@@ -31,14 +31,67 @@ export function Tabs({ items, value, onChange }) {
   );
 }
 
-// Ô tìm kiếm có kính lúp
-export function SearchBox({ value, onChange, placeholder = 'Tìm…', style, autoFocus }) {
+// Ô tìm kiếm có kính lúp (chuẩn công thái học touch target 44px)
+export function SearchBox({ value, onChange, placeholder = 'Tìm…', style, autoFocus, type = 'search', inputMode }) {
   return (
     <label className="search" style={style}>
-      <Icon name="search" size={16} />
+      <Icon name="search" size={17} />
       <span className="sr">{placeholder}</span>
-      <input type="search" autoFocus={autoFocus} value={value} placeholder={placeholder} onChange={e => onChange(e.target.value)} />
+      <input
+        type={type}
+        inputMode={inputMode}
+        autoFocus={autoFocus}
+        value={value}
+        placeholder={placeholder}
+        onChange={e => onChange(e.target.value)}
+      />
+      {value && (
+        <button type="button" className="btn btn-quiet btn-sm" style={{ padding: 0, width: 28, height: 28, minHeight: 28 }}
+          aria-label="Xóa từ khóa" onClick={() => onChange('')}>
+          <Icon name="x" size={14} />
+        </button>
+      )}
     </label>
+  );
+}
+
+// Bộ chip chọn nhanh (Quick-select chips) - Giảm gõ phím thủ công khi thao tác tại quầy
+export function QuickSelectChips({ options = [], selected, onSelect, label }) {
+  return (
+    <div className="col">
+      {label && <span className="lbl">{label}</span>}
+      <div className="chip-quick-group">
+        {options.map(opt => {
+          const val = typeof opt === 'object' ? opt.value : opt;
+          const text = typeof opt === 'object' ? opt.label : opt;
+          const isSelected = selected === val;
+          return (
+            <button
+              key={val}
+              type="button"
+              className={'chip-quick' + (isSelected ? ' on' : '')}
+              onClick={() => onSelect(val)}
+            >
+              {text}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+// Thẻ thông số thống kê / KPI (Scale & Proportion - Số lớn 30px đậm nét)
+export function StatCard({ label, figure, sub, icon, variant = 'default' }) {
+  return (
+    <div className={'stat-card ' + variant}>
+      <div className="stat-label">
+        {icon && <Icon name={icon} size={15} />}
+        <span>{label}</span>
+      </div>
+      <div className="stat-fig">{figure}</div>
+      {sub && <div className="stat-sub">{sub}</div>}
+    </div>
   );
 }
 
@@ -50,7 +103,7 @@ export function Modal({ title, onClose, children, footer }) {
         <div className="row">
           <h2>{title}</h2>
           <span className="spacer" />
-          <button type="button" className="btn btn-quiet btn-sm" aria-label="Đóng" onClick={onClose}><Icon name="x" /></button>
+          <button type="button" className="btn btn-quiet btn-sm" aria-label="Đóng" onClick={onClose}><Icon name="x" size={18} /></button>
         </div>
         {children}
         {footer && <div className="modal-foot">{footer}</div>}
@@ -59,25 +112,47 @@ export function Modal({ title, onClose, children, footer }) {
   );
 }
 
-// Trạng thái đang tải / rỗng / lỗi — dùng chung một kiểu
+// Trạng thái đang tải / rỗng / lỗi — dùng chung một kiểu chuẩn
 export function Loading() {
-  return <div className="empty">Đang tải…</div>;
-}
-export function Empty({ text = 'Chưa có dữ liệu.', children }) {
-  // children: nút hành động đặt dưới dòng chữ (vd "Làm mới")
-  return <div className="empty">{text}{children && <div style={{ marginTop: 12 }}>{children}</div>}</div>;
-}
-export function ErrorBox({ text }) {
-  return text ? <p className="err" role="alert">{text}</p> : null;
+  return (
+    <div className="empty row" style={{ justifyContent: 'center', gap: 10 }}>
+      <Icon name="washer" size={20} />
+      <span>Đang tải dữ liệu…</span>
+    </div>
+  );
 }
 
-// Thông báo nhỏ góc phải dưới: const [toast, showToast] = useToast(); ... {toast}
+export function Empty({ text = 'Chưa có dữ liệu.', children }) {
+  return (
+    <div className="empty">
+      <p>{text}</p>
+      {children && <div style={{ marginTop: 14 }}>{children}</div>}
+    </div>
+  );
+}
+
+export function ErrorBox({ text }) {
+  if (!text) return null;
+  return (
+    <div className="row" style={{ gap: 8, color: 'var(--signal)', padding: '10px 14px', background: 'var(--signal-soft)', borderRadius: 8, border: '1px solid #FECACA' }} role="alert">
+      <Icon name="alert" size={16} />
+      <span style={{ fontSize: 13.5, fontWeight: 500 }}>{text}</span>
+    </div>
+  );
+}
+
+// Thông báo nhỏ (Toast)
 export function useToast() {
   const [msg, setMsg] = useState(null);
   const show = (text, bad = false) => {
     setMsg({ text, bad });
     setTimeout(() => setMsg(null), 2500);
   };
-  const el = msg ? <div className={'toast' + (msg.bad ? ' bad' : '')} role="status">{msg.text}</div> : null;
+  const el = msg ? (
+    <div className={'toast' + (msg.bad ? ' bad' : '')} role="status">
+      <Icon name={msg.bad ? 'alert' : 'check'} size={16} />
+      <span>{msg.text}</span>
+    </div>
+  ) : null;
   return [el, show];
 }

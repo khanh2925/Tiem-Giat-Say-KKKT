@@ -68,7 +68,7 @@ export default function AdminLayout() {
           <span><strong>KKKT</strong><small>Tiệm giặt sấy · Gò Vấp</small></span>
         </Link>
         {!isShipper && (
-          <Link to={base + '/tao-don'} className="btn btn-primary" style={{ marginBottom: 8 }}>
+          <Link to={base + '/tao-don'} className="btn btn-action" style={{ marginBottom: 10 }}>
             <Icon name="plus" size={16} stroke={2.4} />Tạo đơn tại quầy
           </Link>
         )}

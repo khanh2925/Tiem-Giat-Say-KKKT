@@ -81,7 +81,9 @@ export default function GioHang() {
             <div className="kh-sum"><span>Tạm tính dịch vụ</span><span>{vnd(cart.total)}</span></div>
             <TotalRow amount={cart.total} tentative />
             <p className="xs muted">Chưa gồm phí giao nhận.</p>
-            <Link to="/dat-lich" className="btn btn-primary btn-lg btn-wide">Đặt lịch lấy đồ <Icon name="next" size={18} /></Link>
+            <Link to="/dat-lich" className="btn btn-action btn-lg btn-wide">
+              Đặt lịch lấy đồ <Icon name="next" size={18} />
+            </Link>
           </aside>
         </div>
       )}
