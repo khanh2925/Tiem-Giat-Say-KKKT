@@ -31,6 +31,7 @@ public class DeliveryAssignmentService {
     private final DeliverySessionRepository deliverySessionRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
+    private final PaymentMethodRepository paymentMethodRepository;
 
     public DeliveryAssignmentService(
             DeliveryAssignmentRepository deliveryAssignmentRepository,
@@ -39,7 +40,8 @@ public class DeliveryAssignmentService {
             EmployeeRepository employeeRepository,
             DeliverySessionRepository deliverySessionRepository,
             DeliveryAreaRepository deliveryAreaRepository,
-            PaymentRepository paymentRepository
+            PaymentRepository paymentRepository,
+            PaymentMethodRepository paymentMethodRepository
     ) {
         this.deliveryAssignmentRepository = deliveryAssignmentRepository;
         this.deliveryImageRepository = deliveryImageRepository;
@@ -48,6 +50,7 @@ public class DeliveryAssignmentService {
         this.deliverySessionRepository = deliverySessionRepository;
         this.deliveryAreaRepository = deliveryAreaRepository;
         this.paymentRepository = paymentRepository;
+        this.paymentMethodRepository = paymentMethodRepository;
     }
 
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
@@ -84,7 +87,9 @@ public class DeliveryAssignmentService {
         // Nếu là chiều giao đồ (RETURN) và đơn hàng đang ở tiệm chờ giao -> chuyển đơn sang DELIVERING
         if ("RETURN".equalsIgnoreCase(assignment.getAssignmentType())) {
             Order order = assignment.getOrder();
-            if (order != null && (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.PROCESSING)) {
+            if (order != null && (order.getStatus() == OrderStatus.READY_FOR_PICKUP 
+                    || order.getStatus() == OrderStatus.PROCESSING
+                    || order.getStatus() == OrderStatus.FAILED)) {
                 order.setStatus(OrderStatus.DELIVERING);
                 orderRepository.save(order);
             }
@@ -172,19 +177,29 @@ public class DeliveryAssignmentService {
         Order order = assignment.getOrder();
         if (order != null) {
             order.setReturnedDate(LocalDateTime.now());
-            order.setStatus(OrderStatus.COMPLETED);
 
             // Xác nhận chuyển khoản thanh toán
             if (request != null && Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {
+                order.setStatus(OrderStatus.COMPLETED);
                 Payment payment = paymentRepository.findByOrderId(order.getId());
-                if (payment != null) {
-                    payment.setStatus(PaymentStatus.SUCCESS);
-                    payment.setPaymentDate(LocalDateTime.now());
-                    if (payment.getTransactionId() == null || payment.getTransactionId().isEmpty()) {
-                        payment.setTransactionId("BANK_TRANSFER_" + System.currentTimeMillis());
-                    }
-                    paymentRepository.save(payment);
+                if (payment == null) {
+                    payment = new Payment();
+                    payment.setOrder(order);
+                    payment.setAmount(order.getTotalPrice() != null ? order.getTotalPrice() : 0.0);
+                    PaymentMethod method = paymentMethodRepository.findAll().stream()
+                            .filter(m -> m.getName().toLowerCase().contains("chuyển khoản") || m.getName().toLowerCase().contains("ngân hàng"))
+                            .findFirst()
+                            .orElse(paymentMethodRepository.findAll().stream().findFirst().orElse(null));
+                    payment.setPaymentMethod(method);
                 }
+                payment.setStatus(PaymentStatus.SUCCESS);
+                payment.setPaymentDate(LocalDateTime.now());
+                if (payment.getTransactionId() == null || payment.getTransactionId().isEmpty()) {
+                    payment.setTransactionId("BANK_TRANSFER_" + System.currentTimeMillis());
+                }
+                paymentRepository.save(payment);
+            } else {
+                order.setStatus(OrderStatus.SHIPPED);
             }
 
             StringBuilder noteBuilder = new StringBuilder();
@@ -241,12 +256,14 @@ public class DeliveryAssignmentService {
                     // Quy tắc giao hụt 2 lần -> hủy giao tận nhà, khách tự đến quầy lấy
                     order.setStatus(OrderStatus.READY_FOR_PICKUP);
                     order.setReceiverStreet(null);
+                    order.setIsPickup(false);
                     noteBuilder.append("[Giao hụt lần 2: ").append(reason)
                             .append(" -> Tự động huỷ giao tận nhà, chuyển đơn sang KHÁCH TỰ ĐẾN QUẦY LẤY]");
                 } else {
                     // Giao hụt lần 1 -> giữ đơn chờ hẹn ca sau
+                    order.setStatus(OrderStatus.FAILED);
                     noteBuilder.append("[Giao hụt lần 1: ").append(reason)
-                            .append(" -> Mang đồ về tiệm cất, chờ hẹn lại ca sau]");
+                            .append(" -> Mang đồ về tiệm cất, chuyển trạng thái Giao thất bại để hẹn lại]");
                 }
                 order.setNote(noteBuilder.toString());
                 orderRepository.save(order);
@@ -276,6 +293,11 @@ public class DeliveryAssignmentService {
 
         Order order = orderRepository.findById(request.getOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng với id: " + request.getOrderId()));
+
+        if (order.getStatus() == OrderStatus.FAILED) {
+            order.setStatus(OrderStatus.READY_FOR_PICKUP);
+            orderRepository.save(order);
+        }
 
         DeliveryAssignment assignment = new DeliveryAssignment();
         assignment.setOrder(order);

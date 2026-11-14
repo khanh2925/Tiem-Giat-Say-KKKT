@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
@@ -127,8 +128,17 @@ public class OrderService {
         if (order == null) {
             return null;
         }
+        if (status == OrderStatus.CANCELLED) {
+            Payment payment = paymentRepository.findByOrderId(order.getId());
+            if (payment != null && payment.getStatus() == vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus.SUCCESS) {
+                throw new IllegalArgumentException("Đơn hàng đã thanh toán, không thể huỷ");
+            }
+        }
         order.setStatus(status);
-        if (status == OrderStatus.COMPLETED) {
+        if (status == OrderStatus.PENDING_PAYMENT && order.getReceivedDate() == null) {
+            order.setReceivedDate(LocalDateTime.now());
+        }
+        if (status == OrderStatus.COMPLETED && order.getReturnedDate() == null) {
             order.setReturnedDate(LocalDateTime.now());
         }
         return toResponse(orderRepository.save(order));
