@@ -33,3 +33,19 @@ export function initials(name) {
   const w = name.trim().split(/\s+/);
   return ((w[0]?.[0] || '') + (w.length > 1 ? w[w.length - 1][0] : '')).toUpperCase();
 }
+
+// Cách gửi đồ + cách nhận lại của đơn (isDelivery null ở đơn cũ: theo isPickup)
+export function shipText(o) {
+  const back = o.isDelivery ?? o.isPickup;
+  if (o.isPickup && back) return 'Lấy & giao tận nhà';
+  if (o.isPickup) return 'Lấy tận nhà, nhận tại quầy';
+  if (back) return 'Gửi tại quầy, giao tận nhà';
+  return 'Gửi & nhận tại quầy';
+}
+
+// Giờ hẹn: ("2026-11-15", "Sáng (08:00–11:00)") -> "Sáng (08:00–11:00) 15/11"
+export function slotText(day, sessionName) {
+  if (!day) return '';
+  const [, m, d] = day.split('-');
+  return `${sessionName || ''} ${Number(d)}/${Number(m)}`.trim();
+}

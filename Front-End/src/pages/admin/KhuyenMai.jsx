@@ -79,7 +79,7 @@ export default function KhuyenMai() {
 
   return (
     <div className="page">
-      <PageHeader title="Khuyến mãi" sub="Chương trình giảm giá theo % cho đơn giặt.">
+      <PageHeader title="Khuyến mãi">
         <button className="btn btn-primary" onClick={() => open(null)}><Icon name="plus" />Thêm khuyến mãi</button>
       </PageHeader>
 

@@ -10,6 +10,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderItemResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
@@ -17,7 +18,6 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
@@ -44,6 +44,7 @@ public class OrderService {
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PromotionRepository promotionRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
+    private final DeliverySessionRepository deliverySessionRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
 
     public OrderService(OrderRepository orderRepository,
@@ -56,6 +57,7 @@ public class OrderService {
                         DeliveryAreaRepository deliveryAreaRepository,
                         PromotionRepository promotionRepository,
                         DeliveryAssignmentRepository deliveryAssignmentRepository,
+                        DeliverySessionRepository deliverySessionRepository,
                         UserEventService userEventService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
@@ -67,6 +69,7 @@ public class OrderService {
         this.deliveryAreaRepository = deliveryAreaRepository;
         this.promotionRepository = promotionRepository;
         this.deliveryAssignmentRepository = deliveryAssignmentRepository;
+        this.deliverySessionRepository = deliverySessionRepository;
         this.userEventService = userEventService;
     }
 
@@ -105,6 +108,13 @@ public class OrderService {
     public OrderResponse createOnlineOrder(OrderRequest request) {
         if (request.getCustomerId() == null) {
             throw new IllegalArgumentException("Đặt hàng online phải có customerId");
+        }
+        // Tài khoản bị khóa thì không đặt đơn online được (kể cả khi còn phiên đăng nhập cũ)
+        if (customerRepository.findById(request.getCustomerId()).map(c -> Boolean.FALSE.equals(c.getActive())).orElse(false)) {
+            throw new IllegalArgumentException("Tài khoản đã bị khóa, không đặt đơn được. Liên hệ tiệm để mở lại.");
+        }
+        if (request.getPickupDate() == null || request.getPickupSessionId() == null) {
+            throw new IllegalArgumentException("Chọn ngày và buổi lấy đồ (hoặc buổi mang đồ tới tiệm)");
         }
         Order order = buildOrder(request);
         order.setStatus(OrderStatus.PENDING);
@@ -161,6 +171,12 @@ public class OrderService {
             throw new IllegalArgumentException("Đơn hàng đã thanh toán, không thể hủy");
         }
 
+        // Tiệm nhận đồ tại quầy khi đơn còn chờ lấy: khách đã tự mang tới -> đóng lượt shipper lấy, bỏ phí chiều lấy
+        if (order.getStatus() == OrderStatus.PENDING && status != OrderStatus.CANCELLED) {
+            deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP");
+            if (Boolean.TRUE.equals(order.getIsPickup())) order.dropLeg(true, "Khách tự mang đồ tới tiệm, không cần shipper lấy");
+        }
+
         order.setStatus(status);
         if ((status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) && order.getReceivedDate() == null) {
             order.setReceivedDate(LocalDateTime.now());
@@ -170,9 +186,7 @@ public class OrderService {
         }
         // Hủy đơn thì đóng các chuyến lấy/giao còn mở để shipper không đi nữa
         if (status == OrderStatus.CANCELLED) {
-            deliveryAssignmentRepository.findByOrderId(order.getId()).stream()
-                    .filter(a -> a.getDeliveryStatus() == DeliveryStatus.ASSIGNED || a.getDeliveryStatus() == DeliveryStatus.DELIVERING)
-                    .forEach(a -> { a.setDeliveryStatus(DeliveryStatus.FAILED); deliveryAssignmentRepository.save(a); });
+            deliveryAssignmentRepository.closeOpen(order.getId(), null);
         }
         return toResponse(orderRepository.save(order));
     }
@@ -333,6 +347,54 @@ public class OrderService {
         return toResponse(orderRepository.save(order));
     }
 
+    // ===================== LỊCH HẸN LẤY / GIAO (R5) =====================
+    // Mỗi buổi đang bật có 1 số thứ tự liên tục theo ngày: ngày × số buổi + vị trí buổi trong ngày.
+    // Buổi giao phải cách buổi lấy ít nhất MIN_GAP buổi (lấy sáng -> giao sớm nhất tối cùng ngày).
+    private static final int MIN_GAP = 2;
+
+    private void setSchedule(Order order, OrderRequest request) {
+        List<DeliverySession> sessions = deliverySessionRepository.findByIsActiveTrue().stream()
+                .sorted(java.util.Comparator.comparing(DeliverySession::getStartTime)).toList();
+        Long pickupIdx = null;
+        if (request.getPickupDate() != null && request.getPickupSessionId() != null) {
+            DeliverySession ses = pickSession(sessions, request.getPickupSessionId());
+            if (!LocalDateTime.of(request.getPickupDate(), ses.getStartTime()).isAfter(LocalDateTime.now())) {
+                throw new IllegalArgumentException("Buổi lấy đồ " + ses.getName() + " " + request.getPickupDate() + " đã qua, chọn buổi khác");
+            }
+            order.setPickupDate(request.getPickupDate());
+            order.setPickupSession(ses);
+            pickupIdx = slot(sessions, request.getPickupDate(), ses);
+        }
+        if (!order.getIsDelivery()) return;
+        if (request.getReturnDate() == null || request.getReturnSessionId() == null) {
+            throw new IllegalArgumentException("Giao tận nhà cần chọn ngày và buổi giao");
+        }
+        DeliverySession ses = pickSession(sessions, request.getReturnSessionId());
+        // Đơn tại quầy (không hẹn lấy): tính từ buổi đang diễn ra lúc nhận đồ
+        long from = pickupIdx != null ? pickupIdx : currentSlot(sessions);
+        if (slot(sessions, request.getReturnDate(), ses) - from < MIN_GAP) {
+            throw new IllegalArgumentException("Buổi giao phải cách buổi lấy ít nhất " + MIN_GAP + " buổi");
+        }
+        order.setReturnDate(request.getReturnDate());
+        order.setReturnSession(ses);
+    }
+
+    private DeliverySession pickSession(List<DeliverySession> sessions, Long id) {
+        return sessions.stream().filter(s -> s.getId().equals(id)).findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Buổi giao nhận không tồn tại hoặc đang tắt"));
+    }
+
+    private long slot(List<DeliverySession> sessions, LocalDate date, DeliverySession ses) {
+        return date.toEpochDay() * sessions.size() + sessions.indexOf(ses);
+    }
+
+    // Buổi đã bắt đầu gần nhất hôm nay (chưa tới buổi nào thì coi như trước buổi đầu)
+    private long currentSlot(List<DeliverySession> sessions) {
+        java.time.LocalTime now = java.time.LocalTime.now();
+        long started = sessions.stream().filter(s -> !s.getStartTime().isAfter(now)).count();
+        return LocalDate.now().toEpochDay() * sessions.size() + started - 1;
+    }
+
     // "0901 000.001" -> "0901000001"; phải là số điện thoại VN 10 số bắt đầu bằng 0
     private String normalizePhone(String phone) {
         String p = phone == null ? "" : phone.replaceAll("[\\s.\\-]", "");
@@ -365,18 +427,21 @@ public class OrderService {
             customerRepository.findFirstByPhoneNumber(order.getCustomerPhone()).ifPresent(order::setCustomer);
         }
 
-        order.setIsPickup(request.getIsPickup() != null ? request.getIsPickup() : false);
-        // Lấy tận nhà thì phải có địa chỉ và khu vực (để tính phí, phân shipper)
-        if (order.getIsPickup() && (request.getReceiverStreet() == null || request.getReceiverStreet().isBlank() || request.getDeliveryAreaId() == null)) {
-            throw new IllegalArgumentException("Lấy đồ tận nhà cần có địa chỉ và phường");
+        // Cách gửi đồ (shipper lấy / tự mang tới) và cách nhận lại (shipper giao / tự tới lấy) chọn riêng
+        order.setIsPickup(Boolean.TRUE.equals(request.getIsPickup()));
+        order.setIsDelivery(Boolean.TRUE.equals(request.getIsDelivery()));
+        boolean atHome = order.getIsPickup() || order.getIsDelivery();
+        if (atHome && (request.getReceiverStreet() == null || request.getReceiverStreet().isBlank() || request.getDeliveryAreaId() == null)) {
+            throw new IllegalArgumentException("Lấy hoặc giao tận nhà cần có địa chỉ và phường");
         }
+        setSchedule(order, request);
         order.setReceiverName(request.getReceiverName());
         order.setReceiverPhone(request.getReceiverPhone());
         order.setReceiverStreet(request.getReceiverStreet());
         order.setNote(request.getNote());
 
-        // có khu vực giao nhận -> tính phí ship theo khu vực, không có -> nhận tại quầy, phí = 0
-        if (request.getDeliveryAreaId() != null) {
+        // Phí ship theo lượt (R4): lấy tận nhà 1 lượt + giao tận nhà 1 lượt; tự mang tới / tự tới lấy thì không tính
+        if (atHome) {
             DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Không tìm thấy khu vực id = " + request.getDeliveryAreaId()));
@@ -384,7 +449,8 @@ public class OrderService {
                 throw new IllegalArgumentException("Khu vực " + area.getName() + " hiện không giao nhận");
             }
             order.setDeliveryArea(area);
-            order.setShippingFee(area.getFeePerTurn());
+            int turns = (order.getIsPickup() ? 1 : 0) + (order.getIsDelivery() ? 1 : 0);
+            order.setShippingFee(area.getFeePerTurn() * turns);
         } else {
             order.setShippingFee(0);
         }
@@ -459,6 +525,12 @@ public class OrderService {
         return Math.round(subtotal * promotion.getDiscount() / 100.0);
     }
 
+    // "Sáng (08:00–11:00)"
+    private String sessionText(DeliverySession s) {
+        if (s == null) return null;
+        return s.getName() + " (" + s.getStartTime().toString().substring(0, 5) + "–" + s.getEndTime().toString().substring(0, 5) + ")";
+    }
+
     private double calculateTotal(List<OrderDetail> details) {
         double total = 0;
         for (OrderDetail d : details) {
@@ -484,6 +556,13 @@ public class OrderService {
         r.setShippingFee(order.getShippingFee());
         r.setNote(order.getNote());
         r.setIsPickup(order.getIsPickup());
+        r.setIsDelivery(order.homeDelivery());
+        r.setPickupDate(order.getPickupDate());
+        r.setPickupSessionName(sessionText(order.getPickupSession()));
+        r.setReturnDate(order.getReturnDate());
+        r.setReturnSessionName(sessionText(order.getReturnSession()));
+        if (order.getPickupSession() != null) r.setPickupSessionId(order.getPickupSession().getId());
+        if (order.getReturnSession() != null) r.setReturnSessionId(order.getReturnSession().getId());
         r.setReceivedDate(order.getReceivedDate());
         r.setReturnedDate(order.getReturnedDate());
         r.setCustomerName(order.getCustomerName());

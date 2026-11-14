@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -22,7 +23,12 @@ public class Order {
     @Enumerated(EnumType.STRING) private OrderStatus status;
     @Column(columnDefinition = "TEXT")   // note dài vì có ghi log tiếp nhận đồ
     private String note;
-    private Boolean isPickup;          // nhân viên đến lấy đồ hay không
+    private Boolean isPickup;          // shipper tới nhà lấy đồ (false: khách tự mang tới quầy)
+    private Boolean isDelivery;        // giặt xong shipper giao tận nhà (false: khách tự tới quầy lấy). Đơn cũ null -> theo isPickup
+    private LocalDate pickupDate;      // ngày hẹn lấy đồ / khách mang đồ tới
+    @ManyToOne private DeliverySession pickupSession;
+    private LocalDate returnDate;      // ngày hẹn giao lại (chỉ khi giao tận nhà)
+    @ManyToOne private DeliverySession returnSession;
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
     private String customerName;       // hỗ trợ khách vãng lai
@@ -39,4 +45,23 @@ public class Order {
     @OneToOne(mappedBy = "order") private Payment payment;
     @OneToMany(mappedBy = "order") private List<DeliveryAssignment> deliveryAssignments;
     @OneToMany(mappedBy = "order") private List<OrderImage> orderImages;   // ảnh tiếp nhận
+
+    // Đơn có giao tận nhà không (đơn tạo trước khi có cột is_delivery thì lấy theo isPickup)
+    public boolean homeDelivery() {
+        return isDelivery != null ? isDelivery : Boolean.TRUE.equals(isPickup);
+    }
+
+    // Bỏ 1 chiều tận nhà vì khách tự làm (pickupLeg = true: tự mang đồ tới; false: tự tới quầy lấy):
+    // trừ phí chiều đó khỏi đơn và ghi 1 dòng nhật ký
+    public void dropLeg(boolean pickupLeg, String what) {
+        boolean delivery = homeDelivery();
+        int turns = (Boolean.TRUE.equals(isPickup) ? 1 : 0) + (delivery ? 1 : 0);
+        double leg = turns > 0 ? shippingFee / turns : 0;
+        if (pickupLeg) { isPickup = false; isDelivery = delivery; } else { isDelivery = false; }
+        shippingFee -= leg;
+        if (totalPrice != null) totalPrice -= leg;
+        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) + "] "
+                + what + ", trừ phí chiều này " + String.format("%,.0f", leg).replace(',', '.') + " đ";
+        note = note == null || note.isBlank() ? line : note + "\n" + line;
+    }
 }

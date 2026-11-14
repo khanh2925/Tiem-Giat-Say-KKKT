@@ -7,14 +7,14 @@ import { initials } from '../utils/format';
 import './AdminLayout.css';
 
 // Menu bên trái cho quản lý, nhân viên quầy và shipper (cùng một khung, khác số mục).
-// Nhân viên (STAFF) chỉ thấy nhóm Vận hành + Hỗ trợ; quản lý (ADMIN) thấy hết; shipper chỉ có việc giao nhận.
+// Nhân viên (STAFF) chỉ thấy nhóm Vận hành (gồm phân công giao nhận) + Hỗ trợ; quản lý (ADMIN) thấy hết; shipper chỉ có việc giao nhận.
 // Trên điện thoại menu gập lại, bấm nút ☰ ở thanh trên cùng để mở.
 const SHIPPER_MENU = [{ group: 'Giao nhận', items: [{ to: '/shipper', icon: 'truck', label: 'Việc giao nhận' }] }];
 
 const MENU = [
   { group: 'Vận hành', items: [
     { to: '/don-hang', icon: 'orders', label: 'Đơn hàng' },
-    { to: '/giao-nhan', icon: 'truck', label: 'Giao nhận', admin: true },
+    { to: '/giao-nhan', icon: 'truck', label: 'Giao nhận' },
     { to: '/tra-cuu', icon: 'search', label: 'Tra cứu' },
     { to: '/hom-nay', icon: 'camera', label: 'Kiểm đồ hôm nay' }
   ] },

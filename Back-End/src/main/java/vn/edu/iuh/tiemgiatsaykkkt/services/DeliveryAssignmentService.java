@@ -160,7 +160,7 @@ public class DeliveryAssignmentService {
                 // R11: hụt lần 2 -> thôi giao tận nhà, đồ để ở tiệm, khách tự tới quầy lấy
                 order.setStatus(OrderStatus.READY_FOR_PICKUP);
                 order.setReceiverStreet(null);
-                order.setIsPickup(false);
+                order.setIsDelivery(false);
                 addNote(order, "[Giao hụt lần 2: " + reason + extra + " -> Thôi giao tận nhà, khách tự tới quầy lấy]");
             } else {
                 // Hụt lần 1: mang đồ về tiệm, giữ địa chỉ để hẹn giao lại
@@ -215,7 +215,7 @@ public class DeliveryAssignmentService {
             if (failedReturns(order) >= 2) {
                 throw new IllegalArgumentException("Đơn " + code(order) + " đã giao hụt 2 lần, khách tự tới quầy lấy");
             }
-            if (!Boolean.TRUE.equals(order.getIsPickup()) || order.getReceiverStreet() == null || order.getReceiverStreet().isBlank()) {
+            if (!order.homeDelivery() || order.getReceiverStreet() == null || order.getReceiverStreet().isBlank()) {
                 throw new IllegalArgumentException("Đơn " + code(order) + " không có địa chỉ giao tận nhà, khách tự tới quầy lấy");
             }
         }

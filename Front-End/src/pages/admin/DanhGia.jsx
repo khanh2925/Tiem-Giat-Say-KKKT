@@ -8,7 +8,7 @@ import './DanhGia.css';
 // "★★★★☆" cho số sao n
 const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
 
-// Màn đánh giá của khách: điểm trung bình, phân bố sao, danh sách, xóa
+// Màn đánh giá của khách: điểm trung bình, phân bố sao, danh sách, ẩn đánh giá vi phạm (UC18, không cho xóa để giữ lịch sử)
 export default function DanhGia() {
   const [reviews, setReviews] = useState([]);
   const [keyword, setKeyword] = useState('');
@@ -24,19 +24,20 @@ export default function DanhGia() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Xóa 1 đánh giá rồi bỏ khỏi danh sách đang hiện
-  async function remove(r) {
-    if (!window.confirm(`Xóa đánh giá của ${r.customerName}?`)) return;
+  // Ẩn đánh giá vi phạm (khách khác không thấy nữa), bấm lần nữa thì hiện lại
+  async function toggleHidden(r) {
+    if (!r.hidden && !window.confirm(`Ẩn đánh giá của ${r.customerName}? Khách khác sẽ không thấy đánh giá này nữa.`)) return;
     try {
-      await api.del('/api/reviews/' + r.id);
-      setReviews(reviews.filter(x => x.id !== r.id));
-      showToast('Đã xóa đánh giá');
+      const updated = await api.put(`/api/reviews/${r.id}/toggle-hidden`);
+      setReviews(reviews.map(x => (x.id === r.id ? updated : x)));
+      showToast(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá');
     } catch (e) { showToast(e.message, true); }
   }
 
-  // Thống kê: trung bình và số lượng theo từng mức sao
-  const avg = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0;
-  const countOf = (n) => reviews.filter(r => r.rating === n).length;
+  // Thống kê chỉ tính đánh giá đang hiện (đúng như khách thấy)
+  const visible = reviews.filter(r => !r.hidden);
+  const avg = visible.length ? visible.reduce((s, r) => s + r.rating, 0) / visible.length : 0;
+  const countOf = (n) => visible.filter(r => r.rating === n).length;
   const maxCount = Math.max(1, ...[1, 2, 3, 4, 5].map(countOf));
 
   // Lọc theo số sao và từ khóa (tên khách, mã đơn, nội dung)
@@ -46,7 +47,7 @@ export default function DanhGia() {
 
   return (
     <div className="page">
-      <PageHeader title="Đánh giá" sub="Khách nói gì về tiệm sau mỗi đơn">
+      <PageHeader title="Đánh giá">
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, nội dung" />
       </PageHeader>
 
@@ -56,7 +57,7 @@ export default function DanhGia() {
           <span className="small dg-soft">Điểm trung bình</span>
           <strong className="dg-avg-fig">{avg.toFixed(1)}<span className="dg-soft">/5</span></strong>
           <span aria-hidden="true" className="dg-avg-stars">{stars(Math.round(avg))}</span>
-          <span className="small dg-soft">{reviews.length} lượt đánh giá</span>
+          <span className="small dg-soft">{visible.length} lượt đánh giá{reviews.length > visible.length ? ` · ${reviews.length - visible.length} đã ẩn` : ''}</span>
         </div>
         <div className="card card-pad col dg-bars">
           {[5, 4, 3, 2, 1].map(n => (
@@ -83,7 +84,7 @@ export default function DanhGia() {
       {/* Thẻ đánh giá */}
       <section className="dg-list">
         {shown.map(r => (
-          <article key={r.id} className={'card col dg-card' + (r.rating <= 2 ? ' low' : '')}>
+          <article key={r.id} className={'card col dg-card' + (r.rating <= 2 ? ' low' : '') + (r.hidden ? ' dg-hidden' : '')}>
             <div className="row">
               <span className="avatar dg-icon"><Icon name="star" size={20} /></span>
               <div className="spacer">
@@ -92,11 +93,14 @@ export default function DanhGia() {
               </div>
               <span aria-label={r.rating + ' sao'} className="dg-stars">{stars(r.rating)}</span>
             </div>
-            {r.serviceSummary && <span className="chip chip-gray">{r.serviceSummary}</span>}
+            <div className="row dg-tags">
+              {r.serviceSummary && <span className="chip chip-gray">{r.serviceSummary}</span>}
+              {r.hidden && <span className="chip chip-warn">Đã ẩn</span>}
+            </div>
             <p className="small ink2 dg-text">{r.comment || <i className="muted">Khách không để lại lời nhắn.</i>}</p>
             <div className="row">
               <span className="spacer" />
-              <button className="btn btn-sm btn-danger" onClick={() => remove(r)}><Icon name="trash" size={14} />Xóa</button>
+              <button className="btn btn-sm" onClick={() => toggleHidden(r)}>{r.hidden ? 'Hiện lại' : 'Ẩn'}</button>
             </div>
           </article>
         ))}

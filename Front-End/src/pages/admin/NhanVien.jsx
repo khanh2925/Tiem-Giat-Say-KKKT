@@ -79,7 +79,7 @@ export default function NhanVien() {
 
   return (
     <div className="page">
-      <PageHeader title="Nhân viên" sub="Thông tin, vai trò và ca làm của nhân viên">
+      <PageHeader title="Nhân viên">
         <button className="btn btn-primary" onClick={() => openForm(null)}><Icon name="plus" size={16} />Thêm nhân viên</button>
       </PageHeader>
 

@@ -48,7 +48,7 @@ export default function TraCuu() {
 
   return (
     <div className="page">
-      <PageHeader title="Tra cứu" sub="Tìm đơn, khách hoặc dịch vụ theo tên, SĐT, mã đơn." />
+      <PageHeader title="Tra cứu" />
 
       <div className="toolbar">
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, SĐT, mã đơn (DH-0004) hoặc tên dịch vụ" style={{ width: 'min(560px, 100%)' }} />

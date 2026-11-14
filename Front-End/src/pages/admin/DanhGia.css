@@ -109,3 +109,7 @@
 .dg-text {
   line-height: 1.6;
 }
+
+/* Đánh giá đã ẩn: mờ đi để phân biệt */
+.dg-hidden { opacity: .6; }
+.dg-tags { gap: 6px; flex-wrap: wrap; }

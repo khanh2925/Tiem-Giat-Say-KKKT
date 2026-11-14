@@ -47,7 +47,9 @@ public class ReviewService {
     // Đánh giá công khai theo dịch vụ: ẩn SĐT của khách
     @Transactional(readOnly = true)
     public List<ReviewResponse> findByService(Long serviceId) {
-        List<ReviewResponse> list = toResponseList(reviewRepository.findByServiceId(serviceId));
+        // Trang công khai: bỏ đánh giá đã bị ẩn
+        List<ReviewResponse> list = toResponseList(reviewRepository.findByServiceId(serviceId).stream()
+                .filter(r -> !Boolean.TRUE.equals(r.getHidden())).toList());
         list.forEach(r -> r.setCustomerPhone(null));
         return list;
     }
@@ -92,14 +94,15 @@ public class ReviewService {
         return toResponse(reviewRepository.save(review));
     }
 
-    // Trả về false nếu không có đánh giá này
+    // Ẩn / hiện lại 1 đánh giá (UC18). Trả về null nếu không có đánh giá này
     @Transactional
-    public boolean delete(Long id) {
-        if (!reviewRepository.existsById(id)) {
-            return false;
+    public ReviewResponse toggleHidden(Long id) {
+        Review review = reviewRepository.findById(id).orElse(null);
+        if (review == null) {
+            return null;
         }
-        reviewRepository.deleteById(id);
-        return true;
+        review.setHidden(!Boolean.TRUE.equals(review.getHidden()));
+        return toResponse(reviewRepository.save(review));
     }
 
     private ReviewResponse toResponse(Review review) {
@@ -108,6 +111,7 @@ public class ReviewService {
         res.setRating(review.getRating());
         res.setComment(review.getComment());
         res.setCreatedAt(review.getCreatedAt());
+        res.setHidden(Boolean.TRUE.equals(review.getHidden()));
 
         Customer customer = review.getCustomer();
         if (customer != null) {

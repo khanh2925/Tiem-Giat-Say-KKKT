@@ -67,7 +67,7 @@ export default function Shipper() {
 
   return (
     <div className="page kd-page">
-      <PageHeader title="Việc giao nhận" sub={`${today} · ${tasks.length} việc chưa xong`} />
+      <PageHeader title="Việc giao nhận" sub={today} />
 
       <Tabs items={tabItems} value={tab} onChange={setTab} />
 

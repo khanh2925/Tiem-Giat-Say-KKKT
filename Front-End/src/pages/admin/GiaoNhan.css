@@ -10,27 +10,25 @@
 .gn-vio { background: var(--vio-bg); color: var(--vio-ink); }
 
 /* Thẻ việc: viền trái xanh biển = lấy đồ, xanh lá = giao đồ, đỏ = thất bại */
-.gn-needs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
-}
+.gn-needs-head { padding: 14px 18px; gap: 10px; flex-wrap: wrap; border-bottom: 1px solid var(--rule); }
+.gn-ship { width: auto; min-width: 240px; }
+.gn-none { padding: 16px 18px; }
+.gn-needs td { vertical-align: middle; }
+.gn-needs td:first-child, .gn-needs th:first-child { width: 44px; text-align: center; }
+.gn-needs input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--brand); cursor: pointer; }
+.gn-area td { background: var(--paper-2); }
+.gn-needs .gn-select { width: auto; }
 .gn-task {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px 14px;
-  border-radius: 12px;
+  gap: 4px;
+  padding: 8px 10px;
+  border-radius: 10px;
   background: var(--surface);
   border: 1px solid var(--rule);
   border-left: 4px solid var(--brand);
-  box-shadow: var(--shadow-sm);
-  transition: box-shadow 180ms var(--ease-spring), transform 180ms var(--ease-spring), border-color 180ms var(--ease-spring);
 }
-.gn-task:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
-}
+.gn-line { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
 .gn-PICKUP { border-left-color: var(--brand); }
 .gn-RETURN { border-left-color: var(--ok-ink); }
 .gn-FAILED { border-left-color: var(--bad-ink); }
@@ -38,8 +36,6 @@
 .gn-push { margin-left: auto; }
 .gn-chip-pickup { background: var(--brand-soft); color: var(--brand-deep); border-color: #BFDBFE; }
 .gn-select { height: 36px; min-height: 36px; font-size: 13px; }
-.gn-shippers { flex-wrap: wrap; gap: 6px; }
-.gn-shippers .btn { height: 32px; min-height: 32px; font-size: 12.5px; padding: 0 10px; }
 
 /* Bảng điều phối: cột đầu 210px, mỗi buổi một cột (số buổi đặt qua biến --n) */
 .gn-grid {
@@ -68,7 +64,9 @@
   padding: 12px;
   border-left: 1px solid var(--rule);
   min-height: 84px;
-  gap: 8px;
+  max-height: 268px;   /* khoảng 4 lượt; nhiều hơn thì cuộn trong ô, trang không dài ra */
+  overflow-y: auto;
+  gap: 6px;
 }
 .gn-blank {
   margin: auto;
@@ -89,3 +87,4 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+.gn-slot > * { flex: none; }

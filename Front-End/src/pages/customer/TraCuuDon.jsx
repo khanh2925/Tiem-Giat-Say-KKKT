@@ -4,6 +4,7 @@ import Icon from '../../components/common/Icon';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { OrderSummary, OrderItems } from './KhachChung';
+import { shipText } from '../../utils/format';
 
 const digits = (s) => String(s || '').replace(/\D/g, '');
 
@@ -62,7 +63,7 @@ export default function TraCuuDon() {
         <>
           <OrderSummary order={order} />
           <OrderItems order={order}>
-            <p className="small muted">{order.isPickup ? 'Giao nhận tận nơi' + (order.deliveryAreaName ? ' · ' + order.deliveryAreaName : '') : 'Nhận và trả tại quầy'}</p>
+            <p className="small muted">{shipText(order) + (order.deliveryAreaName && (order.isPickup || order.isDelivery) ? ' · ' + order.deliveryAreaName : '')}</p>
             {order.note && <p className="kh-note">{order.note}</p>}
             {done
               ? <p className="kh-note ok"><Icon name="check" size={16} />Đơn đã hoàn tất.</p>

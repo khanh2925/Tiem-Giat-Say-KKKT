@@ -37,7 +37,7 @@ export default function BaoCao() {
     <div className="page">
       <PageHeader
         title="Báo cáo kinh doanh"
-        sub={report ? `Dữ liệu vận hành từ ${date(report.from)} đến ${date(report.to)}` : 'Tổng hợp doanh thu và số lượng đơn giặt của tiệm'}
+        sub={report && `${date(report.from)} – ${date(report.to)}`}
       >
         <Tabs items={RANGES} value={range} onChange={setRange} />
       </PageHeader>

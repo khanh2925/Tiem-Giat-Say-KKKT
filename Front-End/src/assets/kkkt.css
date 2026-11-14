@@ -644,7 +644,8 @@ textarea.in {
   flex-wrap: wrap;
 }
 .page-head h1 { font-size: 24px; letter-spacing: -0.02em; }
-.page-head p { margin-top: 3px; }
+.page-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; min-width: 0; }
+.page-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; font-size: 14px; color: var(--muted); }
 .page-actions {
   margin-left: auto;
   display: flex;

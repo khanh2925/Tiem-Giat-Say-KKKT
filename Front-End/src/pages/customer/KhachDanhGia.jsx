@@ -135,6 +135,7 @@ export default function KhachDanhGia() {
               <h2 className="section-title">Đánh giá của bạn</h2>
               <div className="row"><StarRow n={review.rating} size={22} /><span className="b ink2">{STAR_TEXT[review.rating]}</span></div>
               {review.comment && <p className="kh-note">{review.comment}</p>}
+              {review.hidden && <p className="kh-note warn">Tiệm đã ẩn đánh giá này vì không phù hợp quy định, khách khác không thấy.</p>}
               <span className="xs muted">Gửi lúc {dateTime(review.createdAt)}</span>
             </div>
           )}

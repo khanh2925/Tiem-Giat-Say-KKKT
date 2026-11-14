@@ -72,6 +72,8 @@ export function OrderSummary({ order, children }) {
   let [headline, sub] = HEADLINE[order.status] || [order.status, ''];
   // Đơn tự mang tới tiệm thì không có shipper tới lấy
   if (order.status === 'PENDING' && !order.isPickup) sub = 'Bạn mang đồ tới tiệm theo giờ đã hẹn, tiệm sẽ cân và chốt giá khi nhận.';
+  // Giặt xong: giao tận nhà hay tự tới lấy
+  if (order.status === 'READY_FOR_PICKUP') sub = order.isDelivery && order.receiverStreet ? 'Shipper sẽ giao theo giờ hẹn và gọi trước khi tới.' : 'Bạn ghé quầy nhận đồ và trả tiền.';
   // Mốc thời gian có trong dữ liệu: ngày nhận đồ, ngày trả đồ
   const stepTime = ['', dateTime(order.receivedDate), '', '', dateTime(order.returnedDate)];
   return (
