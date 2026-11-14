@@ -1,9 +1,7 @@
 $kind: http-request
-description: Hoàn thành đơn
-url: "{{baseUrl}}/api/orders/1/status?status=COMPLETED"
-method: PUT
-queryParams:
-  status: COMPLETED
+description: "Thu tiền xong thì đơn tự hoàn tất (R9), không cần bấm hoàn thành"
+url: "{{baseUrl}}/api/orders/1"
+method: GET
 scripts:
   - type: afterResponse
     code: |-

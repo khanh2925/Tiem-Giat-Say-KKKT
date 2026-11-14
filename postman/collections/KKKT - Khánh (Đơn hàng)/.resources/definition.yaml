@@ -1,5 +1,13 @@
 $kind: collection
-description: "Test API phần Khánh. Trước khi chạy: DROP DATABASE tiemgiatsaykkkt; chạy app; chạy database/sample-data/sample_data.sql. Rồi bấm Run collection, chạy đúng thứ tự KH-01 → KH-33."
+description: "Test API phần Khánh. Trước khi chạy: DROP DATABASE tiemgiatsaykkkt; chạy app; chạy database/sample-data/sample_data.sql. Rồi bấm Run collection, chạy đúng thứ tự KH-01 → KH-33. Cập nhật 14/11/2026 theo nghiệp vụ mới: đặt online phải có ngày + buổi, thu tiền khi giặt xong và thu xong đơn tự hoàn tất (xem mục 9 NghiepVu_ChucNang.md)."
 variables:
   baseUrl: http://localhost:8080
   paymentMethodId: "3"
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      // Ngày hẹn lấy / giao tính theo hôm nay (đặt online phải có ngày + buổi, R5)
+      const day = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+      pm.variables.set("ngayMai", day(1));
+      pm.variables.set("ngayKia", day(2));
+    language: text/javascript
