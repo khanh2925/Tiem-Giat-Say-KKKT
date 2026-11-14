@@ -9,7 +9,8 @@ import './DangNhap.css';
 const DEMO_ACCOUNTS = [
   { role: 'Quản lý', email: 'admin@kkkt.vn', icon: 'shield' },
   { role: 'Nhân viên quầy', email: 'quay@kkkt.vn', icon: 'store' },
-  { role: 'Shipper', email: 'ship@kkkt.vn', icon: 'truck' }
+  { role: 'Shipper', email: 'ship@kkkt.vn', icon: 'truck' },
+  { role: 'Khách hàng', email: 'an@gmail.com', icon: 'user' }   // đăng nhập xong vào trang khách
 ];
 
 // Đăng nhập cho nhân viên quầy, quản lý, shipper
@@ -58,10 +59,7 @@ export default function DangNhap() {
 
       <section className="auth-side">
         <form onSubmit={submit} className="card auth-card">
-          <div>
-            <h2>Đăng nhập</h2>
-            <p className="small muted auth-sub">Dành cho nhân viên quầy, quản lý và shipper.</p>
-          </div>
+          <h2>Đăng nhập</h2>
           <div>
             <label className="lbl" htmlFor="user">Số điện thoại hoặc email</label>
             <input id="user" className="in" value={username} autoComplete="username" placeholder="VD: admin@kkkt.vn"
@@ -79,7 +77,7 @@ export default function DangNhap() {
 
           <div className="auth-demo-box">
             <span className="xs muted b">Tài khoản dùng thử (mật khẩu 123456)</span>
-            <div className="auth-demo-pills">
+            <div className="auth-demo-pills two">
               {DEMO_ACCOUNTS.map(acc => (
                 <button
                   key={acc.email}

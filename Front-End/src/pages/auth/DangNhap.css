@@ -178,6 +178,7 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
 }
+.auth-demo-pills.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .auth-demo-pill {
   display: flex;
   flex-direction: column;
@@ -286,7 +287,7 @@
   .auth-card {
     padding: 24px 20px;
   }
-  .auth-demo-pills {
-    grid-template-columns: 1fr;
-  }
+  /* Điện thoại: nút tài khoản thử nằm một hàng (2 cột cho trang nhân viên), chỉ hiện tên, ẩn email cho gọn */
+  .auth-demo-pill small { display: none; }
+  .auth-demo-pill { padding: 8px; }
 }
