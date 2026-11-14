@@ -17,6 +17,10 @@ const DAYS = [0, 1, 2, 3].map(i => {
   return { dow: i === 0 ? 'Hôm nay' : DOW[d.getDay()], date: `${d.getDate()}/${d.getMonth() + 1}` };
 });
 
+// Buổi của hôm nay đã bắt đầu thì không đặt được nữa ("08:00" so chuỗi với giờ hiện tại)
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+const passed = (s, dayIdx) => dayIdx === 0 && s.startTime.slice(0, 5) <= nowHM();
+
 // Tiêu đề bước có số thứ tự
 const Step = ({ n, children }) => <><span className="kh-num">{n}</span>{children}</>;
 
@@ -52,9 +56,19 @@ export default function DatLich() {
     ]).then(([c, a, ar, se, p]) => {
       setCart(c); setAddresses(a); setAreas(ar); setSessions(se); setPromos(p);
       setPlace((a.find(x => x.isDefault) || a[0])?.id ?? 'STORE');
-      setSessionId(se[0]?.id ?? null);
+      // Mặc định: buổi gần nhất còn đặt được (hôm nay hết buổi thì sang mai)
+      const today = se.find(x => !passed(x, 0));
+      setDay(today ? 0 : 1);
+      setSessionId((today || se[0])?.id ?? null);
     }).catch(e => setError(e.message));
   }, [user.id]);
+
+  // Đổi ngày: nếu buổi đang chọn đã qua thì chọn buổi đầu tiên còn đặt được
+  const pickDay = (i) => {
+    setDay(i);
+    const cur = sessions.find(x => x.id === sessionId);
+    if (!cur || passed(cur, i)) setSessionId(sessions.find(x => !passed(x, i))?.id ?? null);
+  };
 
   if (error) return <ErrorBox text={error} />;
   if (!cart) return <Loading />;
@@ -83,7 +97,7 @@ export default function DatLich() {
   const session = sessions.find(s => s.id === sessionId);
   const timeText = session ? `${session.name} ${DAYS[day].date} (${session.startTime.slice(0, 5)}–${session.endTime.slice(0, 5)})` : '';
   const placeText = place === 'STORE' ? 'Tự mang tới tiệm' : addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : '';
-  const canSubmit = items.length > 0 && (place === 'STORE' || area) && !saving;
+  const canSubmit = items.length > 0 && (place === 'STORE' || area) && session && !passed(session, day) && !saving;
 
   // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ), xong thì xóa giỏ
   async function submit() {
@@ -171,14 +185,15 @@ export default function DatLich() {
           <h2 className="section-title dl-sep"><Step n={2}>{place === 'STORE' ? 'Mang đồ tới lúc' : 'Lấy đồ lúc'}</Step></h2>
           <div className="dl-row four">
             {DAYS.map((d, i) => (
-              <button key={i} type="button" aria-pressed={day === i} className={'kh-opt center' + (day === i ? ' on' : '')} onClick={() => setDay(i)}>
+              <button key={i} type="button" aria-pressed={day === i} className={'kh-opt center' + (day === i ? ' on' : '')} onClick={() => pickDay(i)}>
                 <span className="xs">{d.dow}</span><strong>{d.date}</strong>
               </button>
             ))}
           </div>
           <div className="dl-row">
             {sessions.map(s => (
-              <button key={s.id} type="button" aria-pressed={sessionId === s.id} className={'kh-opt center' + (sessionId === s.id ? ' on' : '')} onClick={() => setSessionId(s.id)}>
+              <button key={s.id} type="button" aria-pressed={sessionId === s.id} className={'kh-opt center' + (sessionId === s.id ? ' on' : '')}
+                disabled={passed(s, day)} title={passed(s, day) ? 'Buổi này đã qua' : undefined} onClick={() => setSessionId(s.id)}>
                 <strong>{s.name}</strong><span className="xs">{s.startTime.slice(0, 5)}–{s.endTime.slice(0, 5)}</span>
               </button>
             ))}

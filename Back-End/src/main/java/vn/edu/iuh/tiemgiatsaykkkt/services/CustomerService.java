@@ -55,18 +55,24 @@ public class CustomerService {
         Customer customer = new Customer();
         copy(request, customer);
         customer.setActive(request.getActive() == null || request.getActive());
-        return toResponse(customerRepository.save(customer));
+        Customer saved = customerRepository.save(customer);
+        accountService.linkCounterOrders(saved);   // gắn đơn tại quầy cùng SĐT (R2)
+        return toResponse(saved);
     }
 
     @Transactional
     public AccountResponse update(Long id, CustomerRequest request) {
         Customer customer = customerRepository.findById(id).orElse(null);
         if (customer == null) return null;
-        if (request.getEmail() != null && !request.getEmail().equalsIgnoreCase(customer.getEmail())
-                && userRepository.existsByEmailIgnoreCase(request.getEmail())) {
-            throw new IllegalArgumentException("Email đã được sử dụng");
+        // Kiểm email đúng dạng + chưa dùng, SĐT, họ tên không rỗng, mật khẩu mới >= 6
+        if (request.getEmail() != null) {
+            String email = AccountService.normalizeEmail(request.getEmail());
+            if (!email.equalsIgnoreCase(customer.getEmail()) && userRepository.existsByEmailIgnoreCase(email))
+                throw new IllegalArgumentException("Email đã được sử dụng");
         }
         if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
+        if (request.getName() != null && request.getName().isBlank()) throw new IllegalArgumentException("Họ tên không được để trống");
+        if (request.getPassword() != null && !request.getPassword().isBlank()) AccountService.checkPassword(request.getPassword());
         copy(request, customer);
         if (request.getActive() != null) customer.setActive(request.getActive());
         return toResponse(customerRepository.save(customer));
@@ -127,7 +133,8 @@ public class CustomerService {
     private void validateNew(String email, String password, String name, String phoneNumber) {
         if (email == null || email.isBlank() || password == null || password.isBlank() || name == null || name.isBlank())
             throw new IllegalArgumentException("Email, mật khẩu và họ tên là bắt buộc");
-        if (userRepository.existsByEmailIgnoreCase(email.trim())) throw new IllegalArgumentException("Email đã được sử dụng");
+        if (userRepository.existsByEmailIgnoreCase(AccountService.normalizeEmail(email))) throw new IllegalArgumentException("Email đã được sử dụng");
+        AccountService.checkPassword(password);
         validatePhoneNumber(phoneNumber, null);
     }
 
@@ -135,7 +142,7 @@ public class CustomerService {
         if (request.getEmail() != null) customer.setEmail(request.getEmail().trim());
         if (request.getPassword() != null && !request.getPassword().isBlank()) customer.setPassword(request.getPassword());
         if (request.getName() != null) customer.setName(request.getName().trim());
-        if (request.getPhoneNumber() != null) customer.setPhoneNumber(request.getPhoneNumber().trim());
+        if (request.getPhoneNumber() != null) customer.setPhoneNumber(AccountService.normalizePhone(request.getPhoneNumber()));
         if (request.getDateOfBirth() != null) customer.setDateOfBirth(request.getDateOfBirth());
     }
 
@@ -158,7 +165,7 @@ public class CustomerService {
     private void validatePhoneNumber(String phoneNumber, Long currentUserId) {
         if (phoneNumber == null || phoneNumber.isBlank())
             throw new IllegalArgumentException("Số điện thoại là bắt buộc");
-        String normalized = phoneNumber.trim();
+        String normalized = AccountService.normalizePhone(phoneNumber);   // bỏ khoảng trắng/dấu chấm, kiểm 10 số
         boolean alreadyUsed = currentUserId == null
                 ? userRepository.existsByPhoneNumber(normalized)
                 : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);

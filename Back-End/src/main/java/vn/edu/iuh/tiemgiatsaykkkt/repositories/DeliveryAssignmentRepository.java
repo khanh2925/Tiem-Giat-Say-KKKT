@@ -8,6 +8,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
@@ -18,6 +19,9 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
     List<DeliveryAssignment> findByOrderId(Long orderId);
 
     long countByOrderIdAndAssignmentTypeAndDeliveryStatus(Long orderId, String assignmentType, DeliveryStatus deliveryStatus);
+
+    // Đơn đã có lượt cùng loại đang ở một trong các trạng thái này chưa (dùng chặn phân công trùng)
+    boolean existsByOrderIdAndAssignmentTypeAndDeliveryStatusIn(Long orderId, String assignmentType, Collection<DeliveryStatus> statuses);
 
     @Query("SELECT da FROM DeliveryAssignment da WHERE " +
            "(:staffId IS NULL OR da.deliveryStaff.id = :staffId) AND " +

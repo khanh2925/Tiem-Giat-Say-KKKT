@@ -3,11 +3,14 @@ package vn.edu.iuh.tiemgiatsaykkkt.dtos.request;
 import java.time.LocalDate;
 
 public class ProfileUpdateRequest {
+    private String oldPassword;   // mật khẩu cũ (không bắt buộc; có gửi thì phải khớp)
     private String password;
     private String phoneNumber;
     private String name;
     private LocalDate dateOfBirth;
 
+    public String getOldPassword() { return oldPassword; }
+    public void setOldPassword(String oldPassword) { this.oldPassword = oldPassword; }
     public String getPassword() { return password; }
     public void setPassword(String password) { this.password = password; }
     public String getPhoneNumber() { return phoneNumber; }

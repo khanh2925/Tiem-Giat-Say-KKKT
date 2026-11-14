@@ -10,6 +10,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.LoginRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 
 import java.util.List;
@@ -18,29 +19,44 @@ import java.util.List;
 public class AccountService {
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
+    private final OrderRepository orderRepository;
 
-    public AccountService(UserRepository userRepository, CustomerRepository customerRepository) {
+    public AccountService(UserRepository userRepository, CustomerRepository customerRepository,
+                          OrderRepository orderRepository) {
         this.userRepository = userRepository;
         this.customerRepository = customerRepository;
+        this.orderRepository = orderRepository;
     }
 
     @Transactional
     public AccountResponse register(RegisterRequest request) {
-        require(request.getEmail(), "Email");
-        require(request.getPassword(), "Mật khẩu");
+        // Kiểm dữ liệu: họ tên, email đúng dạng + chưa dùng, mật khẩu >= 6, SĐT VN chưa dùng
         require(request.getName(), "Họ tên");
-        if (userRepository.existsByEmailIgnoreCase(request.getEmail().trim())) {
+        String email = normalizeEmail(request.getEmail());
+        if (userRepository.existsByEmailIgnoreCase(email)) {
             throw new IllegalArgumentException("Email đã được sử dụng");
         }
+        checkPassword(request.getPassword());
         String phoneNumber = validatePhoneNumber(request.getPhoneNumber(), null);
         Customer user = new Customer();
-        user.setEmail(request.getEmail().trim());
+        user.setEmail(email);
         user.setPassword(request.getPassword());
         user.setName(request.getName().trim());
         user.setPhoneNumber(phoneNumber);
         user.setDateOfBirth(request.getDateOfBirth());
         user.setActive(true);
-        return toResponse(customerRepository.save(user));
+        Customer saved = customerRepository.save(user);
+        linkCounterOrders(saved);
+        return toResponse(saved);
+    }
+
+    // R2: gắn các đơn tại quầy (chưa có tài khoản) có cùng SĐT vào tài khoản khách
+    @Transactional
+    public void linkCounterOrders(Customer customer) {
+        String phone = customer.getPhoneNumber();
+        orderRepository.findByCustomerIsNullAndCustomerPhoneIsNotNull().stream()
+                .filter(o -> o.getCustomerPhone().replaceAll(PHONE_SEPARATORS, "").equals(phone))
+                .forEach(o -> { o.setCustomer(customer); orderRepository.save(o); });
     }
 
     @Transactional(readOnly = true)
@@ -57,7 +73,12 @@ public class AccountService {
     public AccountResponse updateProfile(Long id, ProfileUpdateRequest request) {
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return null;
+        // Đổi mật khẩu: có gửi mật khẩu cũ thì phải khớp; mật khẩu mới >= 6 ký tự
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            if (request.getOldPassword() != null && !request.getOldPassword().equals(user.getPassword())) {
+                throw new IllegalArgumentException("Mật khẩu cũ không đúng");
+            }
+            checkPassword(request.getPassword());
             user.setPassword(request.getPassword());
         }
         if (request.getName() != null && !request.getName().isBlank()) user.setName(request.getName().trim());
@@ -76,7 +97,7 @@ public class AccountService {
         String u = request.getUsername().trim();
         User user = u.contains("@")
                 ? userRepository.findByEmailIgnoreCase(u).orElse(null)
-                : userRepository.findFirstByPhoneNumber(u.replace(" ", "")).orElse(null);
+                : userRepository.findFirstByPhoneNumber(u.replaceAll(PHONE_SEPARATORS, "")).orElse(null);
         if (user == null || !request.getPassword().equals(user.getPassword())) {
             throw new IllegalArgumentException("Sai tài khoản hoặc mật khẩu");
         }
@@ -109,9 +130,35 @@ public class AccountService {
         if (value == null || value.isBlank()) throw new IllegalArgumentException(field + " không được để trống");
     }
 
+    // Ký tự ngăn cách hay gõ trong SĐT: khoảng trắng, dấu chấm, gạch ngang
+    private static final String PHONE_SEPARATORS = "[\\s.\\-]";
+
+    // Chuẩn hoá SĐT (bỏ ngăn cách) rồi kiểm đúng dạng VN: 10 số, bắt đầu bằng 0
+    public static String normalizePhone(String phoneNumber) {
+        if (phoneNumber == null || phoneNumber.isBlank())
+            throw new IllegalArgumentException("Số điện thoại không được để trống");
+        String p = phoneNumber.replaceAll(PHONE_SEPARATORS, "");
+        if (!p.matches("0\\d{9}"))
+            throw new IllegalArgumentException("Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0");
+        return p;
+    }
+
+    // Email bắt buộc, đúng dạng ten@mien.xx
+    public static String normalizeEmail(String email) {
+        if (email == null || email.isBlank()) throw new IllegalArgumentException("Email không được để trống");
+        String e = email.trim();
+        if (!e.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) throw new IllegalArgumentException("Email không đúng định dạng");
+        return e;
+    }
+
+    // Mật khẩu tối thiểu 6 ký tự
+    public static void checkPassword(String password) {
+        if (password == null || password.length() < 6)
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự");
+    }
+
     private String validatePhoneNumber(String phoneNumber, Long currentUserId) {
-        require(phoneNumber, "Số điện thoại");
-        String normalized = phoneNumber.trim();
+        String normalized = normalizePhone(phoneNumber);
         boolean alreadyUsed = currentUserId == null
                 ? userRepository.existsByPhoneNumber(normalized)
                 : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);

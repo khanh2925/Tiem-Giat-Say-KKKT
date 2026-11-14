@@ -78,10 +78,12 @@ function Trips({ tasks, orders, shippers, sessions, load, showToast }) {
   // Đơn đã có lượt (chưa thất bại) cho loại này thì không cần phân công nữa
   const hasTask = (orderId, kind) => tasks.some(t => t.orderId === orderId && t.assignmentType === kind && t.deliveryStatus !== 'FAILED');
 
-  // Việc chưa phân công: đơn hẹn lấy tại nhà đang chờ, hoặc đơn giặt xong cần giao về
+  // Việc chưa phân công: đơn hẹn lấy tại nhà đang chờ, hoặc đơn giặt xong cần giao về.
+  // Chỉ đơn còn giao tận nhà (có số nhà): hụt 2 lần thì backend bỏ địa chỉ, khách tự tới quầy (R11)
+  const atHome = (o) => o.isPickup && o.receiverStreet;
   const needs = [
     ...orders.filter(o => o.isPickup && o.status === 'PENDING' && !hasTask(o.id, 'PICKUP')).map(o => ({ order: o, kind: 'PICKUP' })),
-    ...orders.filter(o => o.deliveryAreaName && (o.status === 'READY_FOR_PICKUP' || o.status === 'FAILED') && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
+    ...orders.filter(o => atHome(o) && (o.status === 'READY_FOR_PICKUP' || o.status === 'FAILED') && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
   ];
 
   const inDay = tasks.filter(t => !day || t.expectedDeliveryDate === day);
@@ -242,7 +244,7 @@ function TaskCard({ t }) {
         {date(t.expectedDeliveryDate)}
         {t.assignmentType === 'RETURN' && t.totalPrice ? ' · Thu ' + vnd(t.totalPrice) + ' qua VietQR' : ''}
       </span>
-      {failed && <span className="xs err">Không gặp khách, đơn đã quay lại danh sách chờ phân công</span>}
+      {failed && <span className="xs err">Không thành: đơn chờ phân lại; giao hụt 2 lần thì khách tự tới quầy</span>}
     </article>
   );
 }

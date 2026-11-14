@@ -8,7 +8,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.RegisterRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -16,12 +18,14 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
 
+import java.util.List;
 import java.util.Optional;
 
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private CustomerRepository customerRepository;
+    @Mock private OrderRepository orderRepository;
     @InjectMocks private AccountService accountService;
 
     @Test
@@ -82,6 +86,55 @@ class AccountServiceTest {
         ProfileUpdateRequest request = new ProfileUpdateRequest();
         request.setPhoneNumber("0909000000");
         assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, request));
+    }
+
+    @Test
+    void registerRejectsBadEmailPhoneAndShortPassword() {
+        RegisterRequest badEmail = validRequest();
+        badEmail.setEmail("khongphaiemail");
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(badEmail));
+        RegisterRequest badPhone = validRequest();
+        badPhone.setPhoneNumber("abc");
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(badPhone));
+        RegisterRequest shortPassword = validRequest();
+        shortPassword.setPassword("1");
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(shortPassword));
+    }
+
+    @Test
+    void registerNormalizesSpacedPhoneBeforeDuplicateCheck() {
+        RegisterRequest request = validRequest();
+        request.setPhoneNumber("0909 000.000");
+        when(userRepository.existsByPhoneNumber("0909000000")).thenReturn(true);
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(request));
+    }
+
+    @Test
+    void registerLinksCounterOrdersWithSamePhone() {
+        Order counterOrder = new Order();
+        counterOrder.setCustomerPhone("0909 000 000");
+        Order otherOrder = new Order();
+        otherOrder.setCustomerPhone("0911111111");
+        when(customerRepository.save(any(Customer.class))).thenAnswer(call -> call.getArgument(0));
+        when(orderRepository.findByCustomerIsNullAndCustomerPhoneIsNotNull()).thenReturn(List.of(counterOrder, otherOrder));
+        accountService.register(validRequest());
+        assertEquals("0909000000", counterOrder.getCustomer().getPhoneNumber());
+        assertEquals(null, otherOrder.getCustomer());
+    }
+
+    @Test
+    void changePasswordChecksOldPasswordWhenSent() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        customer.setPassword("123456");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        ProfileUpdateRequest wrongOld = new ProfileUpdateRequest();
+        wrongOld.setOldPassword("sai");
+        wrongOld.setPassword("654321");
+        assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, wrongOld));
+        ProfileUpdateRequest tooShort = new ProfileUpdateRequest();
+        tooShort.setPassword("1");
+        assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, tooShort));
     }
 
     private RegisterRequest validRequest() {

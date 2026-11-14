@@ -38,7 +38,7 @@ public class PaymentService {
         return toResponse(payment);
     }
 
-    // Khách thanh toán sau khi đã xác nhận giá chính thức
+    // Khách trả tiền một lần, khi nhận lại đồ (R9): tại quầy lúc Chờ trả, hoặc lúc shipper giao (Đang giao / Đã giao)
     @Transactional
     public PaymentResponse pay(PaymentRequest request) {
         Order order = orderRepository.findById(request.getOrderId())
@@ -47,8 +47,9 @@ public class PaymentService {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalArgumentException("Đơn hàng đã hủy, không thể thanh toán");
+        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.DELIVERING
+                && order.getStatus() != OrderStatus.SHIPPED) {
+            throw new IllegalArgumentException("Chỉ thu tiền khi khách nhận lại đồ (đơn đã giặt xong hoặc đang giao)");
         }
 
         PaymentMethod method = paymentMethodRepository.findById(request.getPaymentMethodId())
@@ -67,20 +68,12 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.SUCCESS);
         payment = paymentRepository.save(payment);
 
-        // Nếu đơn đang tiếp nhận -> chuyển sang PROCESSING (giặt/sấy)
-        if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
-            order.setStatus(OrderStatus.PROCESSING);
-            orderRepository.save(order);
-        } else if (order.getStatus() == OrderStatus.READY_FOR_PICKUP 
-                || order.getStatus() == OrderStatus.DELIVERING 
-                || order.getStatus() == OrderStatus.SHIPPED) {
-            // Thanh toán khi nhận lại đồ -> hoàn tất đơn
-            order.setStatus(OrderStatus.COMPLETED);
-            if (order.getReturnedDate() == null) {
-                order.setReturnedDate(LocalDateTime.now());
-            }
-            orderRepository.save(order);
+        // Thu tiền xong là khách đã nhận đồ -> hoàn tất đơn
+        order.setStatus(OrderStatus.COMPLETED);
+        if (order.getReturnedDate() == null) {
+            order.setReturnedDate(LocalDateTime.now());
         }
+        orderRepository.save(order);
         return toResponse(payment);
     }
 

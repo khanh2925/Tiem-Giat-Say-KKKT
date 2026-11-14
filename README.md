@@ -52,9 +52,39 @@ vn.edu.iuh.tiemgiatsaykkkt
 
 Mẫu để làm theo: `ServiceCategory` (CRUD đơn giản) và `Order` (có DTO, nghiệp vụ, transaction).
 
+## Tài khoản mẫu
+
+Có sau khi chạy `sample_data.sql`, mật khẩu đều là `123456`. Trang đăng nhập nhân viên có nút điền sẵn.
+
+| Vai trò | Đăng nhập | Vào trang |
+|---|---|---|
+| Quản lý | `admin@kkkt.vn` | `/dang-nhap` → `/admin` |
+| Nhân viên quầy | `quay@kkkt.vn` | `/dang-nhap` → `/employee` |
+| Shipper | `ship@kkkt.vn` | `/dang-nhap` → `/shipper` |
+| Khách hàng | `an@gmail.com`, `binh@gmail.com`, `chi@gmail.com` | `/khach/dang-nhap` |
+
+## Tài liệu cần đọc
+
+| File | Nội dung |
+|---|---|
+| `documents/requirements/NghiepVu_ChucNang.md` | Nghiệp vụ: 31 use case, quy tắc R1–R14, quy trình trạng thái đơn |
+| `documents/VIEC_CON_LAI.md` | **Việc còn thiếu của từng người** (kết quả kiểm thử 14/11) |
+| `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện: khung trang, màu, nút, chữ, bản điện thoại |
+| `documents/api-documentation/` | Tài liệu API theo người |
+
+## Quy trình đơn hàng (backend đã chặn, không đi tắt được)
+
+`PENDING` (chờ tiếp nhận) → `PENDING_PAYMENT` (đang kiểm đồ, chốt giá) → `PROCESSING` (đang giặt) → `READY_FOR_PICKUP` (chờ trả) → `COMPLETED`.
+Giao tận nhà: `READY_FOR_PICKUP` → `DELIVERING` (shipper bắt đầu giao) → `COMPLETED` (shipper xác nhận chuyển khoản) hoặc `SHIPPED` (đã giao, chưa thu) → thu tiền → `COMPLETED`. Giao hụt lần 1 → `FAILED` → hẹn giao lại; hụt lần 2 → khách tự tới quầy.
+
+- **Thu tiền một lần, khi khách nhận lại đồ** (R9). Thu xong đơn tự hoàn tất; chưa thu thì không hoàn tất được.
+- Đơn đã thu tiền không hủy được. `PUT /api/orders/{id}/status` chỉ cho đi tới bước kế, sai thì trả 400 kèm câu báo.
+- Lỗi nghiệp vụ: trong service `throw new IllegalArgumentException("câu tiếng Việt")`, `GlobalExceptionHandler` tự trả 400 cho giao diện, không cần try/catch ở controller.
+
 ## Quy tắc làm việc nhóm
 
-- Mỗi người làm trên nhánh riêng: `feature/ten-chuc-nang`, xong tạo Pull Request vào `main`.
+- **`frontend-react` là nhánh chuẩn.** Mỗi người tạo nhánh từ `frontend-react` (`git checkout frontend-react && git pull && git checkout -b ten-ban/viec`), làm xong tạo Pull Request vào `frontend-react`. Khi cả nhóm xong sẽ gộp `frontend-react` vào `main`.
+- Trước khi tạo PR: pull `frontend-react` mới nhất về nhánh mình, chạy lại Back-End + `npm run build` không lỗi, tự bấm thử luồng mình sửa.
 - `entities/` dùng chung: cần thêm hay đổi thuộc tính thì bàn trong nhóm trước rồi mới sửa.
 - Repository dùng chung (`ServiceRepository`, `CustomerRepository`, `EmployeeRepository`, `DeliveryAreaRepository`) đã có sẵn, dùng lại, không tạo trùng.
 - API trả về đơn/đối tượng có quan hệ 2 chiều thì dùng DTO, không trả thẳng entity (tránh JSON lặp vô hạn).
