@@ -2,7 +2,7 @@
 
 Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nhóm 15, môn Lập trình WWW (Java).
 
-- Front-End: React + TypeScript + Vite (thư mục `Front-End`)
+- Front-End: React 18 + JavaScript + Vite (thư mục `Front-End`)
 - Back-End: Java 21, Spring Boot 3.5.7, Spring Data JPA, REST API (thư mục `Back-End`)
 - Database: MariaDB
 
@@ -11,9 +11,32 @@ Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nh�
 1. Cài JDK 21 và MariaDB.
 2. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
 3. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Database `tiemgiatsaykkkt` sẽ tự tạo khi chạy.
-4. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
-5. Hibernate tự tạo bảng. Sau đó chạy `database/sample-data/sample_data.sql` trong HeidiSQL để có dữ liệu mẫu.
-6. Kiểm tra: mở `http://localhost:8080/api/test`.
+4. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
+5. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
+6. Hibernate tự tạo bảng. Sau đó chạy `database/sample-data/sample_data.sql` trong HeidiSQL để có dữ liệu mẫu.
+7. Kiểm tra: mở `http://localhost:8080/api/test`.
+
+## Chạy Front-End
+
+Chạy Back-End trước (cổng 8080), rồi:
+
+```bash
+cd Front-End
+npm install        # lần đầu, hoặc khi package.json đổi
+npm run dev
+```
+
+Mở `http://localhost:5173`. Vite tự chuyển mọi lời gọi `/api/...` sang `localhost:8080` nên không vướng CORS.
+
+- Khách: vào thẳng trang chủ. Quản lý / nhân viên / shipper: vào `http://localhost:5173/dang-nhap`, bấm nút tài khoản mẫu để điền sẵn (mật khẩu `123456`, cần đã chạy `sample_data.sql`).
+- Thử trên điện thoại cùng Wi-Fi: `npm run dev -- --host`, mở địa chỉ `Network:` mà Vite in ra.
+- Quy tắc giao diện (nút, màu, chữ, bố cục điện thoại): xem `Front-End/CHUAN_GIAO_DIEN.md` trước khi sửa màn nào.
+
+## Sau khi `git pull`
+
+- `package.json` đổi → chạy lại `npm install` trong `Front-End`.
+- `entities/` đổi → chỉ cần chạy lại Back-End, Hibernate tự thêm cột (`ddl-auto=update`). Đổi tên hay xóa cột thì xóa database `tiemgiatsaykkkt` rồi chạy lại từ bước 5.
+- `database/sample-data/sample_data.sql` đổi → xóa database, chạy lại Back-End rồi chạy lại file SQL.
 
 ## Cấu trúc Back-End
 
