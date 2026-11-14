@@ -88,7 +88,7 @@ export default function DatLich() {
   // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ), xong thì xóa giỏ
   async function submit() {
     setSaving(true); setSaveError('');
-    // Backend chưa có trường giờ hẹn và mã ưu đãi trong đơn nên ghi vào ghi chú cho tiệm
+    // Ghi chú hẹn giờ và thông tin thêm cho tiệm
     const fullNote = [
       (place === 'STORE' ? 'Mang đồ tới tiệm: ' : 'Lấy đồ: ') + timeText,
       promo && 'Ưu đãi: ' + promo.name,
@@ -122,7 +122,11 @@ export default function DatLich() {
           <dl className="kh-dl">
             <div><dt>{place === 'STORE' ? 'Mang đồ tới' : 'Lấy đồ'}</dt><dd>{timeText}</dd></div>
             <div><dt>Địa chỉ</dt><dd>{placeText}</dd></div>
-            {promo && <div><dt>Ưu đãi</dt><dd className="kh-money">{promo.name} (tiệm trừ khi báo giá)</dd></div>}
+            {done.discountAmount > 0 ? (
+              <div><dt>Ưu đãi</dt><dd className="kh-money">{done.promotionName} (−{vnd(done.discountAmount)})</dd></div>
+            ) : promo && (
+              <div><dt>Ưu đãi</dt><dd className="kh-money">{promo.name} (chưa đủ {promo.kg} kg, tiệm sẽ xét khi cân đồ)</dd></div>
+            )}
           </dl>
           <TotalRow label="Tổng, gồm phí giao" amount={done.totalPrice} tentative />
           <div className="row">
