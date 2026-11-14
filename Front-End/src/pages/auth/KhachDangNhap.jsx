@@ -12,6 +12,13 @@ const POINTS = [
   { icon: 'card', text: 'Trả một lần khi nhận lại đồ, quét VietQR' }
 ];
 
+// Tài khoản khách dùng thử: bấm 1 chạm để điền sẵn (mật khẩu 123456)
+const DEMO_CUSTOMERS = [
+  { name: 'Nguyễn Văn An', email: 'an@gmail.com' },
+  { name: 'Trần Thị Bình', email: 'binh@gmail.com' },
+  { name: 'Lê Minh Chi', email: 'chi@gmail.com' }
+];
+
 // Đăng nhập / đăng ký của khách hàng. Máy tính và điện thoại dùng chung trang này (CSS tự đổi bố cục)
 export default function KhachDangNhap() {
   const { login } = useAuth();
@@ -83,12 +90,7 @@ export default function KhachDangNhap() {
             <button type="button" role="tab" aria-selected={!isLogin} className={!isLogin ? 'on' : ''} onClick={() => switchTab('register')}>Đăng ký</button>
           </div>
 
-          <div>
-            <h2>{isLogin ? 'Chào mừng quay lại' : 'Tạo tài khoản'}</h2>
-            <p className="small muted auth-sub">
-              {isLogin ? 'Đăng nhập để đặt lịch lấy đồ và theo dõi đơn của bạn.' : 'Chỉ mất một phút, dùng để đặt lịch và theo dõi đơn.'}
-            </p>
-          </div>
+          {/* Tab Đăng nhập / Đăng ký ở trên đã nói đang làm gì, không cần thêm tiêu đề và câu giới thiệu */}
 
           {isLogin ? (
             <div>
@@ -121,6 +123,21 @@ export default function KhachDangNhap() {
               placeholder="Ít nhất 6 ký tự" autoComplete={isLogin ? 'current-password' : 'new-password'} />
           </div>
 
+          {isLogin && (
+            <div className="auth-demo-box">
+              <span className="xs muted b">Tài khoản dùng thử (mật khẩu 123456)</span>
+              <div className="auth-demo-pills">
+                {DEMO_CUSTOMERS.map(c => (
+                  <button key={c.email} type="button" className={'auth-demo-pill' + (form.username === c.email ? ' on' : '')}
+                    onClick={() => { setForm({ ...form, username: c.email, password: '123456' }); setError(''); }}>
+                    <Icon name="user" size={14} />
+                    <span><strong title={c.name}>{c.name.split(' ').slice(-2).join(' ')}</strong><small>{c.email}</small></span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <ErrorBox text={error} />
 
           <button type="submit" className="btn btn-primary btn-lg btn-wide" disabled={loading}>
@@ -129,9 +146,6 @@ export default function KhachDangNhap() {
 
           <div className="auth-or">hoặc</div>
           <Link to="/" className="btn btn-lg btn-wide">Tiếp tục không đăng nhập<Icon name="next" size={16} /></Link>
-          <p className="small muted auth-note">
-            Xem bảng giá và hỏi tiệm không cần tài khoản. Đặt lịch lấy đồ cần số điện thoại để shipper liên hệ.
-          </p>
         </form>
       </section>
     </div>
