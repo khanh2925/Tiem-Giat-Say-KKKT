@@ -31,11 +31,12 @@ function nextStep(o, paid) {
     case 'PENDING_PAYMENT': return { text: 'Cân, kiểm, chụp ảnh xong thì chốt giá và đưa đồ vào giặt.', label: 'Chốt giá, bắt đầu giặt', to: 'PROCESSING' };
     case 'PROCESSING': return { text: 'Giặt sấy xong thì báo để trả đồ.', label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
     case 'READY_FOR_PICKUP':
-      if (o.isPickup && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao. Hoặc thu tiền, trả đồ tại quầy nếu khách tới lấy sớm.', label: 'Khách đã lấy tại quầy', to: 'COMPLETED', soft: true };
+      if (o.isPickup && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao. Khách tới lấy sớm thì thu tiền ở khung Tiền.' };
       return paid ? { text: 'Đã thu tiền, trả đồ cho khách.', label: 'Khách đã nhận đồ', to: 'COMPLETED' }
         : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
-    case 'DELIVERING': return { text: 'Shipper đang giao. Giao xong đơn tự hoàn tất.' };
-    case 'SHIPPED': return { text: 'Đã giao tới khách. Xác nhận thanh toán để hoàn tất đơn.', label: 'Hoàn tất', to: 'COMPLETED' };
+    case 'DELIVERING': return { text: 'Shipper đang giao. Shipper xác nhận khách đã chuyển khoản thì đơn hoàn tất.' };
+    case 'SHIPPED': return paid ? { text: 'Đã giao và đã thu tiền.', label: 'Hoàn tất', to: 'COMPLETED' }
+      : { text: 'Đã giao nhưng chưa thu tiền. Khách chuyển khoản xong thì xác nhận ở khung Tiền, đơn tự hoàn tất.' };
     case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.', label: 'Hẹn ca giao lại', to: 'READY_FOR_PICKUP' };
     default: return null;
   }
@@ -124,7 +125,7 @@ export default function ChiTietDon() {
   };
   const isDataUrl = photo?.imgUrl.startsWith('data:');
 
-  // ----- Thanh toán: chỉ thu khi khách nhận lại đồ tại quầy; thu xong là trả đồ, đơn hoàn tất -----
+  // ----- Thanh toán: thu khi khách nhận lại đồ (Chờ trả tại quầy, hoặc Đã giao mà chưa thu); backend tự chuyển đơn sang Hoàn tất -----
   const chosenMethod = methods.find(m => m.id === pay.methodId);
   const shipHome = order.isPickup && order.receiverStreet;
   const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
@@ -132,7 +133,6 @@ export default function ChiTietDon() {
     if (!pay.methodId) return showToast('Chọn phương thức thanh toán', true);
     run(async () => {
       await api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId || null });
-      await api.put(`/api/orders/${id}/status?status=COMPLETED`);
     }, 'Đã thu tiền, đơn hoàn tất');
   };
 
@@ -272,7 +272,7 @@ export default function ChiTietDon() {
                     value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                 )}
                 <button type="button" className="btn btn-action btn-wide" onClick={confirmPay}>
-                  <Icon name="card" size={16} />Thu {vnd(order.totalPrice)} và trả đồ
+                  <Icon name="card" size={16} />Thu {vnd(order.totalPrice)}{order.status === 'SHIPPED' ? '' : ' và trả đồ'}
                 </button>
               </div>
             )}

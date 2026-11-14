@@ -10,7 +10,7 @@ import { vnd, orderCode, dateTime } from '../../utils/format';
 import { BackButton, OrderSummary, OrderItems } from './KhachChung';
 
 // Đơn đã kết thúc (tab "Đã xong"), còn lại là "Đang xử lý"
-const DONE = ['COMPLETED', 'CANCELLED', 'FAILED'];
+const DONE = ['COMPLETED', 'CANCELLED'];   // giao thất bại vẫn còn chạy: tiệm hẹn giao lại
 
 export default function DonCuaToi() {
   const { user } = useAuth();

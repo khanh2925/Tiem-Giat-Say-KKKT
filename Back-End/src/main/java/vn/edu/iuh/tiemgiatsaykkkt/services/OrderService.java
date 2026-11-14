@@ -21,6 +21,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -346,7 +347,10 @@ public class OrderService {
             Promotion promotion = promotionRepository.findById(request.getPromotionId())
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Không tìm thấy khuyến mãi id = " + request.getPromotionId()));
-            if (!Boolean.TRUE.equals(promotion.getActive())) {
+            LocalDate today = LocalDate.now();
+            boolean inDate = (promotion.getStartDate() == null || !today.isBefore(promotion.getStartDate()))
+                    && (promotion.getEndDate() == null || !today.isAfter(promotion.getEndDate()));
+            if (!Boolean.TRUE.equals(promotion.getActive()) || !inDate) {
                 throw new IllegalArgumentException("Khuyến mãi \"" + promotion.getName() + "\" không còn hiệu lực");
             }
             order.setPromotion(promotion);
