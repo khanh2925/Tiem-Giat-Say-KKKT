@@ -6,7 +6,7 @@ headers:
   Content-Type: application/json
 body:
   type: json
-  content: '{"customerName":"A","customerPhone":"0909","receivingStaffId":3,"items":[]}'
+  content: '{"customerName":"A","customerPhone":"0909000004","receivingStaffId":3,"items":[]}'
 scripts:
   - type: afterResponse
     code: |-

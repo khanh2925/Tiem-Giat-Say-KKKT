@@ -6,7 +6,7 @@ headers:
   Content-Type: application/json
 body:
   type: json
-  content: '{"orderId":2,"paymentMethodId":{{paymentMethodId}}}'
+  content: '{"orderId":5,"paymentMethodId":{{paymentMethodId}}}'
 scripts:
   - type: afterResponse
     code: |-

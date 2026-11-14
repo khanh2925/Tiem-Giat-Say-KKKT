@@ -1,0 +1,13 @@
+$kind: http-request
+description: "Giặt xong đơn 1: tới bước này mới thu tiền được (R9)"
+url: "{{baseUrl}}/api/orders/1/status?status=READY_FOR_PICKUP"
+method: PUT
+queryParams:
+  status: READY_FOR_PICKUP
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("status = READY_FOR_PICKUP", function () { pm.expect(pm.response.json().status).to.eql("READY_FOR_PICKUP"); });
+    language: text/javascript
+order: 21200

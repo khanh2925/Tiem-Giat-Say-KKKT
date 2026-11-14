@@ -36,6 +36,7 @@ Mở `http://localhost:5173`. Vite tự chuyển mọi lời gọi `/api/...` sa
 
 - `package.json` đổi → chạy lại `npm install` trong `Front-End`.
 - `entities/` đổi → chỉ cần chạy lại Back-End, Hibernate tự thêm cột (`ddl-auto=update`). Đổi tên hay xóa cột thì xóa database `tiemgiatsaykkkt` rồi chạy lại từ bước 5.
+- Cột **đổi kiểu** thì Hibernate không tự sửa, phải chạy lệnh SQL. Hiện có: ảnh dịch vụ chọn từ máy cần `ALTER TABLE service MODIFY image_url LONGTEXT;`
 - `database/sample-data/sample_data.sql` đổi → xóa database, chạy lại Back-End rồi chạy lại file SQL.
 
 ## Cấu trúc Back-End
@@ -75,6 +76,7 @@ Có sau khi chạy `sample_data.sql`, mật khẩu đều là `123456`. Trang đ
 ## Quy trình đơn hàng (backend đã chặn, không đi tắt được)
 
 `PENDING` (chờ tiếp nhận) → `PENDING_PAYMENT` (đang kiểm đồ, chốt giá) → `PROCESSING` (đang giặt) → `READY_FOR_PICKUP` (chờ trả) → `COMPLETED`.
+Khách chọn riêng **cách gửi** (`isPickup`: shipper tới lấy / tự mang tới) và **cách nhận lại** (`isDelivery`: shipper giao về / tự tới lấy), kèm ngày + buổi lấy và ngày + buổi giao (cách nhau ≥ 2 buổi). Phí ship = phí phường × số chiều tận nhà.
 Giao tận nhà: `READY_FOR_PICKUP` → `DELIVERING` (shipper bắt đầu giao) → `COMPLETED` (shipper xác nhận chuyển khoản) hoặc `SHIPPED` (đã giao, chưa thu) → thu tiền → `COMPLETED`. Giao hụt lần 1 → `FAILED` → hẹn giao lại; hụt lần 2 → khách tự tới quầy.
 
 - **Thu tiền một lần, khi khách nhận lại đồ** (R9). Thu xong đơn tự hoàn tất; chưa thu thì không hoàn tất được.
