@@ -143,6 +143,11 @@ export default function TaoDon() {
             <span className="muted">Số điện thoại</span><span>{created.customerPhone}</span>
             <span className="muted">Thời gian nhận</span><span>{dateTime(created.receivedDate)}</span>
             <span className="muted">Nhân viên tiếp nhận</span><span>{created.receivingStaffName}</span>
+            {created.discountAmount > 0 && (
+              <>
+                <span className="muted">Khuyến mãi</span><strong style={{ color: 'var(--brand-deep)' }}>{created.promotionName ? `${created.promotionName} (−${vnd(created.discountAmount)})` : `−${vnd(created.discountAmount)}`}</strong>
+              </>
+            )}
             <span className="muted">Tạm tính</span><strong className="td-money">{vnd(created.totalPrice)}</strong>
           </div>
           <div className="col small td-tight">

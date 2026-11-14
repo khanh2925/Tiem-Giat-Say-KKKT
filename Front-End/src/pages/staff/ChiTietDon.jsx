@@ -243,6 +243,12 @@ export default function ChiTietDon() {
             <h2 className="section-title">Tiền</h2>
             <div className="ct-money"><span className="ink2">Dịch vụ</span><span>{vnd(itemsTotal)}</span></div>
             <div className="ct-money"><span className="ink2">Phí giao nhận</span><span>{vnd(order.shippingFee)}</span></div>
+            {order.discountAmount > 0 && (
+              <div className="ct-money">
+                <span className="ink2">Khuyến mãi {order.promotionName ? `(${order.promotionName})` : ''}</span>
+                <span style={{ color: 'var(--brand-deep)' }}>−{vnd(order.discountAmount)}</span>
+              </div>
+            )}
             <div className="ct-money ct-total"><span className="b">Tổng</span><strong>{vnd(order.totalPrice)}</strong></div>
 
             {payment ? (
