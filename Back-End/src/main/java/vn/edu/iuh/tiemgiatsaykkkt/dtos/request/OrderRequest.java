@@ -13,6 +13,7 @@ public class OrderRequest {
     private String receiverStreet;
     private Long deliveryAreaId;     // null nếu khách nhận tại quầy
     private Long receivingStaffId;   // bắt buộc khi tạo đơn tại quầy
+    private Long promotionId;        // null nếu không áp dụng khuyến mãi
     private String note;
     private List<OrderItemRequest> items;
 
@@ -89,6 +90,14 @@ public class OrderRequest {
 
     public void setReceivingStaffId(Long receivingStaffId) {
         this.receivingStaffId = receivingStaffId;
+    }
+
+    public Long getPromotionId() {
+        return promotionId;
+    }
+
+    public void setPromotionId(Long promotionId) {
+        this.promotionId = promotionId;
     }
 
     public String getNote() {

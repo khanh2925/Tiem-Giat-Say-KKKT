@@ -111,6 +111,7 @@ export default function TaoDon() {
         customerPhone: customer ? undefined : phoneSearch.trim(),
         isPickup: false,
         receivingStaffId: user.id,
+        promotionId: promoOk ? Number(promotionId) : null,
         note: fullNote || null,
         items: lines.map(l => ({ serviceId: l.service.id, quantity: l.quantity }))
       });

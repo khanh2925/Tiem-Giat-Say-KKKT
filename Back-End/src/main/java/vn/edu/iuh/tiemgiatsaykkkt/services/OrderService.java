@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
@@ -35,6 +36,7 @@ public class OrderService {
     private final CustomerRepository customerRepository;
     private final EmployeeRepository employeeRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
+    private final PromotionRepository promotionRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
 
     public OrderService(OrderRepository orderRepository,
@@ -45,6 +47,7 @@ public class OrderService {
                         CustomerRepository customerRepository,
                         EmployeeRepository employeeRepository,
                         DeliveryAreaRepository deliveryAreaRepository,
+                        PromotionRepository promotionRepository,
                         UserEventService userEventService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
@@ -54,6 +57,7 @@ public class OrderService {
         this.customerRepository = customerRepository;
         this.employeeRepository = employeeRepository;
         this.deliveryAreaRepository = deliveryAreaRepository;
+        this.promotionRepository = promotionRepository;
         this.userEventService = userEventService;
     }
 
@@ -279,7 +283,10 @@ public class OrderService {
     private OrderResponse recalculate(Order order) {
         List<OrderDetail> details = orderDetailRepository.findByOrderId(order.getId());
         order.setOrderDetails(details);
-        order.setTotalPrice(calculateTotal(details) + order.getShippingFee());
+        double subtotal = calculateTotal(details);
+        double discount = calcDiscount(order, subtotal);
+        order.setDiscountAmount(discount);
+        order.setTotalPrice(subtotal - discount + order.getShippingFee());
         return toResponse(orderRepository.save(order));
     }
 
@@ -323,6 +330,18 @@ public class OrderService {
         } else {
             order.setShippingFee(0);
         }
+
+        // Áp dụng khuyến mãi nếu có
+        if (request.getPromotionId() != null) {
+            Promotion promotion = promotionRepository.findById(request.getPromotionId())
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "Không tìm thấy khuyến mãi id = " + request.getPromotionId()));
+            if (!Boolean.TRUE.equals(promotion.getActive())) {
+                throw new IllegalArgumentException("Khuyến mãi \"" + promotion.getName() + "\" không còn hiệu lực");
+            }
+            order.setPromotion(promotion);
+        }
+
         return order;
     }
 
@@ -353,8 +372,30 @@ public class OrderService {
         }
 
         order.setOrderDetails(details);
-        order.setTotalPrice(calculateTotal(details) + order.getShippingFee());
+        double subtotal = calculateTotal(details);
+        double discount = calcDiscount(order, subtotal);
+        order.setDiscountAmount(discount);
+        order.setTotalPrice(subtotal - discount + order.getShippingFee());
         return toResponse(orderRepository.save(order));
+    }
+
+    // Tính số tiền giảm giá dựa trên promotion gắn vào đơn và tổng tiền hàng (chưa kể ship)
+    private double calcDiscount(Order order, double subtotal) {
+        Promotion promotion = order.getPromotion();
+        if (promotion == null) return 0;
+        // Kiểm tra điều kiện kg tối thiểu
+        if (promotion.getKg() != null && promotion.getKg() > 0) {
+            double totalKg = 0;
+            if (order.getOrderDetails() != null) {
+                for (OrderDetail d : order.getOrderDetails()) {
+                    if ("KG".equals(d.getService().getUnit())) {
+                        totalKg += d.getQuantity();
+                    }
+                }
+            }
+            if (totalKg < promotion.getKg()) return 0;
+        }
+        return Math.round(subtotal * promotion.getDiscount() / 100.0);
     }
 
     private double calculateTotal(List<OrderDetail> details) {
@@ -399,6 +440,12 @@ public class OrderService {
         }
         if (order.getReceivingStaff() != null) {
             r.setReceivingStaffName(order.getReceivingStaff().getName());
+        }
+        if (order.getPromotion() != null) {
+            r.setPromotionId(order.getPromotion().getId());
+            r.setPromotionName(order.getPromotion().getName());
+            // Đọc discountAmount đã lưu sẵn trong entity (không tính lại)
+            r.setDiscountAmount(order.getDiscountAmount() != null ? order.getDiscountAmount() : 0);
         }
 
         List<OrderItemResponse> items = new ArrayList<>();

@@ -187,38 +187,46 @@ INSERT INTO cart_detail (id, quantity, cart_id, service_id) VALUES
 -- Các NULL bên dưới là có chủ đích:
 --   * returned_date chưa có khi đơn chưa hoàn thành.
 --   * customer_id không có đối với khách vãng lai.
+--   * discount_amount = 0 cho các đơn không đủ điều kiện khuyến mãi (< 10 kg).
+--
+-- Tính toán lại chuẩn:
+--   Đơn 1: 3kg×15k=45k + chăn 1×50k=50k → subtotal=95k, ship=15k, 3kg<10kg → discount=0  → total=110k
+--   Đơn 2: vest 1×80k → subtotal=80k, ship=0, 0kg<10kg → discount=0  → total=80k
+--   Đơn 3: 5kg×15k=75k → subtotal=75k, ship=20k, 5kg<10kg → discount=0  → total=95k
+--   Đơn 4: 2vest×80k=160k, ship=0, promotion_id=2 (inactive) → discount=0  → total=160k
+--   Đơn 5: 3kg×15k=45k + ủi 1×10k=10k → subtotal=55k, ship=15k, 3kg<10kg → discount=0  → total=70k
 INSERT INTO orders (
-    id, status, total_price, shipping_fee, note, is_pickup,
+    id, status, total_price, discount_amount, shipping_fee, note, is_pickup,
     received_date, returned_date,
     customer_name, customer_phone,
     receiver_name, receiver_phone, receiver_street,
     delivery_area_id, customer_id, receiving_staff_id, promotion_id
 ) VALUES
-(1, 'PENDING_PAYMENT', 110000, 15000,
+(1, 'PENDING_PAYMENT', 110000, 0, 15000,
     'Đã tiếp nhận đồ, đang chờ khách thanh toán', 0,
     '2026-10-22 09:00:00', NULL,
     'Khách lẻ', '0909123456',
     'Khách lẻ', '0909123456', '12 Nguyễn Văn Lượng',
     1, NULL, 3, 1),
-(2, 'PENDING', 80000, 0,
+(2, 'PENDING', 80000, 0, 0,
     'Khách đặt online, chờ cửa hàng nhận đồ', 1,
     NULL, NULL,
     'Nguyễn Văn An', '0901000001',
     'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
     1, 1, 3, 1),
-(3, 'PROCESSING', 95000, 20000,
+(3, 'PROCESSING', 95000, 0, 20000,
     '[21/10 08:30] Đã nhận đồ và xác nhận dịch vụ với khách', 0,
     '2026-10-21 08:30:00', NULL,
     'Trần Thị Bình', '0901000002',
     'Trần Thị Bình', '0901000002', '45 Phan Văn Trị',
     2, 2, 3, 1),
-(4, 'COMPLETED', 160000, 0,
+(4, 'COMPLETED', 160000, 0, 0,
     'Đơn đã hoàn thành và khách đã nhận đồ', 0,
     '2026-10-18 10:00:00', '2026-10-20 17:00:00',
     'Nguyễn Văn An', '0901000001',
     'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
     1, 1, 3, 2),
-(5, 'READY_FOR_PICKUP', 60000, 15000,
+(5, 'READY_FOR_PICKUP', 70000, 0, 15000,
     'Đã giặt xong, chờ nhân viên giao trả', 0,
     '2026-10-23 08:00:00', NULL,
     'Lê Minh Chi', '0901000003',
