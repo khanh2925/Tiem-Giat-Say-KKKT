@@ -17,7 +17,7 @@ const NEXT_ACTION = {
   READY_FOR_PICKUP: { label: 'Trả đồ, thu tiền' },
   DELIVERING: { label: 'Theo dõi' },   // shipper giao xong thì đơn tự hoàn tất
   SHIPPED: { label: 'Hoàn tất', to: 'COMPLETED' },
-  FAILED: { label: 'Xử lý' }
+  FAILED: { label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' }
 };
 // Các cột của bảng điều phối (đơn còn đang chạy)
 const BOARD_COLUMNS = ['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'READY_FOR_PICKUP', 'DELIVERING', 'FAILED'];

@@ -81,7 +81,7 @@ function Trips({ tasks, orders, shippers, sessions, load, showToast }) {
   // Việc chưa phân công: đơn hẹn lấy tại nhà đang chờ, hoặc đơn giặt xong cần giao về
   const needs = [
     ...orders.filter(o => o.isPickup && o.status === 'PENDING' && !hasTask(o.id, 'PICKUP')).map(o => ({ order: o, kind: 'PICKUP' })),
-    ...orders.filter(o => o.deliveryAreaName && o.status === 'READY_FOR_PICKUP' && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
+    ...orders.filter(o => o.deliveryAreaName && (o.status === 'READY_FOR_PICKUP' || o.status === 'FAILED') && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
   ];
 
   const inDay = tasks.filter(t => !day || t.expectedDeliveryDate === day);

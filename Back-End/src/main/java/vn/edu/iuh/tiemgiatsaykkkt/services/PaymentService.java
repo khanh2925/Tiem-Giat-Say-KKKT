@@ -67,9 +67,18 @@ public class PaymentService {
         payment.setStatus(PaymentStatus.SUCCESS);
         payment = paymentRepository.save(payment);
 
-        // đơn đang chờ thanh toán -> chuyển sang đang xử lý (giặt/sấy)
+        // Nếu đơn đang tiếp nhận -> chuyển sang PROCESSING (giặt/sấy)
         if (order.getStatus() == OrderStatus.PENDING_PAYMENT) {
             order.setStatus(OrderStatus.PROCESSING);
+            orderRepository.save(order);
+        } else if (order.getStatus() == OrderStatus.READY_FOR_PICKUP 
+                || order.getStatus() == OrderStatus.DELIVERING 
+                || order.getStatus() == OrderStatus.SHIPPED) {
+            // Thanh toán khi nhận lại đồ -> hoàn tất đơn
+            order.setStatus(OrderStatus.COMPLETED);
+            if (order.getReturnedDate() == null) {
+                order.setReturnedDate(LocalDateTime.now());
+            }
             orderRepository.save(order);
         }
         return toResponse(payment);

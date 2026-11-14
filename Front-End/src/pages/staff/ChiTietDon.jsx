@@ -26,17 +26,17 @@ const STEPS = [
 function nextStep(o, paid) {
   switch (o.status) {
     case 'PENDING': return o.isPickup
-      ? { text: 'Chờ shipper lấy đồ. Lấy xong đơn tự sang bước kiểm đồ.' }
+      ? { text: 'Chờ shipper lấy đồ về tiệm. Hoặc bấm tiếp nhận nếu khách tự mang đồ tới.', label: 'Đã nhận đồ tại tiệm', to: 'PENDING_PAYMENT', soft: true }
       : { text: 'Khách mang đồ tới thì nhận đồ rồi cân, kiểm.', label: 'Đã nhận đồ', to: 'PENDING_PAYMENT' };
     case 'PENDING_PAYMENT': return { text: 'Cân, kiểm, chụp ảnh xong thì chốt giá và đưa đồ vào giặt.', label: 'Chốt giá, bắt đầu giặt', to: 'PROCESSING' };
     case 'PROCESSING': return { text: 'Giặt sấy xong thì báo để trả đồ.', label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
     case 'READY_FOR_PICKUP':
-      if (o.isPickup && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao. Shipper đi thì đơn tự sang Giao hàng.' };
+      if (o.isPickup && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao. Hoặc thu tiền, trả đồ tại quầy nếu khách tới lấy sớm.', label: 'Khách đã lấy tại quầy', to: 'COMPLETED', soft: true };
       return paid ? { text: 'Đã thu tiền, trả đồ cho khách.', label: 'Khách đã nhận đồ', to: 'COMPLETED' }
         : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
     case 'DELIVERING': return { text: 'Shipper đang giao. Giao xong đơn tự hoàn tất.' };
-    case 'SHIPPED': return { text: 'Đã giao tới khách.', label: 'Hoàn tất', to: 'COMPLETED' };
-    case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.' };
+    case 'SHIPPED': return { text: 'Đã giao tới khách. Xác nhận thanh toán để hoàn tất đơn.', label: 'Hoàn tất', to: 'COMPLETED' };
+    case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.', label: 'Hẹn ca giao lại', to: 'READY_FOR_PICKUP' };
     default: return null;
   }
 }
@@ -127,7 +127,7 @@ export default function ChiTietDon() {
   // ----- Thanh toán: chỉ thu khi khách nhận lại đồ tại quầy; thu xong là trả đồ, đơn hoàn tất -----
   const chosenMethod = methods.find(m => m.id === pay.methodId);
   const shipHome = order.isPickup && order.receiverStreet;
-  const canPay = order.status === 'READY_FOR_PICKUP' && !shipHome;
+  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
   const confirmPay = () => {
     if (!pay.methodId) return showToast('Chọn phương thức thanh toán', true);
     run(async () => {
