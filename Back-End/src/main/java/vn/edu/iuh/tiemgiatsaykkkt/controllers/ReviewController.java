@@ -31,6 +31,12 @@ public class ReviewController {
         return service.findByCustomer(customerId);
     }
 
+    // GET /api/reviews/service/3 : đánh giá của các đơn có dịch vụ này (trang chi tiết dịch vụ)
+    @GetMapping("/service/{serviceId}")
+    public List<ReviewResponse> getByService(@PathVariable Long serviceId) {
+        return service.findByService(serviceId);
+    }
+
     // POST /api/reviews : khách đánh giá đơn đã hoàn thành
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ReviewRequest request) {

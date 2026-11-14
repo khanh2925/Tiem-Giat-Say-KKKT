@@ -6,6 +6,7 @@ import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd } from '../../utils/format';
 import { unit } from './KhachChung';
+import ChiTietDichVu from './ChiTietDichVu';
 import './TrangChu.css';
 
 // Điểm giống nghĩa (0..1) từ tìm kiếm AI -> nhãn mức phù hợp
@@ -29,7 +30,7 @@ export default function TrangChu() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState(null); // kết quả tìm theo nghĩa: [{ serviceId, score }]
   const [searching, setSearching] = useState(false);
-  const [openId, setOpenId] = useState(null);   // dịch vụ đang mở xem mô tả
+  const [openId, setOpenId] = useState(null);   // dịch vụ đang mở hộp chi tiết
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [toast, showToast] = useToast();
@@ -66,10 +67,10 @@ export default function TrangChu() {
     setSearching(false);
   }
 
-  // Bấm vào dịch vụ: mở/đóng mô tả, ghi sự kiện xem cho phần gợi ý
-  function toggleOpen(s) {
-    if (openId !== s.id) trackEvent('VIEW_SERVICE', s.id, me?.id);
-    setOpenId(openId === s.id ? null : s.id);
+  // Bấm vào dịch vụ: mở hộp chi tiết + đánh giá, ghi sự kiện xem cho phần gợi ý
+  function openDetail(s) {
+    trackEvent('VIEW_SERVICE', s.id, me?.id);
+    setOpenId(s.id);
   }
 
   // Thêm/bớt 1 đơn vị trong giỏ. Chưa đăng nhập thì chuyển sang đăng nhập
@@ -157,10 +158,10 @@ export default function TrangChu() {
             const tag = tags[s.id];
             return (
               <div key={s.id} className={'tc-tile' + (qty ? ' pick' : '')}>
-                <button type="button" className="tc-tile-view" onClick={() => toggleOpen(s)} aria-expanded={openId === s.id}>
+                <button type="button" className="tc-tile-view" onClick={() => openDetail(s)} aria-haspopup="dialog">
                   <img src={s.imageUrl} alt="" />
                   <span className="b">{s.name}</span>
-                  <span className="small muted">{openId === s.id ? s.description : s.categoryName}</span>
+                  <span className="small muted">{s.categoryName}</span>
                   {tag && <span className="chip chip-vio">{tag}</span>}
                 </button>
                 <div className="tc-tile-foot">
@@ -195,6 +196,11 @@ export default function TrangChu() {
           <Link to="/gio-hang" className="btn">Xem giỏ</Link>
           <Link to="/dat-lich" className="btn btn-action">Chọn lịch lấy đồ</Link>
         </div>
+      )}
+
+      {byId[openId] && (
+        <ChiTietDichVu service={byId[openId]} qty={items.find(l => l.serviceId === openId)?.quantity || 0}
+          onChange={d => changeQty(byId[openId], d)} onClose={() => setOpenId(null)} />
       )}
 
       {toast}

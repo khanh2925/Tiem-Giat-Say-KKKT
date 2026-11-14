@@ -193,6 +193,7 @@
 .kh-star.on { color: var(--star); background: var(--warn-bg); border-color: var(--warn-line); }
 .kh-star-sm { display: inline-flex; color: var(--rule-2); }
 .kh-star-sm.on { color: var(--star); }
+.kh-star-sm.on svg, .kh-star.on svg { fill: currentColor; }
 
 .kh-msg {
   display: flex; flex-direction: column; gap: 6px; padding: 14px 18px;
