@@ -1,15 +1,13 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { vnd, date, initials } from '../../utils/format';
+import { Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { vnd, date } from '../../utils/format';
 import { CardTitle } from './KhachChung';
 
 export default function TaiKhoan() {
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [profile, setProfile] = useState(null);
   const [error, setError] = useState('');
   const [toast, showToast] = useToast();
@@ -19,62 +17,16 @@ export default function TaiKhoan() {
     api.get(`/api/users/${user.id}`).then(setProfile).catch(e => setError(e.message));
   }, [user.id]);
 
-  const doLogout = () => { logout(); navigate('/'); };
-
   if (error) return <ErrorBox text={error} />;
   if (!profile) return <Loading />;
 
+  // Tên trang, đơn, hỗ trợ, đăng xuất đã có ở menu trên và menu dưới tên khách: trang chỉ còn 3 thẻ cần sửa
   return (
     <div className="kh-page">
-      <PageHeader title="Tài khoản" sub="Thông tin liên lạc, sổ địa chỉ và mật khẩu." />
-
       <div className="kh-account">
-        {/* Cột trái: Thẻ định danh & Lối tắt điều hướng */}
-        <aside className="kh-account-side">
-          <div className="card kh-card kh-profile-summary">
-            <div className="kh-profile-head">
-              <span className="kh-avatar">{initials(profile.name)}</span>
-              <div className="kh-profile-meta">
-                <strong>{profile.name}</strong>
-                <span className="small ink2">{profile.phoneNumber || 'Chưa cập nhật SĐT'}</span>
-                <span className="xs muted">{profile.email}</span>
-              </div>
-            </div>
-
-            <nav className="kh-nav" aria-label="Lối tắt tài khoản">
-              <Link to="/don-cua-toi">
-                <span className="kh-nav-icon"><Icon name="orders" size={17} /></span>
-                <span className="spacer">Đơn giặt của tôi</span>
-                <Icon name="next" size={16} />
-              </Link>
-              <Link to="/danh-gia">
-                <span className="kh-nav-icon"><Icon name="star" size={17} /></span>
-                <span className="spacer">Đánh giá dịch vụ</span>
-                <Icon name="next" size={16} />
-              </Link>
-              <Link to="/ho-tro">
-                <span className="kh-nav-icon"><Icon name="help" size={17} /></span>
-                <span className="spacer">Hỗ trợ & khiếu nại</span>
-                <Icon name="next" size={16} />
-              </Link>
-            </nav>
-
-            <div className="kh-profile-foot">
-              <button type="button" className="btn btn-danger btn-wide" onClick={doLogout}>
-                <Icon name="logout" size={16} />Đăng xuất
-              </button>
-            </div>
-          </div>
-        </aside>
-
-        {/* Cột phải: Chi tiết hồ sơ, Sổ địa chỉ & Bảo mật */}
-        <div className="kh-stack">
-          <ProfileCard profile={profile} onSaved={setProfile} notify={showToast} />
-          <div className="kh-2col">
-            <AddressCard customerId={user.id} notify={showToast} />
-            <PasswordCard userId={user.id} notify={showToast} />
-          </div>
-        </div>
+        <ProfileCard profile={profile} onSaved={setProfile} notify={showToast} />
+        <AddressCard customerId={user.id} notify={showToast} />
+        <PasswordCard userId={user.id} notify={showToast} />
       </div>
       {toast}
     </div>
@@ -106,33 +58,21 @@ function ProfileCard({ profile, onSaved, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Thông tin cá nhân" sub="Tiệm liên hệ qua số điện thoại này khi shipper tới lấy và giao trả đồ.">
-        <button type="button" className="btn btn-sm" onClick={edit}><Icon name="edit" size={15} />Chỉnh sửa</button>
+      <CardTitle title="Thông tin cá nhân">
+        <button type="button" className="btn btn-sm" onClick={edit}><Icon name="edit" size={15} />Sửa</button>
       </CardTitle>
 
       <dl className="kh-dl">
-        <div className="kh-dl-item">
-          <dt><Icon name="user" size={14} />Họ và tên</dt>
-          <dd>{profile.name || '—'}</dd>
-        </div>
-        <div className="kh-dl-item">
-          <dt><Icon name="phone" size={14} />Số điện thoại</dt>
-          <dd className="mono">{profile.phoneNumber || '—'}</dd>
-        </div>
-        <div className="kh-dl-item">
-          <dt><Icon name="info" size={14} />Địa chỉ Email</dt>
-          <dd>{profile.email || '—'}</dd>
-        </div>
-        <div className="kh-dl-item">
-          <dt><Icon name="clock" size={14} />Ngày sinh</dt>
-          <dd>{date(profile.dateOfBirth) || 'Chưa cập nhật'}</dd>
-        </div>
+        <div><dt>Họ tên</dt><dd>{profile.name || '—'}</dd></div>
+        <div><dt>SĐT</dt><dd>{profile.phoneNumber || '—'}</dd></div>
+        <div><dt>Email</dt><dd>{profile.email || '—'}</dd></div>
+        <div><dt>Ngày sinh</dt><dd>{date(profile.dateOfBirth) || 'Chưa cập nhật'}</dd></div>
       </dl>
 
       {form && (
         <Modal title="Sửa thông tin cá nhân" onClose={() => setForm(null)} footer={<>
           <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button type="button" className="btn btn-primary" onClick={save}>Lưu thay đổi</button>
+          <button type="button" className="btn btn-primary" onClick={save}>Lưu</button>
         </>}>
           <div className="grid-form">
             <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} autoComplete="name" /></label>
@@ -187,23 +127,20 @@ function AddressCard({ customerId, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Sổ địa chỉ" sub="Địa chỉ mặc định được tự động điền khi đặt lịch lấy đồ.">
-        <button type="button" className="btn btn-sm btn-primary" onClick={() => { setErr(''); setForm({ address: '', deliveryAreaId: '', isDefault: false }); }}>
-          <Icon name="plus" size={15} />Thêm địa chỉ
+      <CardTitle title="Sổ địa chỉ">
+        <button type="button" className="btn btn-sm" onClick={() => { setErr(''); setForm({ address: '', deliveryAreaId: '', isDefault: false }); }}>
+          <Icon name="plus" size={15} />Thêm
         </button>
       </CardTitle>
 
       {!addresses && !err && <Loading />}
       {addresses?.length === 0 && (
-        <div className="kh-empty-box">
-          <Empty text="Bạn chưa lưu địa chỉ giao nhận nào." />
-        </div>
+        <Empty text="Bạn chưa lưu địa chỉ giao nhận nào." />
       )}
       {addresses?.length > 0 && (
         <div className="kh-addr-list">
           {addresses.map(a => (
             <div key={a.id} className={'kh-addr' + (a.isDefault ? ' is-default' : '')}>
-              <span className="kh-addr-pin"><Icon name="map" size={18} /></span>
               <span className="kh-grow">
                 <span className="row">
                   <strong>{a.deliveryAreaName || 'Khu vực giao nhận'}</strong>
@@ -211,7 +148,7 @@ function AddressCard({ customerId, notify }) {
                 </span>
                 <span className="kh-addr-text">{a.address}</span>
                 {feeOf(a.deliveryAreaId) !== undefined && (
-                  <span className="xs muted">Phí giao nhận: {vnd(feeOf(a.deliveryAreaId))} mỗi lượt</span>
+                  <span className="xs muted">Phí giao nhận {vnd(feeOf(a.deliveryAreaId))}/lượt</span>
                 )}
               </span>
               {!a.isDefault && (
@@ -224,12 +161,11 @@ function AddressCard({ customerId, notify }) {
         </div>
       )}
       {!form && <ErrorBox text={err} />}
-      <p className="xs muted kh-foot-hint">Địa chỉ mặc định được bảo vệ để tránh xóa nhầm.</p>
 
       {form && (
         <Modal title="Thêm địa chỉ giao nhận" onClose={() => setForm(null)} footer={<>
           <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button type="button" className="btn btn-primary" onClick={save}>Lưu địa chỉ</button>
+          <button type="button" className="btn btn-primary" onClick={save}>Lưu</button>
         </>}>
           <label>
             <span className="lbl">Khu vực giao nhận *</span>
@@ -273,7 +209,7 @@ function PasswordCard({ userId, notify }) {
 
   return (
     <section className="card kh-card">
-      <CardTitle title="Đổi mật khẩu" sub="Cập nhật mật khẩu định kỳ để bảo vệ tài khoản của bạn." />
+      <CardTitle title="Đổi mật khẩu" />
       <div className="kh-pw-form">
         <label>
           <span className="lbl">Mật khẩu mới</span>
@@ -288,9 +224,7 @@ function PasswordCard({ userId, notify }) {
           <span>Hiển thị mật khẩu</span>
         </label>
         <ErrorBox text={err} />
-        <div className="kh-pw-actions">
-          <button type="button" className="btn btn-primary" onClick={change}>Cập nhật mật khẩu</button>
-        </div>
+        <div><button type="button" className="btn btn-primary" onClick={change}>Đổi mật khẩu</button></div>
       </div>
     </section>
   );

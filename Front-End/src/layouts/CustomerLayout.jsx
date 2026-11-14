@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { NavLink, Outlet, Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/common/Icon';
 import ChatWidget from '../components/customer/ChatWidget';
@@ -21,6 +22,15 @@ export default function CustomerLayout() {
   const me = user?.roleName === 'CUSTOMER' ? user : null;
   const navigate = useNavigate();
   const doLogout = () => { logout(); navigate('/'); };
+  const [menu, setMenu] = useState(false);   // menu xổ xuống dưới tên khách
+
+  // Menu đang mở: bấm bất kỳ đâu (kể cả 1 mục trong menu) thì đóng lại
+  useEffect(() => {
+    if (!menu) return;
+    const close = () => setMenu(false);
+    document.addEventListener('click', close);
+    return () => document.removeEventListener('click', close);
+  }, [menu]);
 
   return (
     <div className="cus">
@@ -38,21 +48,28 @@ export default function CustomerLayout() {
           <span className="cus-right">
             <span className="small muted cus-hotline"><Icon name="phone" size={14} />Hotline 0909 686 868</span>
             <Link to="/gio-hang" className="icon-btn" aria-label="Giỏ dịch vụ"><Icon name="bag" /></Link>
+            {/* Khách: bấm tên để mở menu Tài khoản / Đơn của tôi / Đăng xuất */}
             {me && (
-              <Link to="/tai-khoan" className="cus-me">
-                <span className="avatar">{initials(me.name)}</span>
-                <strong className="small">{me.name}</strong>
-              </Link>
+              <span className="cus-menu">
+                <button type="button" className="cus-me" aria-expanded={menu} onClick={e => { e.stopPropagation(); setMenu(!menu); }}>
+                  <span className="avatar">{initials(me.name)}</span>
+                  <strong className="small">{me.name}</strong>
+                  <Icon name="down" size={14} />
+                </button>
+                {menu && (
+                  <span className="cus-drop card">
+                    <Link to="/tai-khoan"><Icon name="user" size={16} />Tài khoản</Link>
+                    <Link to="/don-cua-toi"><Icon name="orders" size={16} />Đơn của tôi</Link>
+                    <Link to="/danh-gia"><Icon name="star" size={16} />Đánh giá đơn</Link>
+                    <button type="button" className="cus-logout" onClick={doLogout}><Icon name="logout" size={16} />Đăng xuất</button>
+                  </span>
+                )}
+              </span>
             )}
             {/* Nhân viên đang đăng nhập mà mở trang khách: cho lối quay về trang làm việc */}
             {user && !me && <Link to={homeOf(user)} className="btn btn-sm">Vào trang làm việc</Link>}
-            {user ? (
-              <button type="button" className="btn btn-sm btn-quiet cus-logout" onClick={doLogout}>
-                <Icon name="logout" size={16} />Đăng xuất
-              </button>
-            ) : (
-              <Link to="/khach/dang-nhap" className="btn btn-sm">Đăng nhập</Link>
-            )}
+            {user && !me && <button type="button" className="btn btn-sm btn-quiet" onClick={doLogout}>Đăng xuất</button>}
+            {!user && <Link to="/khach/dang-nhap" className="btn btn-sm">Đăng nhập</Link>}
           </span>
         </div>
       </header>

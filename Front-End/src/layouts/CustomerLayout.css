@@ -202,15 +202,21 @@
   transform: translateY(0) scale(0.98);
 }
 
-.cus-logout {
-  color: var(--bad-ink);
-  min-height: 38px;
-  white-space: nowrap;
-  flex-shrink: 0;
+/* Menu xổ xuống dưới tên khách */
+.cus-me { background: var(--surface); cursor: pointer; font: inherit; }
+.cus-menu { position: relative; }
+.cus-drop {
+  position: absolute; right: 0; top: calc(100% + 8px); z-index: 40;
+  min-width: 200px; padding: 6px; display: flex; flex-direction: column;
+  box-shadow: var(--shadow-lg);
 }
-.cus-logout:hover {
-  background: var(--bad-bg);
+.cus-drop a, .cus-drop button {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 0 12px;
+  border: 0; border-radius: var(--radius-md); background: transparent;
+  color: var(--ink); font: inherit; font-size: 14px; text-decoration: none; cursor: pointer; text-align: left;
 }
+.cus-drop a:hover, .cus-drop button:hover { background: var(--paper-2); text-decoration: none; }
+.cus-drop .cus-logout { color: var(--bad-ink); border-top: 1px solid var(--rule); border-radius: 0 0 var(--radius-md) var(--radius-md); margin-top: 4px; }
 
 /* Màn hình laptop vừa (ẩn nhãn hotline để ưu tiên không gian cho nav) */
 @media (max-width: 1320px) {
@@ -242,13 +248,9 @@
     padding: 2px;
     border: 0;
   }
-  .cus-logout {
-    padding: 0 8px;
-    font-size: 0;
-    gap: 0;
-  }
+  .cus-me > svg { display: none; }
   .cus-main {
-    padding: 18px 16px 88px;
+    padding: 18px 16px 140px; /* chừa thanh tab đáy + nút Hỏi tiệm */
   }
   .cus-tabbar {
     display: grid;

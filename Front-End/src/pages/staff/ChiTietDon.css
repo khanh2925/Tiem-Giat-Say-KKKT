@@ -1,5 +1,8 @@
 /* Màn Chi tiết đơn */
-.ct-select { width: auto; height: 38px; min-height: 38px; }
+
+/* Tiêu đề có mũi tên quay lại danh sách */
+.ct-title { display: inline-flex; align-items: center; gap: 6px; }
+.ct-back { width: 36px; padding: 0; justify-content: center; margin-left: -8px; }
 
 /* Thanh tiến trình 5 bước */
 .ct-steps {
@@ -10,8 +13,9 @@
   gap: 12px;
   font-size: 13px;
   color: var(--muted);
-  padding: 16px 20px;
+  padding: 16px 20px 12px;
 }
+.ct-next { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-top: 1px solid var(--rule); background: var(--paper-2); }
 .ct-steps li { display: flex; flex-direction: column; gap: 8px; font-weight: 500; }
 .ct-steps li::before {
   content: '';
@@ -132,5 +136,17 @@
 
 @media (max-width: 1000px) {
   .ct { grid-template-columns: 1fr; }
-  .ct-steps { overflow-x: auto; }
+}
+
+/* Điện thoại: dòng đồ chia 2 tầng (tên trên, số lượng + tiền dưới), nút bước tiếp kéo rộng */
+@media (max-width: 600px) {
+  .ct-steps { gap: 4px; font-size: 11.5px; padding: 14px 12px 10px; white-space: nowrap; }
+  .ct-next { flex-wrap: wrap; padding: 12px 16px; }
+  .ct-next .ct-grow { flex-basis: 100%; }
+  .ct-next .btn:last-child { flex: 1; }
+  .ct-head { flex-wrap: wrap; padding: 12px 16px; }
+  .ct-item { flex-wrap: wrap; row-gap: 8px; gap: 10px; padding: 12px 16px; }
+  .ct-item .ct-grow { flex-basis: calc(100% - 62px); }
+  .ct-qty span { min-width: 48px; }
+  .ct-sub { margin-left: auto; min-width: 0; }
 }

@@ -4,8 +4,10 @@ Mọi màn phải theo đúng các quy tắc dưới đây để cả web nhìn 
 
 ## 1. Khung trang
 - **Màn quản lý / nhân viên quầy / shipper** (nằm trong `AdminLayout`): bọc nội dung bằng `<div className="page">`. Đầu trang luôn là `<PageHeader title="…" sub="…">nút chính</PageHeader>`.
-- **Màn khách** (nằm trong `CustomerLayout`): cũng mở đầu bằng `<PageHeader>` (trừ Trang chủ có khối giới thiệu lớn). Trên điện thoại khách có thanh tab dưới đáy.
+- **Màn khách** (nằm trong `CustomerLayout`): **không** dùng `<PageHeader>` / tiêu đề trang. Menu trên, menu dưới tên khách và thanh tab đáy đã cho biết đang ở đâu; đầu trang vào thẳng nội dung (ô tìm, danh sách có tab, thẻ). Tên khối đặt trong thẻ (`section-title`). Ngoại lệ duy nhất: màn kết quả như "Đã đặt lịch DH-xxxx".
+- Trên máy tính (cao ~720px), mỗi màn khách trừ Trang chủ phải **vừa 1 màn, không cuộn**: bỏ chữ giới thiệu thừa, gộp thông tin trùng (vd. món trong giỏ chỉ hiện ở khung tóm tắt), dùng hàng nhãn–giá trị thay ô to. Danh sách + chi tiết (Đơn của tôi, Hỗ trợ, Đánh giá) dùng chung khung `kh-split`: tab ở đầu danh sách, nút thêm mới cùng hàng tab.
 - **Không có khung "điện thoại" riêng**: trang nhân viên hay mở bằng điện thoại (Kiểm đồ hôm nay, Kiểm đồ đơn, Shipper) vẫn nằm trong `AdminLayout`. Trên màn ≤860px menu trái gập thành nút ☰; nội dung tự co về 1 cột.
+- **Trạng thái đơn đi từng bước**: không có ô chọn trạng thái tự do. Màn Chi tiết đơn có khung tiến trình + dòng "Tiếp theo" và một nút sang bước kế; bước do việc khác tự chuyển (shipper lấy/giao, thu tiền) chỉ hiện hướng dẫn. Thu tiền **khi khách nhận lại đồ** (R9): tại quầy là nút "Thu … và trả đồ" ở bước Chờ trả (thu xong đơn hoàn tất), giao tận nhà thì shipper xác nhận chuyển khoản.
 - Bảng nhiều cột trên điện thoại (≤760px) đổi thành thẻ: mỗi dòng 2 tầng (xem `DonHang.css`).
 - Khoảng cách giữa các khối `gap: 16–20px`. Thẻ nội dung: class `card` (+ `card-pad` khi có chữ bên trong).
 

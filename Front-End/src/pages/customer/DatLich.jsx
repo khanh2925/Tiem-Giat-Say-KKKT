@@ -135,106 +135,86 @@ export default function DatLich() {
 
   return (
     <div className="kh-page">
-      <PageHeader title="Đặt lịch lấy đồ" sub="Điền 3 bước, shipper tới lấy đúng giờ bạn chọn." />
+      {/* Cả trang gọn trong 1 màn: trái là 3 lựa chọn, phải là giỏ + tiền + nút đặt */}
+      <div className="kh-main dl">
+        <section className="card kh-card dl-form">
+          {/* Bước 1: địa chỉ lấy & giao, hoặc tự mang tới tiệm */}
+          <h2 className="section-title"><Step n={1}>Địa chỉ lấy &amp; giao</Step></h2>
+          <div className="dl-opts" role="radiogroup" aria-label="Địa chỉ">
+            {addresses.map(a => {
+              const ar = areas.find(x => x.id === a.deliveryAreaId);
+              return (
+                <button key={a.id} type="button" role="radio" aria-checked={place === a.id} disabled={!ar}
+                  className={'kh-opt' + (place === a.id ? ' on' : '')} onClick={() => setPlace(a.id)}>
+                  <strong>{a.deliveryAreaName || 'Chưa có khu vực'}</strong>
+                  <span className="xs ink2 dl-clip">{a.address}</span>
+                  <span className="xs kh-money">{ar ? vnd(ar.feePerTurn) + '/lượt' : 'Khu vực chưa phục vụ'}</span>
+                </button>
+              );
+            })}
+            <button type="button" role="radio" aria-checked={place === 'STORE'} className={'kh-opt' + (place === 'STORE' ? ' on' : '')} onClick={() => setPlace('STORE')}>
+              <strong className="row"><Icon name="store" size={15} />Tự mang tới tiệm</strong>
+              <span className="xs ink2 dl-clip">45 Lê Đức Thọ, Gò Vấp</span>
+              <span className="xs kh-money">Miễn phí</span>
+            </button>
+            <button type="button" className="kh-opt add" onClick={() => { setAddrErr(''); setNewAddr({ address: '', deliveryAreaId: areas[0]?.id || '' }); }}>
+              <Icon name="plus" size={16} />Địa chỉ khác
+            </button>
+          </div>
 
-      <div className="kh-main">
-        <div className="kh-stack">
-          {/* Bước 1: đồ cần giặt (lấy từ giỏ) */}
-          <section className="card kh-card">
-            <CardTitle title={<Step n={1}>Đồ cần giặt</Step>}><Link to="/gio-hang" className="btn btn-sm">Sửa giỏ</Link></CardTitle>
-            {items.length === 0 && <><Empty text="Chưa có dịch vụ nào. Chọn dịch vụ trước khi đặt lịch." /><Link to="/" className="btn">Chọn dịch vụ</Link></>}
-            <div>
+          {/* Bước 2: ngày rồi buổi */}
+          <h2 className="section-title dl-sep"><Step n={2}>{place === 'STORE' ? 'Mang đồ tới lúc' : 'Lấy đồ lúc'}</Step></h2>
+          <div className="dl-row four">
+            {DAYS.map((d, i) => (
+              <button key={i} type="button" aria-pressed={day === i} className={'kh-opt center' + (day === i ? ' on' : '')} onClick={() => setDay(i)}>
+                <span className="xs">{d.dow}</span><strong>{d.date}</strong>
+              </button>
+            ))}
+          </div>
+          <div className="dl-row">
+            {sessions.map(s => (
+              <button key={s.id} type="button" aria-pressed={sessionId === s.id} className={'kh-opt center' + (sessionId === s.id ? ' on' : '')} onClick={() => setSessionId(s.id)}>
+                <strong>{s.name}</strong><span className="xs">{s.startTime.slice(0, 5)}–{s.endTime.slice(0, 5)}</span>
+              </button>
+            ))}
+          </div>
+          <span className="xs muted">Giao lại sớm nhất sau 2 buổi kể từ lúc tiệm nhận đồ.</span>
+
+          {/* Bước 3: ghi chú, 1 dòng là đủ */}
+          <label className="field dl-sep"><span className="section-title"><Step n={3}>Ghi chú cho tiệm / shipper</Step></span>
+            <input className="in" value={note} onChange={e => setNote(e.target.value)} placeholder="VD: áo trắng giặt riêng, gọi trước 10 phút…" />
+          </label>
+        </section>
+
+        {/* Tóm tắt: đồ trong giỏ, thời gian, tiền, nút đặt */}
+        <aside className="card kh-card kh-aside dl-sum">
+          <CardTitle title="Tóm tắt đơn"><Link to="/gio-hang" className="btn btn-sm">Sửa giỏ</Link></CardTitle>
+          {items.length === 0 && <><Empty text="Chưa có dịch vụ nào." /><Link to="/" className="btn">Chọn dịch vụ</Link></>}
+          {items.length > 0 && (
+            <div className="dl-items">
               {items.map(l => (
-                <div key={l.id} className="kh-line">
-                  <span className="kh-grow">
-                    <strong>{l.serviceName}</strong>
-                    <span className="xs muted">{vnd(l.unitPrice)}/{unit(l.unit)}</span>
-                  </span>
-                  <span className="ink2">× {l.quantity} {unit(l.unit)}</span>
-                  <strong className="kh-amt">{vnd(l.subtotal)}</strong>
-                </div>
+                <div key={l.id} className="kh-sum"><span>{l.serviceName} × {l.quantity} {unit(l.unit)}</span><span>{vnd(l.subtotal)}</span></div>
               ))}
             </div>
-            <p className="xs muted">Số kg chỉ là ước lượng, tiệm cân lại khi nhận đồ.</p>
-          </section>
-
-          {/* Bước 2: địa chỉ lấy & giao, hoặc tự mang tới tiệm */}
-          <section className="card kh-card">
-            <h2 className="section-title"><Step n={2}>Địa chỉ lấy &amp; giao</Step></h2>
-            <div className="kh-opts addr" role="radiogroup" aria-label="Địa chỉ">
-              {addresses.map(a => {
-                const ar = areas.find(x => x.id === a.deliveryAreaId);
-                return (
-                  <button key={a.id} type="button" role="radio" aria-checked={place === a.id} disabled={!ar}
-                    className={'kh-opt' + (place === a.id ? ' on' : '')} onClick={() => setPlace(a.id)}>
-                    <strong>{a.deliveryAreaName || 'Chưa có khu vực'}</strong>
-                    <span className="xs ink2">{a.address}</span>
-                    <span className="xs kh-money">{ar ? vnd(ar.feePerTurn) + '/lượt' : 'Khu vực chưa phục vụ'}</span>
-                  </button>
-                );
-              })}
-              <button type="button" role="radio" aria-checked={place === 'STORE'} className={'kh-opt' + (place === 'STORE' ? ' on' : '')} onClick={() => setPlace('STORE')}>
-                <strong className="row"><Icon name="store" size={16} />Tự mang tới tiệm</strong>
-                <span className="xs ink2">45 Lê Đức Thọ, Phường 6, Gò Vấp</span>
-                <span className="xs kh-money">Miễn phí giao nhận</span>
-              </button>
-              <button type="button" className="kh-opt add" onClick={() => { setAddrErr(''); setNewAddr({ address: '', deliveryAreaId: areas[0]?.id || '' }); }}>
-                <Icon name="plus" size={16} />Địa chỉ khác
-              </button>
-            </div>
-          </section>
-
-          {/* Bước 3: ngày và buổi */}
-          <section className="card kh-card">
-            <h2 className="section-title"><Step n={3}>{place === 'STORE' ? 'Mang đồ tới lúc' : 'Lấy đồ lúc'}</Step></h2>
-            <div className="kh-opts four">
-              {DAYS.map((d, i) => (
-                <button key={i} type="button" aria-pressed={day === i} className={'kh-opt' + (day === i ? ' on' : '')} onClick={() => setDay(i)}>
-                  <span className="xs">{d.dow}</span><strong>{d.date}</strong>
-                </button>
-              ))}
-            </div>
-            <div className="kh-opts">
-              {sessions.map(s => (
-                <button key={s.id} type="button" aria-pressed={sessionId === s.id} className={'kh-opt center' + (sessionId === s.id ? ' on' : '')} onClick={() => setSessionId(s.id)}>
-                  <strong>{s.name}</strong><span className="xs">{s.startTime.slice(0, 5)}–{s.endTime.slice(0, 5)}</span>
-                </button>
-              ))}
-            </div>
-            <span className="xs muted">Giao lại sớm nhất sau 2 buổi kể từ lúc tiệm nhận đồ.</span>
-          </section>
-
-          <section className="card kh-card">
-            <label className="field"><span className="lbl">Ghi chú cho tiệm / shipper</span>
-              <textarea className="in" rows={2} value={note} onChange={e => setNote(e.target.value)} placeholder="VD: áo trắng giặt riêng, gọi trước 10 phút, gửi bảo vệ tòa nhà…" />
-            </label>
-          </section>
-        </div>
-
-        {/* Tóm tắt đơn */}
-        <aside className="card kh-card kh-aside">
-          <h2 className="section-title">Tóm tắt đơn</h2>
+          )}
           <div className="kh-sum"><span>Lúc</span><strong>{timeText}</strong></div>
           <div className="kh-sum"><span>Tại</span><span>{placeText}</span></div>
-          <div className="kh-sum"><span>Tiền dịch vụ ({items.length} dịch vụ)</span><span>{vnd(cart.total)}</span></div>
           <div className="kh-sum"><span>Phí giao nhận</span><span>{vnd(fee)}</span></div>
           {promos.length > 0 && (
-            <label className="field"><span className="lbl">Mã khuyến mãi</span>
-              <select className="in" value={promoId} onChange={e => setPromoId(e.target.value)}>
-                <option value="">Không dùng</option>
-                {promos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
-              </select>
-            </label>
+            <select className="in" aria-label="Mã khuyến mãi" value={promoId} onChange={e => setPromoId(e.target.value)}>
+              <option value="">Không dùng mã khuyến mãi</option>
+              {promos.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
           )}
           {promo && !promoOk && <p className="kh-note warn">Cần từ {promo.kg} kg (giỏ đang có {kg} kg). Tiệm sẽ xét lại khi cân đồ thực tế.</p>}
           {promoOk && <div className="kh-sum"><span>Ưu đãi −{promo.discount}%</span><span className="kh-money">−{vnd(discount)}</span></div>}
           <TotalRow amount={grand} tentative />
-          <p className="kh-note warn">Bạn trả tiền <strong>một lần khi nhận lại đồ</strong> (quét VietQR khi shipper giao).</p>
           <ErrorBox text={saveError} />
           <button type="button" className="btn btn-action btn-lg btn-wide" disabled={!canSubmit} onClick={submit}>
             <Icon name="clock" size={18} />
             {saving ? 'Đang đặt lịch…' : 'Xác nhận đặt lịch lấy đồ'}
           </button>
+          <p className="xs muted dl-center">Trả tiền một lần khi nhận lại đồ (quét VietQR khi shipper giao).</p>
         </aside>
       </div>
 

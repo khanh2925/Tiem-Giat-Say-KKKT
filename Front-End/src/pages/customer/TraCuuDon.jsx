@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
-import { PageHeader } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { OrderSummary, OrderItems } from './KhachChung';
@@ -38,9 +37,9 @@ export default function TraCuuDon() {
 
   return (
     <div className="kh-page narrow">
-      <PageHeader title="Tra cứu đơn" sub="Không cần đăng nhập. Nhập mã đơn trên phiếu nhận đồ và số điện thoại lúc đặt." />
-
-      <form className="card kh-card kh-form-row" onSubmit={search}>
+      {/* Không đặt tiêu đề: ô nhập tự nói lên việc của trang, kèm 1 dòng hướng dẫn */}
+      <div className="card kh-card">
+      <form className="kh-form-row" onSubmit={search}>
         <label className="field"><span className="lbl">Mã đơn</span>
           <input className="in mono" required value={code} onChange={e => setCode(e.target.value)} placeholder="VD: DH-0004" />
         </label>
@@ -49,6 +48,8 @@ export default function TraCuuDon() {
         </label>
         <button type="submit" className="btn btn-primary" disabled={loading}><Icon name="search" size={18} />{loading ? 'Đang tìm…' : 'Tra cứu'}</button>
       </form>
+      <p className="xs muted">Không cần đăng nhập: nhập mã đơn trên phiếu nhận đồ và số điện thoại lúc đặt.</p>
+      </div>
 
       {notFound && (
         <div className="card kh-card">

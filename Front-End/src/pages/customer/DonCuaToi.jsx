@@ -4,7 +4,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { PageHeader, Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
+import { Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { PAYMENT_STATUS } from '../../constants/status';
 import { vnd, orderCode, dateTime } from '../../utils/format';
 import { BackButton, OrderSummary, OrderItems } from './KhachChung';
@@ -53,7 +53,6 @@ export default function DonCuaToi() {
 
   return (
     <div className="kh-page">
-      <PageHeader title="Đơn của tôi" sub="Theo dõi tiến trình giặt và giao nhận của từng đơn." />
       <div className={'kh-split' + (selId ? ' has-detail' : '')}>
         <aside className="card kh-list">
           <div className="kh-list-head"><Tabs items={tabs} value={tab} onChange={switchTab} /></div>
