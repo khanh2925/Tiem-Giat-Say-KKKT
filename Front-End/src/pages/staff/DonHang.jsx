@@ -15,8 +15,8 @@ const NEXT_ACTION = {
   PENDING_PAYMENT: { label: 'Chốt giá' },
   PROCESSING: { label: 'Báo giặt xong', to: 'READY_FOR_PICKUP' },
   READY_FOR_PICKUP: { label: 'Trả đồ, thu tiền' },
-  DELIVERING: { label: 'Theo dõi' },   // shipper giao xong thì đơn tự hoàn tất
-  SHIPPED: { label: 'Hoàn tất', to: 'COMPLETED' },
+  DELIVERING: { label: 'Theo dõi' },   // shipper xác nhận chuyển khoản thì đơn tự hoàn tất
+  SHIPPED: { label: 'Thu tiền' },      // đã giao nhưng chưa thu: mở chi tiết để thu
   FAILED: { label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' }
 };
 // Các cột của bảng điều phối (đơn còn đang chạy)

@@ -60,9 +60,9 @@ const HEADLINE = {
   PROCESSING: ['Đồ của bạn đang được giặt', 'Tiệm sẽ báo khi đồ sẵn sàng giao lại.'],
   READY_FOR_PICKUP: ['Đồ đã giặt xong', 'Tiệm sẽ giao lại cho bạn hoặc bạn ghé quầy nhận.'],
   DELIVERING: ['Shipper đang giao đồ cho bạn', 'Shipper sẽ gọi trước khi tới.'],
-  SHIPPED: ['Đã giao đồ', 'Cảm ơn bạn đã dùng dịch vụ!'],
+  SHIPPED: ['Đã giao đồ', 'Bạn chuyển khoản cho tiệm theo tổng tiền bên dưới để hoàn tất đơn.'],
   COMPLETED: ['Đơn đã hoàn thành', 'Cảm ơn bạn đã dùng dịch vụ!'],
-  FAILED: ['Giao không thành công', 'Tiệm sẽ liên hệ để hẹn lại. Bạn có thể gửi yêu cầu hỗ trợ.'],
+  FAILED: ['Giao không thành công', 'Đồ đã mang về tiệm, tiệm sẽ gọi hẹn ca giao lại. Giao hụt lần 2 thì bạn tới quầy nhận.'],
   CANCELLED: ['Đơn đã hủy', 'Đơn này không còn được xử lý.']
 };
 
