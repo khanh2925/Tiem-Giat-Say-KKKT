@@ -2,15 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { PageHeader, Modal, Loading, ErrorBox, useToast } from '../../components/common/ui';
+import { PageHeader, Modal, Loading, ErrorBox, useToast, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, initials, shipText, slotText } from '../../utils/format';
-import './ChiTietDon.css';
+import { vnd, orderCode, dateTime, initials, shipText, slotText, unit, stepOf } from '../../utils/format';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
+import './ChiTietDon.css';
 
-const UNIT = { KG: 'kg', ITEM: 'món' };
 // Các bước tiến trình, mỗi bước gồm các trạng thái thuộc về nó (đơn gửi tại quầy không có bước Giao hàng)
 const STEPS = [
   { label: 'Tiếp nhận', statuses: ['PENDING', 'PENDING_PAYMENT'] },
@@ -95,11 +94,7 @@ export default function ChiTietDon() {
   const logLines = (order.note || '').split('\n').filter(Boolean);
 
   // ----- Món trong đơn -----
-  const changeQty = (item, delta) => {
-    const quantity = item.quantity + delta;
-    if (quantity <= 0) return;
-    run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity, itemCondition: item.itemCondition }));
-  };
+  const changeQty = (item, quantity) => run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity, itemCondition: item.itemCondition }));
   const saveCondition = (item, text) => {
     if (text === (item.itemCondition || '')) return;
     run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity: item.quantity, itemCondition: text }), 'Đã lưu tình trạng');
@@ -198,11 +193,9 @@ export default function ChiTietDon() {
                       aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
                   ) : <span className="xs muted">{item.itemCondition || 'Không ghi chú tình trạng'}</span>}
                 </div>
-                <span className="ct-qty">
-                  {editable && <button type="button" aria-label="Giảm" onClick={() => changeQty(item, item.unit === 'KG' ? -0.5 : -1)}>−</button>}
-                  <span>{item.quantity} {UNIT[item.unit]}</span>
-                  {editable && <button type="button" aria-label="Tăng" onClick={() => changeQty(item, item.unit === 'KG' ? 0.5 : 1)}>+</button>}
-                </span>
+                {editable
+                  ? <Stepper value={item.quantity} unit={unit(item.unit)} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} />
+                  : <span className="b">{item.quantity} {unit(item.unit)}</span>}
                 <strong className="small ct-sub">{vnd(item.subtotal)}</strong>
                 {editable && <button type="button" className="ct-del" aria-label={`Xóa ${item.serviceName}`} onClick={() => removeItem(item)}><Icon name="trash" size={15} /></button>}
               </div>
@@ -312,7 +305,7 @@ export default function ChiTietDon() {
             <label className="lbl" htmlFor="ct-service">Dịch vụ</label>
             <select id="ct-service" className="in" value={newItem.serviceId} onChange={e => setNewItem({ ...newItem, serviceId: e.target.value })}>
               <option value="">Chọn dịch vụ…</option>
-              {services.map(s => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price)}/{UNIT[s.unit]}</option>)}
+              {services.map(s => <option key={s.id} value={s.id}>{s.name} · {vnd(s.price)}/{unit(s.unit)}</option>)}
             </select>
           </div>
           <div className="grid-form">

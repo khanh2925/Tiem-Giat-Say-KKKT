@@ -49,3 +49,8 @@ export function slotText(day, sessionName) {
   const [, m, d] = day.split('-');
   return `${sessionName || ''} ${Number(d)}/${Number(m)}`.trim();
 }
+
+// Đơn vị tính của dịch vụ: "KG" -> "kg", "ITEM" -> "món"; bước tăng giảm số lượng (kg tăng 0,5)
+const UNIT = { KG: 'kg', ITEM: 'món' };
+export const unit = (u) => UNIT[u] || u;
+export const stepOf = (u) => (u === 'KG' ? 0.5 : 1);

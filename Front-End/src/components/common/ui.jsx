@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import Icon from './Icon';
+import StatusChip from './StatusChip';
+import { vnd, orderCode } from '../../utils/format';
 
 // Các mảnh giao diện dùng chung cho MỌI màn, đảm bảo tính nhất quán của Hệ thống thiết kế (Design System).
 
@@ -110,6 +112,64 @@ export function Modal({ title, onClose, children, footer, className = '' }) {
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
     </div>
+  );
+}
+
+// Ô − số + : value là số lượng; onChange(giá trị mới). typing = cho gõ thẳng số (màn tạo đơn)
+export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng' }) {
+  const set = (v) => onChange(Math.max(0, Math.round(v * 10) / 10));
+  return (
+    <span className="stepper">
+      <button type="button" aria-label="Giảm" disabled={value - step < min} onClick={() => set(value - step)}>−</button>
+      {typing
+        ? <input type="number" inputMode="decimal" step={step} min="0" value={value} aria-label={label} onChange={e => set(Number(e.target.value) || 0)} />
+        : <span>{value}{u ? ' ' + u : ''}</span>}
+      {typing && u && <small>{u}</small>}
+      <button type="button" aria-label="Tăng" onClick={() => set(value + step)}>+</button>
+    </span>
+  );
+}
+
+// Dòng tổng tiền. tag: nhãn vàng cạnh chữ (tentative = "Giá tạm tính" + chú thích tiệm cân lại)
+export function TotalRow({ label = 'Tổng', amount, tentative, tag = tentative && 'Giá tạm tính' }) {
+  return (
+    <>
+      <div className="total-row">
+        <span className="b">{label}</span>
+        {tag && <span className="chip st-pending">{tag}</span>}
+        <span className="spacer" />
+        <strong className="total-big">{vnd(amount)}</strong>
+      </div>
+      {tentative && <p className="xs muted">* Tiệm sẽ cân đồ thực tế khi nhận và chụp ảnh xác nhận trước khi giặt.</p>}
+    </>
+  );
+}
+
+// Đầu màn "đã xong" (đặt lịch, tạo đơn): dấu tích, tiêu đề, mã đơn + trạng thái
+export function DoneHead({ title, order }) {
+  return (
+    <div className="done-head">
+      <span className="done-icon"><Icon name="check" size={28} /></span>
+      <div>
+        <h2>{title}</h2>
+        <div className="row"><span className="mono done-code">{orderCode(order.id)}</span><StatusChip status={order.status} /></div>
+      </div>
+    </div>
+  );
+}
+
+// Các bước tiếp theo của đơn: steps = [{ icon, title, sub, side }] (side: giờ hẹn hoặc nút bên phải)
+export function NextSteps({ steps }) {
+  return (
+    <ol className="next-steps">
+      {steps.map(s => (
+        <li key={s.title}>
+          <span className="next-icon"><Icon name={s.icon} size={18} /></span>
+          <div><strong>{s.title}</strong><span className="small ink2">{s.sub}</span></div>
+          {s.side && <span className="next-side">{s.side}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
 
