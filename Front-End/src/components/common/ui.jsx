@@ -96,10 +96,10 @@ export function StatCard({ label, figure, sub, icon, variant = 'default' }) {
 }
 
 // Hộp thoại (thêm / sửa / xác nhận)
-export function Modal({ title, onClose, children, footer }) {
+export function Modal({ title, onClose, children, footer, className = '' }) {
   return (
     <div className="modal-back" onClick={onClose}>
-      <div className="modal" role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
+      <div className={'modal ' + className} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
         <div className="row">
           <h2>{title}</h2>
           <span className="spacer" />

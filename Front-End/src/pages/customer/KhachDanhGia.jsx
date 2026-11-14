@@ -6,7 +6,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { orderCode, dateTime } from '../../utils/format';
-import { BackButton, OrderItems } from './KhachChung';
+import { BackButton, OrderItems, StarRow } from './KhachChung';
 
 const STAR_TEXT = ['Chưa chọn', 'Rất tệ', 'Chưa ổn', 'Tạm được', 'Hài lòng', 'Rất hài lòng'];
 const QUICK = ['Sạch thơm', 'Đúng hẹn', 'Ủi phẳng', 'Nhân viên thân thiện', 'Giá hợp lý', 'Giao trễ', 'Còn vết bẩn'];
@@ -144,11 +144,3 @@ export default function KhachDanhGia() {
   );
 }
 
-// Hàng sao chỉ để xem
-function StarRow({ n, size = 14 }) {
-  return (
-    <span className="row" style={{ gap: 2 }} aria-label={n + ' sao'}>
-      {[1, 2, 3, 4, 5].map(i => <span key={i} className={'kh-star-sm' + (i <= n ? ' on' : '')}><Icon name="star" size={size} /></span>)}
-    </span>
-  );
-}

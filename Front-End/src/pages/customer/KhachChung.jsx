@@ -8,6 +8,15 @@ import './KhachTrang.css';
 export const UNIT = { KG: 'kg', ITEM: 'món' };
 export const unit = (u) => UNIT[u] || u;
 
+// Hàng sao chỉ để xem
+export function StarRow({ n, size = 14 }) {
+  return (
+    <span className="row" style={{ gap: 2 }} aria-label={n + ' sao'}>
+      {[1, 2, 3, 4, 5].map(i => <span key={i} className={'kh-star-sm' + (i <= Math.round(n) ? ' on' : '')}><Icon name="star" size={size} /></span>)}
+    </span>
+  );
+}
+
 // Tiêu đề thẻ: tên + dòng mô tả + nút bên phải
 export function CardTitle({ title, sub, children }) {
   return (

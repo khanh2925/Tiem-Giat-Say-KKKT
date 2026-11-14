@@ -44,6 +44,14 @@ public class ReviewService {
         return toResponseList(reviewRepository.findByCustomerIdOrderByCreatedAtDesc(customerId));
     }
 
+    // Đánh giá công khai theo dịch vụ: ẩn SĐT của khách
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> findByService(Long serviceId) {
+        List<ReviewResponse> list = toResponseList(reviewRepository.findByServiceId(serviceId));
+        list.forEach(r -> r.setCustomerPhone(null));
+        return list;
+    }
+
     @Transactional
     public ReviewResponse create(ReviewRequest request) {
         if (request.getOrderId() == null) {
