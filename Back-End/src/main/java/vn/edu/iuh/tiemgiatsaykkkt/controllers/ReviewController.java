@@ -48,12 +48,10 @@ public class ReviewController {
         }
     }
 
-    // DELETE /api/reviews/1 : xoá đánh giá
-    @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
-        if (!service.delete(id)) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.noContent().build();
+    // PUT /api/reviews/1/toggle-hidden : ẩn đánh giá vi phạm (bấm lần nữa thì hiện lại)
+    @PutMapping("/{id}/toggle-hidden")
+    public ResponseEntity<ReviewResponse> toggleHidden(@PathVariable Long id) {
+        ReviewResponse res = service.toggleHidden(id);
+        return res == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(res);
     }
 }

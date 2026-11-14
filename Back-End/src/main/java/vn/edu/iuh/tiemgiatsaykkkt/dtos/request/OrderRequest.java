@@ -1,5 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.dtos.request;
 
+import java.time.LocalDate;
+
 import java.util.List;
 
 // Dữ liệu gửi lên khi tạo đơn (online hoặc tại quầy)
@@ -7,7 +9,12 @@ public class OrderRequest {
     private Long customerId;         // null nếu là khách vãng lai (tạo tại quầy)
     private String customerName;
     private String customerPhone;
-    private Boolean isPickup;        // true: nhân viên đến nhà lấy đồ
+    private Boolean isPickup;        // true: shipper tới nhà lấy đồ
+    private Boolean isDelivery;      // true: giặt xong shipper giao tận nhà
+    private LocalDate pickupDate;    // ngày + buổi hẹn lấy / mang đồ tới (đặt online)
+    private Long pickupSessionId;
+    private LocalDate returnDate;    // ngày + buổi hẹn giao lại (bắt buộc khi giao tận nhà)
+    private Long returnSessionId;
     private String receiverName;
     private String receiverPhone;
     private String receiverStreet;
@@ -115,4 +122,19 @@ public class OrderRequest {
     public void setItems(List<OrderItemRequest> items) {
         this.items = items;
     }
+
+    public Boolean getIsDelivery() { return isDelivery; }
+    public void setIsDelivery(Boolean isDelivery) { this.isDelivery = isDelivery; }
+
+    public LocalDate getPickupDate() { return pickupDate; }
+    public void setPickupDate(LocalDate pickupDate) { this.pickupDate = pickupDate; }
+
+    public Long getPickupSessionId() { return pickupSessionId; }
+    public void setPickupSessionId(Long pickupSessionId) { this.pickupSessionId = pickupSessionId; }
+
+    public LocalDate getReturnDate() { return returnDate; }
+    public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
+
+    public Long getReturnSessionId() { return returnSessionId; }
+    public void setReturnSessionId(Long returnSessionId) { this.returnSessionId = returnSessionId; }
 }

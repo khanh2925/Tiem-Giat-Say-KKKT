@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.dtos.response;
 
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -12,6 +13,13 @@ public class OrderResponse {
     private double shippingFee;
     private String note;
     private Boolean isPickup;
+    private Boolean isDelivery;
+    private LocalDate pickupDate;
+    private String pickupSessionName;      // "Sáng (08:00–11:00)"
+    private Long pickupSessionId;
+    private Long returnSessionId;
+    private LocalDate returnDate;
+    private String returnSessionName;
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
     private Long customerId;
@@ -198,4 +206,25 @@ public class OrderResponse {
     public void setImages(List<OrderImageResponse> images) {
         this.images = images;
     }
+
+    public Boolean getIsDelivery() { return isDelivery; }
+    public void setIsDelivery(Boolean isDelivery) { this.isDelivery = isDelivery; }
+
+    public LocalDate getPickupDate() { return pickupDate; }
+    public void setPickupDate(LocalDate pickupDate) { this.pickupDate = pickupDate; }
+
+    public String getPickupSessionName() { return pickupSessionName; }
+    public void setPickupSessionName(String pickupSessionName) { this.pickupSessionName = pickupSessionName; }
+
+    public LocalDate getReturnDate() { return returnDate; }
+    public void setReturnDate(LocalDate returnDate) { this.returnDate = returnDate; }
+
+    public String getReturnSessionName() { return returnSessionName; }
+    public void setReturnSessionName(String returnSessionName) { this.returnSessionName = returnSessionName; }
+
+    public Long getPickupSessionId() { return pickupSessionId; }
+    public void setPickupSessionId(Long pickupSessionId) { this.pickupSessionId = pickupSessionId; }
+
+    public Long getReturnSessionId() { return returnSessionId; }
+    public void setReturnSessionId(Long returnSessionId) { this.returnSessionId = returnSessionId; }
 }

@@ -18,4 +18,5 @@ public class Review {
     private int rating;
     private String comment;
     private LocalDateTime createdAt;
+    private Boolean hidden;   // quản lý ẩn vì vi phạm (spam, ngôn từ xấu): khách khác không thấy. null = đang hiện
 }

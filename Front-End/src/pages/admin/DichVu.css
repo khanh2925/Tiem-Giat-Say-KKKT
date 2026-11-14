@@ -6,7 +6,7 @@
   align-items: flex-start;
 }
 .dv-cats {
-  flex: 0 0 190px;
+  flex: 0 0 220px;
   box-sizing: border-box;
   min-width: 0;
   gap: 4px;
@@ -84,3 +84,13 @@
     position: static;
   }
 }
+
+/* Ô ảnh trong hộp thêm / sửa dịch vụ */
+.dv-photo { gap: 14px; align-items: center; }
+.dv-photo img, .dv-photo-empty { width: 84px; height: 84px; flex: none; border-radius: 12px; object-fit: cover; border: 1px solid var(--rule); }
+.dv-photo-empty { display: grid; place-items: center; background: var(--paper-2); color: var(--muted); }
+.dv-photo-side { flex: 1; min-width: 0; gap: 8px; }
+
+/* Tên nhóm chiếm phần còn lại (dài thì cắt "…"), số đếm luôn thẳng cột bên phải, không tràn khỏi khung */
+.dv-cats .tab > span:first-child { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dv-cats .tab-count { flex: none; }

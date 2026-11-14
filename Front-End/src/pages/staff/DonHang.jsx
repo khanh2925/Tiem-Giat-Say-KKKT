@@ -5,7 +5,7 @@ import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
-import { vnd, orderCode, dateTime } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText } from '../../utils/format';
 import './DonHang.css';
 import { useBase } from '../../context/AuthContext';
 
@@ -67,12 +67,12 @@ export default function DonHang() {
   const openDetail = (o) => navigate(`${base}/don-hang/${o.id}`);
 
   const pickupTag = (o) => (
-    <span className="dh-ship"><Icon name={o.isPickup ? 'truck' : 'store'} size={13} />{o.isPickup ? 'Giao tận nơi' : 'Gửi tại quầy'}</span>
+    <span className="dh-ship"><Icon name={o.isPickup || o.isDelivery ? 'truck' : 'store'} size={13} />{shipText(o)}</span>
   );
 
   return (
     <div className="page">
-      <PageHeader title="Đơn hàng" sub="Theo dõi, điều phối và cập nhật trạng thái các đơn giặt sấy.">
+      <PageHeader title="Đơn hàng">
         <Link to={base + '/tao-don'} className="btn btn-primary">
           <Icon name="plus" size={16} stroke={2.4} />Tạo đơn
         </Link>
@@ -105,7 +105,8 @@ export default function DonHang() {
               </tr></thead>
               <tbody>
                 {rows.map(o => {
-                  const action = NEXT_ACTION[o.status];
+                  // Đơn giặt xong mà hẹn giao tận nhà: chờ shipper, không phải trả tại quầy
+                  const action = o.status === 'READY_FOR_PICKUP' && o.isDelivery && o.receiverStreet ? { label: 'Chờ shipper giao' } : NEXT_ACTION[o.status];
                   return (
                     <tr key={o.id} className="dh-row" onClick={() => openDetail(o)}>
                       <td><span className="dh-code">{orderCode(o.id)}</span><br />{pickupTag(o)}</td>

@@ -18,6 +18,16 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
 
     List<DeliveryAssignment> findByOrderId(Long orderId);
 
+    // Đóng các lượt còn mở của đơn (type = null: mọi loại) khi tiệm xử lý thay shipper hoặc hủy đơn,
+    // để lượt không nằm treo trong danh sách của shipper: chưa đi thì xóa, đang đi thì đánh dấu không thành
+    default void closeOpen(Long orderId, String type) {
+        for (DeliveryAssignment a : findByOrderId(orderId)) {
+            if (type != null && !type.equals(a.getAssignmentType())) continue;
+            if (a.getDeliveryStatus() == DeliveryStatus.ASSIGNED) delete(a);
+            else if (a.getDeliveryStatus() == DeliveryStatus.DELIVERING) { a.setDeliveryStatus(DeliveryStatus.FAILED); save(a); }
+        }
+    }
+
     long countByOrderIdAndAssignmentTypeAndDeliveryStatus(Long orderId, String assignmentType, DeliveryStatus deliveryStatus);
 
     // Đơn đã có lượt cùng loại đang ở một trong các trạng thái này chưa (dùng chặn phân công trùng)

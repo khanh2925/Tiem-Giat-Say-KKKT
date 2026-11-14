@@ -11,6 +11,7 @@ public class ReviewResponse {
     private Integer rating;
     private String comment;
     private LocalDateTime createdAt;
+    private boolean hidden;
     private String serviceSummary;
 
     public ReviewResponse() {
@@ -78,6 +79,15 @@ public class ReviewResponse {
 
     public void setCreatedAt(LocalDateTime createdAt) {
         this.createdAt = createdAt;
+    }
+
+    // Jackson đọc getter "isHidden" thành trường JSON "hidden"
+    public boolean isHidden() {
+        return hidden;
+    }
+
+    public void setHidden(boolean hidden) {
+        this.hidden = hidden;
     }
 
     public String getServiceSummary() {

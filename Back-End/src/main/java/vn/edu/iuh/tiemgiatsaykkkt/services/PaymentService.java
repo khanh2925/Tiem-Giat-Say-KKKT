@@ -9,6 +9,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
@@ -21,10 +22,13 @@ public class PaymentService {
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
 
     public PaymentService(PaymentRepository paymentRepository,
                           OrderRepository orderRepository,
-                          PaymentMethodRepository paymentMethodRepository) {
+                          PaymentMethodRepository paymentMethodRepository,
+                          DeliveryAssignmentRepository deliveryAssignmentRepository) {
+        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
         this.paymentRepository = paymentRepository;
         this.orderRepository = orderRepository;
         this.paymentMethodRepository = paymentMethodRepository;
@@ -38,7 +42,8 @@ public class PaymentService {
         return toResponse(payment);
     }
 
-    // Khách trả tiền một lần, khi nhận lại đồ (R9): tại quầy lúc Chờ trả, hoặc lúc shipper giao (Đang giao / Đã giao)
+    // Thu tiền tại quầy, một lần khi khách nhận lại đồ (R9): lúc Chờ trả (khách tới lấy) hoặc Đã giao mà chưa thu.
+    // Đang giao thì đồ ở chỗ shipper: shipper xác nhận chuyển khoản (DeliveryAssignmentService), không thu ở đây.
     @Transactional
     public PaymentResponse pay(PaymentRequest request) {
         Order order = orderRepository.findById(request.getOrderId())
@@ -47,9 +52,10 @@ public class PaymentService {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
-        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.DELIVERING
-                && order.getStatus() != OrderStatus.SHIPPED) {
-            throw new IllegalArgumentException("Chỉ thu tiền khi khách nhận lại đồ (đơn đã giặt xong hoặc đang giao)");
+        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
+            throw new IllegalArgumentException(order.getStatus() == OrderStatus.DELIVERING
+                    ? "Đơn đang được shipper giao, shipper sẽ xác nhận khách chuyển khoản"
+                    : "Chỉ thu tiền khi khách nhận lại đồ (đơn đã giặt xong hoặc đã giao)");
         }
 
         PaymentMethod method = paymentMethodRepository.findById(request.getPaymentMethodId())
@@ -57,6 +63,12 @@ public class PaymentService {
                         "Không tìm thấy phương thức thanh toán id = " + request.getPaymentMethodId()));
         if (!method.getIsActive()) {
             throw new IllegalArgumentException("Phương thức " + method.getName() + " đang tạm ngưng");
+        }
+
+        // Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu
+        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
+            deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
+            order.dropLeg(false, "Khách tới quầy lấy đồ, không giao tận nhà");
         }
 
         Payment payment = new Payment();

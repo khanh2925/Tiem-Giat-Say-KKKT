@@ -69,7 +69,7 @@ export default function HoTro() {
 
   return (
     <div className="page">
-      <PageHeader title="Hỗ trợ" sub="Trả lời câu hỏi và khiếu nại của khách" />
+      <PageHeader title="Hỗ trợ" />
 
       <div className="toolbar">
         <Tabs items={STATUS_TABS} value={status} onChange={setStatus} />

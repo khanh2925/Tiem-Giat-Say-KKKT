@@ -40,7 +40,8 @@ export default function GioHang() {
   const items = cart.items;
   const kg = items.filter(l => l.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0);
   const pieces = items.filter(l => l.unit !== 'KG').reduce((sum, l) => sum + l.quantity, 0);
-  const sub = `${items.length} dịch vụ đã chọn · ` + ([kg && kg + ' kg', pieces && pieces + ' món'].filter(Boolean).join(', ') || 'trống');
+  // Tổng khối lượng / số món (danh sách bên dưới đã thấy có mấy dịch vụ nên không đếm lại)
+  const sub = [kg && kg + ' kg', pieces && pieces + ' món'].filter(Boolean).join(', ') || 'trống';
 
   return (
     <div className="kh-page">

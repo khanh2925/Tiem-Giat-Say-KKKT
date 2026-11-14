@@ -68,7 +68,7 @@ export default function ThanhToan() {
 
   return (
     <div className="page">
-      <PageHeader title="Thanh toán" sub="Các cách khách trả tiền ở quầy và khi giao đồ.">
+      <PageHeader title="Thanh toán">
         <button className="btn btn-primary" onClick={() => open(null)}><Icon name="plus" />Thêm phương thức</button>
       </PageHeader>
 

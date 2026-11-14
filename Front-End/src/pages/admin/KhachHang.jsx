@@ -83,16 +83,11 @@ export default function KhachHang() {
 
   return (
     <div className="page">
-      <PageHeader title="Khách hàng" sub="Tìm khách, xem đơn gần đây và địa chỉ, khóa tài khoản">
+      <PageHeader title="Khách hàng">
         <button className="btn btn-primary" onClick={() => openForm(null)}><Icon name="plus" size={16} />Thêm khách</button>
       </PageHeader>
 
       {/* Ô thống kê */}
-      <div className="qkh-stats">
-        <div className="stat"><span className="small b">Tổng khách</span><span className="fig">{customers.length}</span></div>
-        <div className="stat"><span className="small b">Đang hoạt động</span><span className="fig">{activeCount}</span></div>
-        <div className="stat"><span className="small b">Đã khóa</span><span className="fig">{lockedCount}</span></div>
-      </div>
 
       <div className="toolbar">
         <Tabs value={tab} onChange={setTab} items={[

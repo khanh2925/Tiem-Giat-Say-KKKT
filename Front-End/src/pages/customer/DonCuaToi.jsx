@@ -6,7 +6,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { PAYMENT_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
 import { BackButton, OrderSummary, OrderItems } from './KhachChung';
 
 // Đơn đã kết thúc (tab "Đã xong"), còn lại là "Đang xử lý"
@@ -93,10 +93,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
           {/* Ảnh nhân viên chụp khi kiểm đồ */}
           {order.images.length > 0 && (
             <div className="card kh-card">
-              <div>
-                <h2 className="section-title">Ảnh tiệm chụp khi nhận đồ</h2>
-                <p className="xs muted">Nhân viên ghi lại tình trạng đồ trước khi giặt để bạn đối chiếu.</p>
-              </div>
+              <h2 className="section-title">Ảnh tiệm chụp khi nhận đồ</h2>
               <div className="kh-photos">
                 {order.images.map(img => (
                   <figure key={img.id}>
@@ -112,7 +109,13 @@ function OrderDetail({ order, payment, canReview, onBack }) {
         {/* Giao nhận & thanh toán */}
         <div className="card kh-card">
           <h2 className="section-title">Giao nhận &amp; thanh toán</h2>
-          <div className="kh-info"><Icon name="truck" /><span><span className="xs">Hình thức</span>{order.isPickup ? 'Tiệm tới lấy đồ tận nhà' : 'Gửi đồ tại quầy'}</span></div>
+          <div className="kh-info"><Icon name="truck" /><span><span className="xs">Hình thức</span>{shipText(order)}</span></div>
+          {(order.pickupDate || order.returnDate) && (
+            <div className="kh-info"><Icon name="clock" /><span><span className="xs">Lịch hẹn</span>
+              {[order.pickupDate && `${order.isPickup ? 'Lấy' : 'Mang tới'} ${slotText(order.pickupDate, order.pickupSessionName)}`,
+                order.returnDate && `Giao ${slotText(order.returnDate, order.returnSessionName)}`].filter(Boolean).join(' · ')}
+            </span></div>
+          )}
           {order.receiverStreet && (
             <div className="kh-info"><Icon name="map" /><span><span className="xs">Địa chỉ</span>{order.receiverStreet}{order.deliveryAreaName && `, ${order.deliveryAreaName}`}</span></div>
           )}

@@ -111,6 +111,14 @@ public class ServiceController {
         if (request.getCategoryId() == null) {
             throw new IllegalArgumentException("Vui lòng chọn loại dịch vụ");
         }
+        if (!"KG".equals(request.getUnit()) && !"ITEM".equals(request.getUnit())) {
+            throw new IllegalArgumentException("Đơn vị tính chỉ là KG hoặc ITEM");
+        }
+        // Tên không trùng với dịch vụ khác (s.getId() == null là đang thêm mới)
+        var same = serviceRepository.findFirstByNameIgnoreCase(request.getName().trim());
+        if (same.isPresent() && !same.get().getId().equals(s.getId())) {
+            throw new IllegalArgumentException("Đã có dịch vụ tên \"" + request.getName().trim() + "\"");
+        }
         ServiceCategory category = categoryRepository.findById(request.getCategoryId()).orElse(null);
         if (category == null) {
             throw new IllegalArgumentException("Không tìm thấy loại dịch vụ id = " + request.getCategoryId());

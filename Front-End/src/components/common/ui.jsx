@@ -7,9 +7,10 @@ import Icon from './Icon';
 export function PageHeader({ title, sub, children }) {
   return (
     <div className="page-head">
-      <div>
+      {/* sub chỉ để hiện số liệu ngắn (ngày, số đơn, nhãn trạng thái) cùng hàng với tiêu đề, không viết câu giới thiệu */}
+      <div className="page-title">
         <h1>{title}</h1>
-        {sub && <p className="muted small">{sub}</p>}
+        {sub && <span className="page-meta">{sub}</span>}
       </div>
       {children && <div className="page-actions">{children}</div>}
     </div>

@@ -5,7 +5,7 @@ import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { orderCode, dateTime } from '../../utils/format';
+import { orderCode, dateTime, shipText } from '../../utils/format';
 import './NhanVien.css';
 
 // 3 nhóm việc của nhân viên quầy, mỗi nhóm ứng với các trạng thái đơn
@@ -60,12 +60,11 @@ export default function NVHomNay() {
   const current = TABS.find((t) => t.key === tab);
   const list = orders.filter((o) => current.statuses.includes(o.status) && matches(o));
   const tabItems = TABS.map((t) => ({ ...t, count: orders.filter((o) => t.statuses.includes(o.status)).length }));
-  const total = tabItems.reduce((sum, t) => sum + t.count, 0);
   const today = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit' });
 
   return (
     <div className="page">
-      <PageHeader title="Kiểm đồ hôm nay" sub={`${today} · ${total} đơn đang xử lý`} />
+      <PageHeader title="Kiểm đồ hôm nay" sub={today} />
 
       <div className="toolbar">
         <Tabs items={tabItems} value={tab} onChange={setTab} />
@@ -99,7 +98,7 @@ export default function NVHomNay() {
             <div className="kd-line xs ink2">
               <Icon name={o.receiverStreet ? 'map' : 'store'} size={14} />
               <span>
-                {o.receiverStreet ? `Lấy/giao tại ${o.receiverStreet}` : 'Khách mang đến quầy'}
+                {shipText(o)}{o.receiverStreet && ` · ${o.receiverStreet}`}
                 {o.receivedDate && ` · nhận ${dateTime(o.receivedDate)}`}
               </span>
             </div>
@@ -111,7 +110,7 @@ export default function NVHomNay() {
               {tab === 'WASH' && (
                 <button type="button" className="btn btn-primary" onClick={() => changeStatus(o, 'READY_FOR_PICKUP', 'đã giặt xong, chờ trả')}>Giặt xong, sẵn sàng trả</button>
               )}
-              {tab === 'READY' && (o.receiverStreet
+              {tab === 'READY' && ((o.isDelivery ?? o.isPickup) && o.receiverStreet
                 ? <span className="small muted kd-note">Chờ shipper giao tận nhà</span>
                 : <button type="button" className="btn btn-primary" onClick={() => navigate(`${base}/don-hang/${o.id}`)}>Thu tiền, trả đồ <Icon name="next" size={16} /></button>
               )}

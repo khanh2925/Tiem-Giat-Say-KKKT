@@ -23,11 +23,11 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
 
   return (
     <Modal title={s.name} onClose={onClose} className="dv">
-      {s.imageUrl && <img className="dv-img" src={s.imageUrl} alt="" />}
+      {s.imageUrl && <img className="sd-img" src={s.imageUrl} alt="" />}
       <p className="small muted">{[s.categoryName, s.description].filter(Boolean).join(' · ')}</p>
 
       {/* Giá + thêm vào giỏ trên 1 hàng */}
-      <div className="dv-buy">
+      <div className="sd-buy">
         <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
         {qty ? (
           <span className="kh-qty">
@@ -43,15 +43,15 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
       </div>
 
       {/* Đánh giá: lấy từ các đơn đã hoàn tất có dùng dịch vụ này */}
-      <section className="dv-reviews">
+      <section className="sd-reviews">
         <h3 className="section-title">
           Đánh giá
-          {reviews?.length > 0 && <span className="dv-avg"><StarRow n={avg} /><b>{avg.toFixed(1).replace('.', ',')}</b><span className="small muted">· {reviews.length} lượt</span></span>}
+          {reviews?.length > 0 && <span className="sd-avg"><StarRow n={avg} /><b>{avg.toFixed(1).replace('.', ',')}</b><span className="small muted">· {reviews.length} lượt</span></span>}
         </h3>
         {!reviews ? <Loading /> : reviews.length === 0 ? (
           <p className="small muted">Chưa có đánh giá cho dịch vụ này.</p>
         ) : reviews.map(r => (
-          <div key={r.id} className="dv-review">
+          <div key={r.id} className="sd-review">
             <div className="row"><StarRow n={r.rating} size={13} /><b className="small">{shortName(r.customerName)}</b><span className="xs muted spacer">{date(r.createdAt)}</span></div>
             {r.comment && <p className="small">{r.comment}</p>}
             {r.serviceSummary && <span className="xs muted">Đơn gồm: {r.serviceSummary}</span>}

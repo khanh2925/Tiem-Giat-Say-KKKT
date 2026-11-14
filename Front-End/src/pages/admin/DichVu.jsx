@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
+import { readPhoto } from '../../utils/image';
 import { vnd } from '../../utils/format';
 import Icon from '../../components/common/Icon';
 import { PageHeader, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
@@ -35,7 +36,6 @@ export default function DichVu() {
   const shown = services.filter(s =>
     (catId === 'ALL' || s.categoryId === catId) && s.name.toLowerCase().includes(keyword));
   const countOf = (id) => services.filter(s => s.categoryId === id).length;
-  const title = catId === 'ALL' ? 'Tất cả dịch vụ' : categories.find(c => c.id === catId)?.name;
   const cats = [{ id: 'ALL', name: 'Tất cả', n: services.length }, ...categories.map(c => ({ ...c, n: countOf(c.id) }))];
 
   function openAdd() {
@@ -51,6 +51,15 @@ export default function DichVu() {
   }
 
   // Lưu: PUT phải gửi đủ trường vì backend ghi đè hết
+  // Chọn ảnh từ máy: thu nhỏ rồi lưu dạng dataURL ngay trong dịch vụ
+  async function pickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try { setForm(f => ({ ...f, imageUrl: '' })); const url = await readPhoto(file, 480); setForm(f => ({ ...f, imageUrl: url })); }
+    catch { setError('Không đọc được ảnh này, chọn ảnh khác.'); }
+  }
+
   async function save() {
     if (!form.name.trim()) return setError('Chưa nhập tên dịch vụ.');
     if (!(Number(form.price) > 0)) return setError('Giá phải lớn hơn 0.');
@@ -75,7 +84,7 @@ export default function DichVu() {
 
   return (
     <div className="page">
-      <PageHeader title="Dịch vụ" sub={`${services.length} dịch vụ trong ${categories.length} nhóm. Đơn cũ giữ giá lúc tạo.`}>
+      <PageHeader title="Dịch vụ">
         <SearchBox value={q} onChange={setQ} placeholder="Tìm dịch vụ, VD vest" />
         <button className="btn btn-primary" onClick={openAdd}><Icon name="plus" />Thêm dịch vụ</button>
       </PageHeader>
@@ -84,7 +93,7 @@ export default function DichVu() {
         {/* Danh mục bên trái */}
         <nav className="col dv-cats" aria-label="Danh mục dịch vụ">
           {cats.map(c => (
-            <button key={c.id} className={'tab' + (catId === c.id ? ' on' : '')} onClick={() => setCatId(c.id)}>
+            <button key={c.id} className={'tab' + (catId === c.id ? ' on' : '')} title={c.name} onClick={() => setCatId(c.id)}>
               <span>{c.name}</span><span className="tab-count">{c.n}</span>
             </button>
           ))}
@@ -93,9 +102,6 @@ export default function DichVu() {
 
         {/* Bảng dịch vụ */}
         <section className="col dv-main">
-          <div className="row dv-title">
-            <h2 className="section-title">{title}</h2><span className="ink2 small">{shown.length} dịch vụ</span>
-          </div>
           <div className="card tbl-wrap">
             {loading ? <Loading /> : shown.length === 0 ? <Empty text="Không có dịch vụ nào khớp." /> : (
               <table className="tbl">
@@ -143,7 +149,24 @@ export default function DichVu() {
             </div>
           </div>
           <div><label className="lbl">Mô tả</label><textarea className="in" rows={2} value={form.description} onChange={set('description')} /></div>
-          <div><label className="lbl">Link ảnh</label><input className="in" value={form.imageUrl} onChange={set('imageUrl')} placeholder="https://…" /></div>
+          {/* Ảnh: chọn từ máy (thu nhỏ còn 480px để danh sách dịch vụ tải nhanh) hoặc dán link */}
+          <div>
+            <label className="lbl">Ảnh</label>
+            <div className="row dv-photo">
+              {form.imageUrl ? <img src={form.imageUrl} alt="" /> : <span className="dv-photo-empty"><Icon name="camera" size={20} /></span>}
+              <div className="col dv-photo-side">
+                <div className="row" style={{ gap: 8 }}>
+                  <label className="btn btn-sm">
+                    <Icon name="camera" size={14} />Chọn ảnh từ máy
+                    <input type="file" accept="image/*" hidden onChange={pickPhoto} />
+                  </label>
+                  {form.imageUrl && <button type="button" className="btn btn-sm btn-quiet" onClick={() => setForm({ ...form, imageUrl: '' })}>Bỏ ảnh</button>}
+                </div>
+                <input className="in" aria-label="Link ảnh" placeholder="Hoặc dán link ảnh https://…"
+                  value={form.imageUrl.startsWith('data:') ? '' : form.imageUrl} onChange={set('imageUrl')} />
+              </div>
+            </div>
+          </div>
           <label className="row small check">
             <input type="checkbox" checked={form.isActive} onChange={e => setForm({ ...form, isActive: e.target.checked })} />
             Đang dùng

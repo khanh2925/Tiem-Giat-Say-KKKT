@@ -37,6 +37,7 @@ const counterPages = (
     <Route path="don-hang" element={<DonHang />} />
     <Route path="don-hang/:id" element={<ChiTietDon />} />
     <Route path="tao-don" element={<TaoDon />} />
+    <Route path="giao-nhan" element={<GiaoNhan />} />
     <Route path="tra-cuu" element={<TraCuu />} />
     <Route path="ho-tro" element={<HoTro />} />
   </>
@@ -78,7 +79,6 @@ export default function App() {
         <Route element={<AdminLayout />}>
           {counterPages}
           {phonePages}
-          <Route path="giao-nhan" element={<GiaoNhan />} />
           <Route path="dich-vu" element={<DichVu />} />
           <Route path="khuyen-mai" element={<KhuyenMai />} />
           <Route path="thanh-toan" element={<ThanhToan />} />
