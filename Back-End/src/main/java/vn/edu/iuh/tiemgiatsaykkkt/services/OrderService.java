@@ -382,13 +382,13 @@ public class OrderService {
     // Tính số tiền giảm giá dựa trên promotion gắn vào đơn và tổng tiền hàng (chưa kể ship)
     private double calcDiscount(Order order, double subtotal) {
         Promotion promotion = order.getPromotion();
-        if (promotion == null) return 0;
+        if (promotion == null || promotion.getDiscount() == null || promotion.getDiscount() <= 0) return 0;
         // Kiểm tra điều kiện kg tối thiểu
         if (promotion.getKg() != null && promotion.getKg() > 0) {
             double totalKg = 0;
             if (order.getOrderDetails() != null) {
                 for (OrderDetail d : order.getOrderDetails()) {
-                    if ("KG".equals(d.getService().getUnit())) {
+                    if (d.getService() != null && "KG".equalsIgnoreCase(d.getService().getUnit())) {
                         totalKg += d.getQuantity();
                     }
                 }
@@ -441,11 +441,10 @@ public class OrderService {
         if (order.getReceivingStaff() != null) {
             r.setReceivingStaffName(order.getReceivingStaff().getName());
         }
+        r.setDiscountAmount(order.getDiscountAmount() != null ? order.getDiscountAmount() : 0);
         if (order.getPromotion() != null) {
             r.setPromotionId(order.getPromotion().getId());
             r.setPromotionName(order.getPromotion().getName());
-            // Đọc discountAmount đã lưu sẵn trong entity (không tính lại)
-            r.setDiscountAmount(order.getDiscountAmount() != null ? order.getDiscountAmount() : 0);
         }
 
         List<OrderItemResponse> items = new ArrayList<>();

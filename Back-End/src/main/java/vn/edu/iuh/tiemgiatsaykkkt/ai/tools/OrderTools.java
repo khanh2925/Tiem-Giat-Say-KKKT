@@ -60,6 +60,13 @@ public class OrderTools {
         sb.append("Đơn số ").append(order.getId())
           .append(", trạng thái: ").append(tenTrangThai(order.getStatus()))
           .append(", tổng tiền ").append(String.format("%,.0f", order.getTotalPrice())).append(" đ");
+        if (order.getDiscountAmount() > 0) {
+            sb.append(" (đã giảm ").append(String.format("%,.0f", order.getDiscountAmount())).append(" đ");
+            if (order.getPromotionName() != null) {
+                sb.append(" theo ưu đãi \"").append(order.getPromotionName()).append("\"");
+            }
+            sb.append(")");
+        }
         if (order.getShippingFee() > 0) {
             sb.append(" (đã gồm phí giao nhận ").append(String.format("%,.0f", order.getShippingFee())).append(" đ)");
         }

@@ -118,6 +118,12 @@ export function OrderItems({ order, paid, title = 'Đồ đã gửi', children }
         ))}
       </div>
       <div className="kh-sum"><span>Phí giao nhận</span><span>{vnd(order.shippingFee)}</span></div>
+      {order.discountAmount > 0 && (
+        <div className="kh-sum">
+          <span>Khuyến mãi {order.promotionName ? `(${order.promotionName})` : ''}</span>
+          <span className="kh-money">−{vnd(order.discountAmount)}</span>
+        </div>
+      )}
       <TotalRow label={paid ? 'Đã thanh toán' : 'Tổng'} amount={order.totalPrice} tentative={order.status === 'PENDING'} />
       {children}
     </div>
