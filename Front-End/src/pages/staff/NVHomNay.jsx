@@ -113,7 +113,7 @@ export default function NVHomNay() {
               )}
               {tab === 'READY' && (o.receiverStreet
                 ? <span className="small muted kd-note">Chờ shipper giao tận nhà</span>
-                : <button type="button" className="btn btn-primary" onClick={() => changeStatus(o, 'COMPLETED', 'khách đã nhận đồ')}>Khách đã nhận đồ</button>
+                : <button type="button" className="btn btn-primary" onClick={() => navigate(`${base}/don-hang/${o.id}`)}>Thu tiền, trả đồ <Icon name="next" size={16} /></button>
               )}
             </div>
           </article>

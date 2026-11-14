@@ -203,242 +203,62 @@
   background: var(--brand-soft); border-color: #BFDBFE;
 }
 
-/* ===================================================================
-   TRANG TÀI KHOẢN KHÁCH HÀNG (ACCOUNT DASHBOARD & SETTINGS)
-   Bố cục 2 cột: Cột trái Định danh & Lối tắt (320px) + Cột phải Nội dung
-   =================================================================== */
-.kh-account {
-  display: grid;
-  grid-template-columns: 320px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-}
+/* Trang Tài khoản: 3 thẻ ngang hàng, vừa 1 màn máy tính */
+.kh-account { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; }
 
-.kh-account-side {
-  position: sticky;
-  top: 96px;
-}
+/* Thông tin cá nhân: mỗi dòng nhãn trái, giá trị phải */
+.kh-dl { margin: 0; display: flex; flex-direction: column; }
+.kh-dl > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-top: 1px solid var(--rule); font-size: 14px; }
+.kh-dl dt { color: var(--muted); }
+.kh-dl dd { margin: 0; font-weight: 600; color: var(--ink); text-align: right; overflow-wrap: anywhere; }
 
-.kh-profile-summary {
-  padding: 24px;
-  gap: 20px;
-}
+/* Sổ địa chỉ */
+.kh-addr-list { display: flex; flex-direction: column; gap: 8px; }
+.kh-addr { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: var(--radius-md); background: var(--paper); border: 1px solid var(--rule); }
+.kh-addr.is-default { background: var(--brand-tint); border-color: var(--brand-soft); }
+.kh-addr-text { font-size: 13.5px; color: var(--ink-2); }
 
-.kh-profile-head {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 12px;
-  padding-bottom: 20px;
-  border-bottom: 1px solid var(--rule);
-}
-
-.kh-avatar {
-  width: 68px;
-  height: 68px;
-  border-radius: 50%;
-  background: var(--grad-panel);
-  color: #FFFFFF;
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: 0 6px 16px rgba(10, 102, 194, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-}
-
-.kh-profile-meta {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.kh-profile-meta .chip {
-  margin-bottom: 4px;
-}
-
-.kh-profile-meta strong {
-  font-size: 19px;
-  font-weight: 720;
-  color: var(--ink);
-  letter-spacing: -0.015em;
-}
-
-/* Menu lối tắt dọc trong cột trái */
-.kh-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.kh-nav a {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  color: var(--ink-2);
-  font-size: 14px;
-  font-weight: 550;
-  text-decoration: none;
-  transition: background-color 180ms var(--ease-spring), color 180ms var(--ease-spring), transform 140ms var(--ease-tactile);
-}
-
-.kh-nav a:hover {
-  background: var(--paper-2);
-  color: var(--brand-deep);
-  text-decoration: none;
-  transform: translateX(2px);
-}
-
-.kh-nav a:active {
-  transform: scale(0.985);
-}
-
-.kh-nav-icon {
-  width: 34px;
-  height: 34px;
-  border-radius: 9px;
-  background: var(--brand-soft);
-  color: var(--brand);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.kh-nav a > svg:last-child {
-  color: var(--muted-2);
-}
-
-.kh-profile-foot {
-  padding-top: 16px;
-  border-top: 1px solid var(--rule);
-}
-
-/* Lưới thông tin cá nhân 2x2 (Architectural Key-Value Grid) */
-.kh-dl {
-  margin: 0;
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-}
-
-.kh-dl-item {
-  padding: 14px 18px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.kh-dl-item dt {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 550;
-  color: var(--muted);
-}
-
-.kh-dl-item dt svg {
-  color: var(--brand);
-}
-
-.kh-dl-item dd {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  color: var(--ink);
-  overflow-wrap: break-word;
-}
-
-/* Danh sách Sổ địa chỉ */
-.kh-addr-list {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.kh-addr {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--rule);
-  transition: border-color 180ms var(--ease-spring), background-color 180ms var(--ease-spring);
-}
-
-.kh-addr:hover {
-  border-color: var(--rule-2);
-  background: var(--surface);
-}
-
-.kh-addr.is-default {
-  background: var(--brand-tint);
-  border-color: #BFDBFE;
-}
-
-.kh-addr-pin {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: var(--surface);
-  border: 1px solid var(--rule);
-  color: var(--brand);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.kh-addr-text {
-  font-size: 14px;
-  color: var(--ink-2);
-  margin-top: 2px;
-}
-
-.kh-empty-box {
-  border: 1px dashed var(--rule-2);
-  border-radius: 12px;
-  background: var(--paper);
-}
-
-.kh-foot-hint {
-  margin-top: auto;
-  padding-top: 6px;
-}
-
-/* Form Đổi mật khẩu */
-.kh-pw-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.kh-pw-actions {
-  padding-top: 4px;
-}
+/* Đổi mật khẩu */
+.kh-pw-form { display: flex; flex-direction: column; gap: 12px; }
 
 @media (max-width: 960px) {
   .kh-account, .kh-split, .kh-main { grid-template-columns: 1fr; }
-  .kh-account-side, .kh-aside { position: static; }
+  .kh-aside { position: static; }
   .kh-2col { grid-template-columns: 1fr; }
   .kh-form-row { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 760px) {
-  .kh-dl { grid-template-columns: 1fr; }
+  /* Danh sách + chi tiết: điện thoại chỉ hiện 1 bên, bấm 1 dòng mới mở chi tiết (có nút quay lại) */
+  .kh-split.has-detail .kh-list { display: none; }
+  .kh-split:not(.has-detail) .kh-detail { display: none; }
+  .kh-back { display: inline-flex; }
+  .kh-list-head { padding: 12px; }
+  .kh-new { width: 38px; padding: 0; justify-content: center; }
+  .kh-new span { display: none; }
+  /* Dòng món trong giỏ (có ô − +): ô số lượng + nút xóa xuống hàng dưới, canh phải */
+  .kh-line:has(.kh-qty) { flex-wrap: wrap; row-gap: 8px; }
+  .kh-line:has(.kh-qty) .kh-grow { flex: 1 1 55%; }
+  .kh-line .kh-qty { margin-left: auto; }
+  .kh-amt { min-width: 0; }
+  .kh-card { padding: 18px 16px; }
   .kh-steps { display: flex; flex-direction: column; gap: 12px; }
   .kh-steps .track { display: none; }
   .kh-opts { grid-template-columns: repeat(2, 1fr); }
   .kh-opts.four { grid-template-columns: repeat(2, 1fr); }
+}
+
+/* Đặt lịch lấy đồ: gọn trong 1 màn máy tính */
+.dl-form { gap: 12px; }
+.dl-sep { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--rule); }
+.dl-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; }
+.dl-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.dl-row.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.dl .kh-opt { min-height: 48px; padding: 8px 12px; }
+.dl-clip { display: block; width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dl-sum { gap: 12px; }
+.dl-items { display: flex; flex-direction: column; gap: 6px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.dl-center { text-align: center; }
+@media (max-width: 760px) {
+  .dl-row.four, .dl-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

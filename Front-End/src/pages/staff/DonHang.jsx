@@ -9,13 +9,13 @@ import { vnd, orderCode, dateTime } from '../../utils/format';
 import './DonHang.css';
 import { useBase } from '../../context/AuthContext';
 
-// Nút thao tác nhanh theo trạng thái: có "to" thì đổi trạng thái ngay, không thì mở chi tiết đơn
+// Nút bước tiếp theo (chỉ đi tới, không nhảy cóc): có "to" thì đổi trạng thái ngay, không thì mở chi tiết đơn
 const NEXT_ACTION = {
   PENDING: { label: 'Kiểm đồ' },
-  PENDING_PAYMENT: { label: 'Thu tiền' },
+  PENDING_PAYMENT: { label: 'Chốt giá' },
   PROCESSING: { label: 'Báo giặt xong', to: 'READY_FOR_PICKUP' },
   READY_FOR_PICKUP: { label: 'Trả đồ, thu tiền' },
-  DELIVERING: { label: 'Đã giao xong', to: 'SHIPPED' },
+  DELIVERING: { label: 'Theo dõi' },   // shipper giao xong thì đơn tự hoàn tất
   SHIPPED: { label: 'Hoàn tất', to: 'COMPLETED' },
   FAILED: { label: 'Xử lý' }
 };
@@ -116,10 +116,6 @@ export default function DonHang() {
                         {action && (
                           <button type="button" className="btn btn-sm" onClick={() => (action.to ? changeStatus(o, action.to) : openDetail(o))}>{action.label}</button>
                         )}
-                        <select className="in dh-select" aria-label={`Đổi trạng thái ${orderCode(o.id)}`} value={o.status}
-                          onChange={e => changeStatus(o, e.target.value)}>
-                          {ORDER_STATUS_KEYS.map(k => <option key={k} value={k}>{ORDER_STATUS[k].label}</option>)}
-                        </select>
                         </div>
                       </td>
                     </tr>

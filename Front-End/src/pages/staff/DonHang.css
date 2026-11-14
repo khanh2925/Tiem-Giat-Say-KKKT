@@ -48,16 +48,8 @@
 }
 .dh-items { min-width: 180px; max-width: 280px; }
 .dh-nowrap { white-space: nowrap; }
-/* Thao tác: nút việc kế tiếp ở trên, ô đổi trạng thái ở dưới (để bảng không tràn ngang) */
+/* Thao tác: nút bước tiếp theo */
 .dh-acts { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-.dh-select {
-  display: inline-block;
-  width: 156px;
-  height: 34px;
-  min-height: 34px;
-  font-size: 13px;
-  border-radius: var(--radius-sm);
-}
 .dh-foot {
   display: flex;
   justify-content: space-between;

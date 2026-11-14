@@ -62,8 +62,8 @@ export default function ChatWidget() {
 
   if (!open) {
     return (
-      <button type="button" className="btn btn-primary chat-fab" onClick={() => setOpen(true)}>
-        <Icon name="chat" size={20} />Hỏi tiệm
+      <button type="button" className="btn btn-primary chat-fab" aria-label="Hỏi tiệm" onClick={() => setOpen(true)}>
+        <Icon name="chat" size={20} /><span>Hỏi tiệm</span>
       </button>
     );
   }

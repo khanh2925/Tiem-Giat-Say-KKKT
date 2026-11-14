@@ -47,7 +47,7 @@ const STEP_OF = { PENDING: 0, PENDING_PAYMENT: 1, PROCESSING: 2, READY_FOR_PICKU
 // Câu thông báo lớn theo trạng thái
 const HEADLINE = {
   PENDING: ['Tiệm đã nhận lịch của bạn', 'Shipper sẽ tới lấy đồ theo lịch hẹn và gọi trước khi tới.'],
-  PENDING_PAYMENT: ['Tiệm đã nhận đồ, chờ thanh toán', 'Tiệm đã cân, đếm và chụp ảnh đồ. Thanh toán xong tiệm bắt đầu giặt.'],
+  PENDING_PAYMENT: ['Tiệm đã nhận đồ', 'Tiệm đang cân, đếm và chụp ảnh đồ để chốt giá chính thức. Bạn trả tiền khi nhận lại đồ.'],
   PROCESSING: ['Đồ của bạn đang được giặt', 'Tiệm sẽ báo khi đồ sẵn sàng giao lại.'],
   READY_FOR_PICKUP: ['Đồ đã giặt xong', 'Tiệm sẽ giao lại cho bạn hoặc bạn ghé quầy nhận.'],
   DELIVERING: ['Shipper đang giao đồ cho bạn', 'Shipper sẽ gọi trước khi tới.'],

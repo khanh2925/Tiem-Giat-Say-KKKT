@@ -40,7 +40,8 @@ const PATHS = {
   sparkle: <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z" />,
   back: <path d="m15 18-6-6 6-6" />,
   menu: <><path d="M4 6h16" /><path d="M4 12h16" /><path d="M4 18h16" /></>,
-  next: <path d="m9 18 6-6-6-6" />
+  next: <path d="m9 18 6-6-6-6" />,
+  down: <path d="m6 9 6 6 6-6" />
 };
 
 export default function Icon({ name, size = 18, stroke = 2, style, className }) {

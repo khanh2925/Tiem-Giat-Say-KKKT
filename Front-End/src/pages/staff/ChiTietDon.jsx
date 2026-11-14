@@ -4,22 +4,42 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Modal, Loading, ErrorBox, useToast } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
+import { ORDER_STATUS } from '../../constants/status';
 import { vnd, orderCode, dateTime, initials } from '../../utils/format';
 import './ChiTietDon.css';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
 
 const UNIT = { KG: 'kg', ITEM: 'món' };
-// 5 bước tiến trình, mỗi bước gồm các trạng thái thuộc về nó
+// Các bước tiến trình, mỗi bước gồm các trạng thái thuộc về nó (đơn gửi tại quầy không có bước Giao hàng)
 const STEPS = [
-  { label: 'Tiếp nhận, kiểm đồ', statuses: ['PENDING', 'PENDING_PAYMENT'] },
-  { label: 'Đang giặt sấy', statuses: ['PROCESSING'] },
-  { label: 'Xong, chờ nhận', statuses: ['READY_FOR_PICKUP'] },
-  { label: 'Giao hàng', statuses: ['DELIVERING', 'SHIPPED', 'FAILED'] },
+  { label: 'Tiếp nhận', statuses: ['PENDING', 'PENDING_PAYMENT'] },
+  { label: 'Giặt sấy', statuses: ['PROCESSING'] },
+  { label: 'Chờ trả', statuses: ['READY_FOR_PICKUP'] },
+  { label: 'Giao hàng', statuses: ['DELIVERING', 'SHIPPED', 'FAILED'], ship: true },
   { label: 'Hoàn tất', statuses: ['COMPLETED'] }
 ];
 
+// Việc tiếp theo của đơn: text = hướng dẫn; to + label = nút chuyển sang bước sau.
+// Bước do việc khác tự chuyển (shipper lấy/giao, thu tiền) thì chỉ có hướng dẫn, không có nút.
+// Khách trả tiền một lần khi nhận lại đồ (R9): tại quầy thì thu ở bước Chờ trả, giao tận nhà thì shipper xác nhận chuyển khoản.
+function nextStep(o, paid) {
+  switch (o.status) {
+    case 'PENDING': return o.isPickup
+      ? { text: 'Chờ shipper lấy đồ. Lấy xong đơn tự sang bước kiểm đồ.' }
+      : { text: 'Khách mang đồ tới thì nhận đồ rồi cân, kiểm.', label: 'Đã nhận đồ', to: 'PENDING_PAYMENT' };
+    case 'PENDING_PAYMENT': return { text: 'Cân, kiểm, chụp ảnh xong thì chốt giá và đưa đồ vào giặt.', label: 'Chốt giá, bắt đầu giặt', to: 'PROCESSING' };
+    case 'PROCESSING': return { text: 'Giặt sấy xong thì báo để trả đồ.', label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
+    case 'READY_FOR_PICKUP':
+      if (o.isPickup && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao. Shipper đi thì đơn tự sang Giao hàng.' };
+      return paid ? { text: 'Đã thu tiền, trả đồ cho khách.', label: 'Khách đã nhận đồ', to: 'COMPLETED' }
+        : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
+    case 'DELIVERING': return { text: 'Shipper đang giao. Giao xong đơn tự hoàn tất.' };
+    case 'SHIPPED': return { text: 'Đã giao tới khách.', label: 'Hoàn tất', to: 'COMPLETED' };
+    case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.' };
+    default: return null;
+  }
+}
 
 export default function ChiTietDon() {
   const base = useBase();   // '/admin' hoặc '/employee'
@@ -63,7 +83,11 @@ export default function ChiTietDon() {
   if (!order) return <div className="page"><Loading /></div>;
 
   const editable = ['PENDING', 'PENDING_PAYMENT'].includes(order.status) && !payment;
-  const stepIndex = STEPS.findIndex(s => s.statuses.includes(order.status));
+  const steps = STEPS.filter(s => order.isPickup || !s.ship);
+  const stepIndex = steps.findIndex(s => s.statuses.includes(order.status));
+  const next = nextStep(order, !!payment);
+  const goTo = (status) => run(() => api.put(`/api/orders/${id}/status?status=${status}`), `Đã chuyển: ${ORDER_STATUS[status].label}`);
+  const cancel = () => window.confirm('Hủy đơn này? Đơn hủy không làm tiếp được.') && goTo('CANCELLED');
   const itemsTotal = order.items.reduce((sum, i) => sum + i.subtotal, 0);
   const logLines = (order.note || '').split('\n').filter(Boolean);
 
@@ -100,11 +124,16 @@ export default function ChiTietDon() {
   };
   const isDataUrl = photo?.imgUrl.startsWith('data:');
 
-  // ----- Thanh toán -----
+  // ----- Thanh toán: chỉ thu khi khách nhận lại đồ tại quầy; thu xong là trả đồ, đơn hoàn tất -----
   const chosenMethod = methods.find(m => m.id === pay.methodId);
+  const shipHome = order.isPickup && order.receiverStreet;
+  const canPay = order.status === 'READY_FOR_PICKUP' && !shipHome;
   const confirmPay = () => {
     if (!pay.methodId) return showToast('Chọn phương thức thanh toán', true);
-    run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId || null }), 'Đã thu tiền');
+    run(async () => {
+      await api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId || null });
+      await api.put(`/api/orders/${id}/status?status=COMPLETED`);
+    }, 'Đã thu tiền, đơn hoàn tất');
   };
 
   const meta = [order.isPickup ? 'Giao tận nơi' : 'Gửi tại quầy',
@@ -113,20 +142,27 @@ export default function ChiTietDon() {
 
   return (
     <div className="page">
-      <PageHeader title={`Đơn ${orderCode(order.id)}`}
-        sub={<><StatusChip status={order.status} /> {payment && <span className="chip chip-ok">Đã thu tiền</span>} {meta}</>}>
-        <Link to={base + '/don-hang'} className="btn"><Icon name="back" size={16} />Danh sách đơn</Link>
-        <select className="in ct-select" aria-label="Đổi trạng thái" value={order.status}
-          onChange={e => run(() => api.put(`/api/orders/${id}/status?status=${e.target.value}`), 'Đã đổi trạng thái')}>
-          {ORDER_STATUS_KEYS.map(k => <option key={k} value={k}>{ORDER_STATUS[k].label}</option>)}
-        </select>
-      </PageHeader>
+      <PageHeader title={<span className="ct-title">
+          <Link to={base + '/don-hang'} className="btn btn-sm btn-quiet ct-back" aria-label="Về danh sách đơn" title="Về danh sách đơn"><Icon name="back" size={18} /></Link>
+          Đơn {orderCode(order.id)}
+        </span>}
+        sub={<><StatusChip status={order.status} /> {payment && <span className="chip chip-ok">Đã thu tiền</span>} {meta}</>} />
 
-      <ol className="card card-pad ct-steps" aria-label="Tiến trình">
-        {STEPS.map((s, i) => (
-          <li key={s.label} className={(i <= stepIndex ? 'done' : '') + (i === stepIndex ? ' now' : '')}>{s.label}</li>
-        ))}
-      </ol>
+      {/* Tiến trình + việc tiếp theo: làm xong bước này mới sang bước sau */}
+      <section className="card ct-flow">
+        <ol className="ct-steps" aria-label="Tiến trình">
+          {steps.map((s, i) => (
+            <li key={s.label} className={(i <= stepIndex ? 'done' : '') + (i === stepIndex ? ' now' : '')}>{s.label}</li>
+          ))}
+        </ol>
+        {next && (
+          <div className="ct-next">
+            <span className="small ct-grow"><strong>Tiếp theo:</strong> {next.text}</span>
+            {editable && <button type="button" className="btn btn-sm btn-quiet" onClick={cancel}>Hủy đơn</button>}
+            {next.to && <button type="button" className={'btn ' + (next.soft ? '' : 'btn-primary')} onClick={() => goTo(next.to)}>{next.label}<Icon name="next" size={16} /></button>}
+          </div>
+        )}
+      </section>
 
       <div className="ct">
         <div className="col ct-stack">
@@ -135,7 +171,7 @@ export default function ChiTietDon() {
             <div className="ct-head">
               <div>
                 <h2 className="section-title">Đồ trong đơn</h2>
-                <p className="xs muted">{editable ? 'Sửa số lượng sau khi cân/đếm. Thêm, xóa dịch vụ chỉ khi đã gọi khách.' : 'Đơn đã qua bước tiếp nhận hoặc đã thanh toán, không sửa được.'}</p>
+                <p className="xs muted">{editable ? 'Cân/đếm xong thì sửa số lượng. Thêm, xóa dịch vụ khi đã gọi khách.' : 'Đã qua tiếp nhận hoặc đã thu tiền, không sửa được.'}</p>
               </div>
               {editable && (
                 <button type="button" className="btn btn-sm" onClick={() => setNewItem({ serviceId: '', quantity: 1, itemCondition: '' })}>
@@ -214,7 +250,9 @@ export default function ChiTietDon() {
                 Đã thu {vnd(payment.amount)} · {payment.paymentMethodName} · {dateTime(payment.paymentDate)}
                 {payment.transactionId && <> · Mã GD <span className="mono">{payment.transactionId}</span></>}
               </div>
-            ) : order.status !== 'CANCELLED' && (
+            ) : !canPay ? (
+              order.status !== 'CANCELLED' && <p className="xs muted">{shipHome ? 'Khách chuyển khoản khi shipper giao đồ.' : 'Thu tiền khi khách tới nhận lại đồ.'}</p>
+            ) : (
               <div className="ct-pay">
                 <strong className="small">Thu tiền</strong>
                 <div className="ct-methods" role="radiogroup" aria-label="Phương thức thanh toán">
@@ -228,7 +266,7 @@ export default function ChiTietDon() {
                     value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                 )}
                 <button type="button" className="btn btn-action btn-wide" onClick={confirmPay}>
-                  <Icon name="card" size={16} />Xác nhận đã thu {vnd(order.totalPrice)}
+                  <Icon name="card" size={16} />Thu {vnd(order.totalPrice)} và trả đồ
                 </button>
               </div>
             )}

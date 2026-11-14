@@ -4,7 +4,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { PageHeader, Loading, Empty, ErrorBox } from '../../components/common/ui';
+import { Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { orderCode, dateTime } from '../../utils/format';
 import { BackButton, OrderItems } from './KhachChung';
 
@@ -72,7 +72,6 @@ export default function KhachDanhGia() {
 
   return (
     <div className="kh-page">
-      <PageHeader title="Đánh giá đơn" sub="Chấm sao cho các đơn đã hoàn tất để tiệm phục vụ tốt hơn." />
       <div className={'kh-split' + (selId ? ' has-detail' : '')}>
         <aside className="card kh-list">
           <h2 className="kh-group">Chờ đánh giá · {pending.length}</h2>

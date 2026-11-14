@@ -1,14 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
-import { PageHeader, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, date } from '../../utils/format';
+import { vnd } from '../../utils/format';
 import { unit } from './KhachChung';
 import './TrangChu.css';
-
-const SAMPLES = ['vết bẩn khó tẩy', 'đồ đi tiệc cưới', 'mền dày mùa lạnh', 'giày đá banh', 'áo vest dính mực'];
 
 // Điểm giống nghĩa (0..1) từ tìm kiếm AI -> nhãn mức phù hợp
 function matchLabel(score) {
@@ -108,30 +106,20 @@ export default function TrangChu() {
 
   return (
     <div className="kh-page tc">
-      {/* 1. Đầu trang: tên trang + 2 việc chính */}
-      <PageHeader title="Dịch vụ & bảng giá" sub="Giá tạm tính. Tiệm cân và kiểm đồ khi nhận rồi báo giá chính thức.">
-        <Link to="/tra-cuu-don" className="btn btn-secondary"><Icon name="search" size={16} />Tra cứu đơn</Link>
-        <Link to="/dat-lich" className="btn btn-action"><Icon name="clock" size={16} />Đặt lịch lấy đồ</Link>
-      </PageHeader>
-
-      {promos.map(p => (
-        <p key={p.id} className="tc-promo">
-          <span className="chip chip-blue">−{p.discount}%</span>
-          <span><b>{p.name}</b> <span className="muted">· đơn từ {p.kg} kg · đến {date(p.endDate)}</span></span>
-        </p>
-      ))}
-
-      {/* 2. Tìm theo nghĩa + danh mục */}
-      <section className="kh-stack" aria-label="Dịch vụ và bảng giá">
+      {/* 1. Đầu trang: chỉ ô tìm theo nghĩa (tên trang đã có trên menu) */}
+      <div className="tc-top">
         <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
-          <SearchBox value={q} onChange={setQ} placeholder="Tả đồ cần giặt, vd: áo trắng bị ố vàng" />
+          <SearchBox value={q} onChange={setQ} placeholder="Tả đồ cần giặt, vd: áo ố vàng" />
           <button type="submit" className="btn btn-primary">Tìm</button>
         </form>
-        <div className="kh-picks tc-samples">
-          <span className="small muted">Thử:</span>
-          {SAMPLES.map(x => <button key={x} type="button" className="kh-pick" onClick={() => search(x)}>{x}</button>)}
-        </div>
+        {/* Khách chưa đăng nhập mới cần tra đơn bằng SĐT; đã đăng nhập thì có "Đơn của tôi" */}
+        {!me && <Link to="/tra-cuu-don" className="btn btn-secondary"><Icon name="search" size={16} />Tra cứu đơn</Link>}
+        {/* Máy tính đã có "Đặt lịch lấy đồ" trên menu, nút này chỉ hiện trên điện thoại */}
+        <Link to="/dat-lich" className="btn btn-primary tc-book"><Icon name="clock" size={16} />Đặt lịch lấy đồ</Link>
+      </div>
 
+      {/* 2. Danh mục + lưới dịch vụ */}
+      <section className="kh-stack" aria-label="Dịch vụ và bảng giá">
         {results || searching ? (
           <div className="tc-head">
             <h2>{searching ? 'Đang tìm…' : `Kết quả cho “${q.trim()}”`}</h2>
@@ -200,10 +188,12 @@ export default function TrangChu() {
         <div className="tc-cartbar" role="region" aria-label="Giỏ của bạn">
           <span className="kh-grow">
             <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
-            <span className="xs muted">Giá tạm tính, chưa gồm phí giao nhận</span>
+            <span className="xs muted">
+              {promos[0] ? `Đơn từ ${promos[0].kg} kg giảm ${promos[0].discount}%, chọn ở bước đặt lịch` : 'Giá tạm tính, chưa gồm phí giao nhận'}
+            </span>
           </span>
           <Link to="/gio-hang" className="btn">Xem giỏ</Link>
-          <Link to="/dat-lich" className="btn btn-primary">Chọn lịch lấy đồ</Link>
+          <Link to="/dat-lich" className="btn btn-action">Chọn lịch lấy đồ</Link>
         </div>
       )}
 

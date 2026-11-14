@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd } from '../../utils/format';
@@ -44,8 +44,6 @@ export default function GioHang() {
 
   return (
     <div className="kh-page">
-      <PageHeader title="Giỏ dịch vụ" sub={sub} />
-
       {items.length === 0 ? (
         <div className="card kh-card">
           <Empty text="Giỏ đang trống." />
@@ -54,7 +52,7 @@ export default function GioHang() {
       ) : (
         <div className="kh-main">
           <section className="card kh-card">
-            <h2 className="section-title">Dịch vụ đã chọn</h2>
+            <h2 className="section-title">Giỏ dịch vụ <span className="small muted">· {sub}</span></h2>
             <div>
               {items.map(l => (
                 <div key={l.id} className="kh-line">
