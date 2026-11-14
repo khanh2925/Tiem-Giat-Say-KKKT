@@ -22,6 +22,9 @@ public class OrderResponse {
     private String receiverStreet;
     private String deliveryAreaName;
     private String receivingStaffName;
+    private Long promotionId;
+    private String promotionName;
+    private double discountAmount;
     private List<OrderItemResponse> items;
     private List<OrderImageResponse> images;   // ảnh tiếp nhận
 
@@ -154,6 +157,30 @@ public class OrderResponse {
 
     public void setReceivingStaffName(String receivingStaffName) {
         this.receivingStaffName = receivingStaffName;
+    }
+
+    public Long getPromotionId() {
+        return promotionId;
+    }
+
+    public void setPromotionId(Long promotionId) {
+        this.promotionId = promotionId;
+    }
+
+    public String getPromotionName() {
+        return promotionName;
+    }
+
+    public void setPromotionName(String promotionName) {
+        this.promotionName = promotionName;
+    }
+
+    public double getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public void setDiscountAmount(double discountAmount) {
+        this.discountAmount = discountAmount;
     }
 
     public List<OrderItemResponse> getItems() {

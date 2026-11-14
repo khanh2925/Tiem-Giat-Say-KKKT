@@ -17,6 +17,7 @@ public class Order {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private Double totalPrice;
+    private Double discountAmount;         // số tiền giảm giá (0 nếu không có khuyến mãi)
     @Enumerated(EnumType.STRING) private OrderStatus status;
     @Column(columnDefinition = "TEXT")   // note dài vì có ghi log tiếp nhận đồ
     private String note;
