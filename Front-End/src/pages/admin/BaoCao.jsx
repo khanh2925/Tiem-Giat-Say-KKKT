@@ -50,11 +50,12 @@ export default function BaoCao() {
 }
 
 function ReportBody({ report }) {
-  const avgOrder = report.totalOrders ? report.revenue / report.totalOrders : 0;
+  // TB mỗi lần thu tiền (cùng tập với doanh thu)
+  const avgOrder = report.paidOrders ? report.revenue / report.paidOrders : 0;
   const statuses = Object.entries(report.ordersByStatus || {});
   const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
-  // Số lượng đã dùng của từng dịch vụ (kg hoặc món)
-  const services = Object.entries(report.serviceQuantities || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  // Số đơn có dùng từng dịch vụ
+  const services = Object.entries(report.serviceOrders || {}).sort((a, b) => b[1] - a[1]).slice(0, 6);
   const maxService = Math.max(1, ...services.map(([, v]) => v));
   const shippers = report.shipperDeliverySummaries || [];
 
@@ -65,7 +66,7 @@ function ReportBody({ report }) {
         <StatCard
           label="Tổng doanh thu"
           figure={vnd(report.revenue)}
-          sub="Doanh thu thực tế (đã trừ đơn hủy)"
+          sub={`Tiền đã thu từ ${report.paidOrders} đơn`}
           icon="card"
           variant="primary"
         />
@@ -78,13 +79,13 @@ function ReportBody({ report }) {
         <StatCard
           label="Giá trị TB / đơn"
           figure={vnd(avgOrder)}
-          sub="Doanh thu chia đều theo đơn"
+          sub="Tính trên các đơn đã thu tiền"
           icon="chart"
         />
         <StatCard
           label="Khách hàng sử dụng"
-          figure={report.totalCustomers}
-          sub={`${report.activeCustomers} tài khoản đang hoạt động`}
+          figure={report.servedCustomers}
+          sub={`Có đơn trong khoảng · ${report.totalCustomers} tài khoản`}
           icon="users"
         />
       </section>
@@ -123,7 +124,7 @@ function ReportBody({ report }) {
               <div key={name} className="col" style={{ gap: 6 }}>
                 <div className="row small bc-line">
                   <strong className="b">{name}</strong>
-                  <strong className="small">{value.toLocaleString('vi-VN')}</strong>
+                  <strong className="small">{value} đơn</strong>
                 </div>
                 <div className="bc-track">
                   <div className="bc-fill" style={{ width: (value * 100 / maxService) + '%' }} />

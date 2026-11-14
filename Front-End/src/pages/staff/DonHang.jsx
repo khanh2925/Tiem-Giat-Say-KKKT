@@ -20,7 +20,8 @@ const NEXT_ACTION = {
   FAILED: { label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' }
 };
 // Các cột của bảng điều phối (đơn còn đang chạy)
-const BOARD_COLUMNS = ['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'READY_FOR_PICKUP', 'DELIVERING', 'FAILED'];
+const BOARD_COLUMNS = ['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED', 'FAILED'];
+const SIDE_COLUMNS = ['SHIPPED', 'FAILED'];   // cột phụ (đã giao chưa thu tiền, giao thất bại): chỉ hiện khi có đơn
 
 // Bỏ dấu, viết thường để tìm "bich" ra "Bích"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
@@ -59,6 +60,7 @@ export default function DonHang() {
   // Lọc theo ô tìm (mã / tên / SĐT), rồi theo tab trạng thái
   const q = norm(keyword);
   const found = orders.filter(o => !q || norm(orderCode(o.id) + o.id + o.customerName + o.customerPhone).includes(q));
+  const boardCols = BOARD_COLUMNS.filter(st => !SIDE_COLUMNS.includes(st) || found.some(o => o.status === st));
   const rows = found.filter(o => tab === 'ALL' || o.status === tab);
   const tabs = [{ key: 'ALL', label: 'Tất cả', count: found.length }]
     .concat(ORDER_STATUS_KEYS.map(k => ({ key: k, label: ORDER_STATUS[k].label, count: found.filter(o => o.status === k).length })));
@@ -132,8 +134,8 @@ export default function DonHang() {
 
         {/* Kiểu bảng điều phối: mỗi trạng thái 1 cột */}
         {!loading && !error && view === 'board' && (
-          <div className="dh-board">
-            {BOARD_COLUMNS.map(status => {
+          <div className="dh-board" style={{ gridTemplateColumns: `repeat(${boardCols.length}, minmax(180px, 1fr))` }}>
+            {boardCols.map(status => {
               const cards = found.filter(o => o.status === status);
               return (
                 <section key={status} className="dh-col">

@@ -130,11 +130,12 @@ public class PromotionService {
             throw new IllegalArgumentException("Ngày kết thúc không được để trống");
         }
         if (request.getStartDate().isAfter(request.getEndDate())) {
-            throw new IllegalArgumentException("Ngày bắt đầu không được sau ngày kết thúc");
+            throw new IllegalArgumentException("Ngày kết thúc không được trước ngày bắt đầu");
         }
 
-        if (request.getDiscount() == null || request.getDiscount() <= 0) {
-            throw new IllegalArgumentException("Mức giảm giá phải lớn hơn 0");
+        // Mức giảm tính theo %, chỉ nhận 1–100 (tránh tổng tiền âm)
+        if (request.getDiscount() == null || request.getDiscount() < 1 || request.getDiscount() > 100) {
+            throw new IllegalArgumentException("Mức giảm phải từ 1 đến 100%");
         }
 
         if (request.getKg() != null && request.getKg() < 0) {

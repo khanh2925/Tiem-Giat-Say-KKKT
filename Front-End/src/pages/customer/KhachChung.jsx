@@ -69,7 +69,9 @@ const HEADLINE = {
 // Thẻ đầu đơn: mã, trạng thái, nút (children), câu thông báo, tiến trình
 export function OrderSummary({ order, children }) {
   const step = STEP_OF[order.status];
-  const [headline, sub] = HEADLINE[order.status] || [order.status, ''];
+  let [headline, sub] = HEADLINE[order.status] || [order.status, ''];
+  // Đơn tự mang tới tiệm thì không có shipper tới lấy
+  if (order.status === 'PENDING' && !order.isPickup) sub = 'Bạn mang đồ tới tiệm theo giờ đã hẹn, tiệm sẽ cân và chốt giá khi nhận.';
   // Mốc thời gian có trong dữ liệu: ngày nhận đồ, ngày trả đồ
   const stepTime = ['', dateTime(order.receivedDate), '', '', dateTime(order.returnedDate)];
   return (

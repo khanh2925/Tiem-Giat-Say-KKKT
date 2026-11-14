@@ -49,6 +49,7 @@ export default function Shipper() {
       load();
     } catch (e) {
       showToast(e.message, true);
+      load(); // lượt có thể đã đổi (đơn bị hủy, đã có người làm) -> tải lại cho đúng
     }
   }
 

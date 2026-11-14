@@ -450,14 +450,14 @@ Khách đặt online (PENDING)
 
 | # | Vấn đề | Tài liệu 04/10 | Code hiện tại | Đề xuất |
 |---|---|---|---|---|
-| C1 | **Thời điểm thanh toán** | Trả một lần khi **nhận lại đồ** (R9) | `PaymentService` cho trả ngay sau khi tiếp nhận, trả xong đơn chuyển `PROCESSING` | Đổi: chỉ cho thanh toán khi `READY_FOR_PICKUP` hoặc `DELIVERING`; trả xong → `COMPLETED`. `checkEditable` giữ nguyên |
-| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | Tạo đơn tại quầy: tìm Customer theo số điện thoại, chưa có thì tạo hồ sơ (chưa có mật khẩu). Cần User cho phép `password` null |
+| C1 | **Thời điểm thanh toán** | Trả một lần khi **nhận lại đồ** (R9) | `PaymentService` cho trả ngay sau khi tiếp nhận, trả xong đơn chuyển `PROCESSING` | **Đã sửa 14/11**: chỉ thu khi `READY_FOR_PICKUP`, `DELIVERING`, `SHIPPED`; thu xong → `COMPLETED` |
+| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | **Một phần 14/11**: SĐT đã có tài khoản thì đơn quầy gắn vào tài khoản; đăng ký gắn đơn quầy cũ cùng SĐT. Còn: tạo hồ sơ cho khách mới (VIEC_CON_LAI K4) |
 | C3 | **Phí ship theo lượt** | Lấy 1 lượt + giao 1 lượt | Đơn chỉ cộng 1 lần `feePerTurn` | Tính theo số chiều tận nhà (0, 1 hoặc 2 lượt). Cần thêm trường ghi đơn có lấy tận nhà / giao tận nhà |
 | C4 | **Ngày + buổi lấy/giao** | Khách chọn lúc đặt, giao cách lấy ≥ 2 buổi | Order chưa có ngày/buổi; buổi chỉ nằm ở DeliveryAssignment | Thêm vào Order: ngày lấy, buổi lấy, ngày giao, buổi giao |
 | C5 | **Tên trạng thái `PENDING_PAYMENT`** | — | Dùng cho "đã nhận đồ, đang tiếp nhận" | Cân nhắc đổi tên cho dễ hiểu (vd `RECEIVED`) |
 | C6 | **Phân công ship thuộc use case nào** | Nằm trong Quản lý đơn hàng (Nhân viên) | Phân công giao cho Kha cùng Quản lý giao nhận | Giữ người làm là Kha, nhưng ghi rõ trong báo cáo đây là chức năng của Quản lý đơn hàng |
-| C7 | **Khuyến mãi áp vào đơn** | Chưa nói | `calculateTotal` chưa trừ khuyến mãi | Chốt: giảm % hay số tiền, điều kiện kg tối thiểu tính trên dịch vụ nào |
-| C8 | **Thứ tự chuyển trạng thái** | Không lùi trạng thái | `updateStatus` cho đổi tự do | Chặn bước lùi, chặn huỷ đơn đã thanh toán |
+| C7 | **Khuyến mãi áp vào đơn** | Chưa nói | `calculateTotal` chưa trừ khuyến mãi | **Đã sửa 14/11**: giảm % tiền dịch vụ (không giảm ship), chỉ đếm dịch vụ tính theo kg; lưu `discount_amount`, tính lại mỗi lần sửa đơn |
+| C8 | **Thứ tự chuyển trạng thái** | Không lùi trạng thái | `updateStatus` cho đổi tự do | **Đã sửa 14/11**: `updateStatus` chỉ cho đi tới bước kế; chưa thu tiền không hoàn tất; đã thu không hủy |
 | C9 | **Sơ đồ use case** | Đổi "Nhân viên" → "Nhân viên cửa hàng", đổi tên "Khách vãng lai" | Sơ đồ hiện tại vẫn dùng tên cũ | Chốt một lần rồi sửa cả sơ đồ và tài liệu |
 | C10 | Quan hệ Order – Payment | Mỗi đơn một lần trả | Code `@OneToOne`, class diagram vẽ 1–* | Thống nhất `1–1` |
 

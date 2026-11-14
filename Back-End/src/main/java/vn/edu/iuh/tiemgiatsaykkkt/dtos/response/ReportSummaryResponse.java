@@ -13,11 +13,13 @@ public class ReportSummaryResponse {
     private long completedOrders;
     private long totalCustomers;
     private long activeCustomers;
-    private double revenue;
+    private long servedCustomers;     // số khách (theo tài khoản hoặc SĐT) có đơn trong khoảng
+    private double revenue;           // tổng tiền đã thu (thanh toán SUCCESS) theo ngày thu
+    private long paidOrders;          // số lượt thu tiền thành công trong khoảng
     private Map<String, Long> ordersByStatus = new LinkedHashMap<>();
-    private Map<String, Double> serviceQuantities = new LinkedHashMap<>();
+    private Map<String, Long> serviceOrders = new LinkedHashMap<>();   // tên dịch vụ -> số đơn có dùng
     private String mostUsedService;
-    private double mostUsedServiceQuantity;
+    private long mostUsedServiceOrders;
     private List<ShipperDeliverySummaryResponse> shipperDeliverySummaries = new ArrayList<>();
 
     public LocalDate getFrom() { return from; }
@@ -32,16 +34,20 @@ public class ReportSummaryResponse {
     public void setTotalCustomers(long totalCustomers) { this.totalCustomers = totalCustomers; }
     public long getActiveCustomers() { return activeCustomers; }
     public void setActiveCustomers(long activeCustomers) { this.activeCustomers = activeCustomers; }
+    public long getServedCustomers() { return servedCustomers; }
+    public void setServedCustomers(long servedCustomers) { this.servedCustomers = servedCustomers; }
+    public long getPaidOrders() { return paidOrders; }
+    public void setPaidOrders(long paidOrders) { this.paidOrders = paidOrders; }
     public double getRevenue() { return revenue; }
     public void setRevenue(double revenue) { this.revenue = revenue; }
     public Map<String, Long> getOrdersByStatus() { return ordersByStatus; }
     public void setOrdersByStatus(Map<String, Long> ordersByStatus) { this.ordersByStatus = ordersByStatus; }
-    public Map<String, Double> getServiceQuantities() { return serviceQuantities; }
-    public void setServiceQuantities(Map<String, Double> serviceQuantities) { this.serviceQuantities = serviceQuantities; }
+    public Map<String, Long> getServiceOrders() { return serviceOrders; }
+    public void setServiceOrders(Map<String, Long> serviceOrders) { this.serviceOrders = serviceOrders; }
     public String getMostUsedService() { return mostUsedService; }
     public void setMostUsedService(String mostUsedService) { this.mostUsedService = mostUsedService; }
-    public double getMostUsedServiceQuantity() { return mostUsedServiceQuantity; }
-    public void setMostUsedServiceQuantity(double mostUsedServiceQuantity) { this.mostUsedServiceQuantity = mostUsedServiceQuantity; }
+    public long getMostUsedServiceOrders() { return mostUsedServiceOrders; }
+    public void setMostUsedServiceOrders(long mostUsedServiceOrders) { this.mostUsedServiceOrders = mostUsedServiceOrders; }
     public List<ShipperDeliverySummaryResponse> getShipperDeliverySummaries() { return shipperDeliverySummaries; }
     public void setShipperDeliverySummaries(List<ShipperDeliverySummaryResponse> shipperDeliverySummaries) { this.shipperDeliverySummaries = shipperDeliverySummaries; }
 }

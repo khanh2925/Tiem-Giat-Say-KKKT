@@ -38,7 +38,7 @@ class ReportServiceTest {
     @InjectMocks private ReportService reportService;
 
     @Test
-    void summaryUsesSuccessfulPaymentsAndExcludesOrdersWithoutReceivedDate() {
+    void summaryUsesSuccessfulPaymentsAndCountsOrdersPerService() {
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service laundryService =
                 new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         laundryService.setName("Giặt sấy");
@@ -81,7 +81,8 @@ class ReportServiceTest {
         assertEquals(2, result.getTotalOrders());
         assertEquals(1, result.getCompletedOrders());
         assertEquals(120_000, result.getRevenue());
-        assertEquals(2.5, result.getServiceQuantities().get("Giặt sấy"));
+        assertEquals(1L, result.getServiceOrders().get("Giặt sấy"));
+        assertEquals(1, result.getPaidOrders());
         assertEquals("Giặt sấy", result.getMostUsedService());
         assertFalse(result.getOrdersByStatus().containsKey(OrderStatus.PENDING.name()));
         assertEquals(1, result.getShipperDeliverySummaries().getFirst().getPickedUpOrders());
@@ -115,25 +116,42 @@ class ReportServiceTest {
     }
 
     @Test
-    void mostUsedServiceRanksQuantityInsteadOfPrice() {
+    void mostUsedServiceCountsOrdersInsteadOfMixingKgAndPieces() {
         var popular = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         popular.setName("Giặt thường");
-        var expensive = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
-        expensive.setName("Giặt cao cấp");
-        Order order = order(OrderStatus.COMPLETED, LocalDateTime.of(2026, 10, 10, 9, 0));
-        OrderDetail frequentDetail = detail(popular, 10);
-        frequentDetail.setUnitPrice(10_000.0);
-        OrderDetail expensiveDetail = detail(expensive, 1);
-        expensiveDetail.setUnitPrice(500_000.0);
-        order.setOrderDetails(List.of(frequentDetail, expensiveDetail));
-        when(orderRepository.findAll()).thenReturn(List.of(order));
+        var pieces = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        pieces.setName("Giặt áo sơ mi");
+        Order first = order(OrderStatus.COMPLETED, LocalDateTime.of(2026, 10, 10, 9, 0));
+        first.setOrderDetails(List.of(detail(popular, 3)));
+        Order second = order(OrderStatus.COMPLETED, LocalDateTime.of(2026, 10, 11, 9, 0));
+        second.setOrderDetails(List.of(detail(popular, 2), detail(pieces, 50), detail(pieces, 10)));
+        when(orderRepository.findAll()).thenReturn(List.of(first, second));
 
         ReportSummaryResponse result = reportService.summary(
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
 
         assertEquals("Giặt thường", result.getMostUsedService());
-        assertEquals(10, result.getMostUsedServiceQuantity());
+        assertEquals(2, result.getMostUsedServiceOrders());
+        assertEquals(1L, result.getServiceOrders().get("Giặt áo sơ mi"));
         assertEquals(0, result.getRevenue());
+    }
+
+    @Test
+    void ordersWithoutReceivedDateUsePaymentDateOrCountAsToday() {
+        LocalDate today = LocalDate.now();
+        Order newPending = order(OrderStatus.PENDING, null);
+        Order paidNoReceive = order(OrderStatus.COMPLETED, null);
+        Payment payment = payment(50_000, PaymentStatus.SUCCESS, today.atTime(10, 0));
+        paidNoReceive.setPayment(payment);
+        Order cancelledNoDate = order(OrderStatus.CANCELLED, null);
+        when(orderRepository.findAll()).thenReturn(List.of(newPending, paidNoReceive, cancelledNoDate));
+        when(paymentRepository.findAll()).thenReturn(List.of(payment));
+
+        ReportSummaryResponse result = reportService.summary(today, today);
+
+        assertEquals(2, result.getTotalOrders());
+        assertEquals(1L, result.getOrdersByStatus().get(OrderStatus.PENDING.name()));
+        assertEquals(50_000, result.getRevenue());
     }
 
     @Test

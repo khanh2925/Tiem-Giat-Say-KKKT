@@ -17,7 +17,9 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 
@@ -26,6 +28,8 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 
 @Service
 public class OrderService {
@@ -39,6 +43,7 @@ public class OrderService {
     private final EmployeeRepository employeeRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PromotionRepository promotionRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
 
     public OrderService(OrderRepository orderRepository,
@@ -50,6 +55,7 @@ public class OrderService {
                         EmployeeRepository employeeRepository,
                         DeliveryAreaRepository deliveryAreaRepository,
                         PromotionRepository promotionRepository,
+                        DeliveryAssignmentRepository deliveryAssignmentRepository,
                         UserEventService userEventService) {
         this.orderRepository = orderRepository;
         this.orderDetailRepository = orderDetailRepository;
@@ -60,6 +66,7 @@ public class OrderService {
         this.employeeRepository = employeeRepository;
         this.deliveryAreaRepository = deliveryAreaRepository;
         this.promotionRepository = promotionRepository;
+        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
         this.userEventService = userEventService;
     }
 
@@ -123,24 +130,49 @@ public class OrderService {
 
     // ===================== ĐỔI TRẠNG THÁI =====================
 
+    // Bước được phép đi tới từ mỗi trạng thái: đơn đi từng bước, không lùi, không nhảy cóc.
+    // DELIVERING / SHIPPED do shipper tự chuyển (DeliveryAssignmentService), không đổi tay qua đây.
+    // PENDING -> PROCESSING: màn Kiểm đồ nhận và kiểm xong trong một lần.
+    private static final Map<OrderStatus, Set<OrderStatus>> NEXT = Map.of(
+            OrderStatus.PENDING, Set.of(OrderStatus.PENDING_PAYMENT, OrderStatus.PROCESSING, OrderStatus.CANCELLED),
+            OrderStatus.PENDING_PAYMENT, Set.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED),
+            OrderStatus.PROCESSING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
+            OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.COMPLETED, OrderStatus.CANCELLED),
+            OrderStatus.SHIPPED, Set.of(OrderStatus.COMPLETED),
+            OrderStatus.FAILED, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED));
+
     @Transactional
     public OrderResponse updateStatus(Long id, OrderStatus status) {
         Order order = orderRepository.findById(id).orElse(null);
         if (order == null) {
             return null;
         }
-        if (status == OrderStatus.CANCELLED) {
-            Payment payment = paymentRepository.findByOrderId(order.getId());
-            if (payment != null && payment.getStatus() == vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus.SUCCESS) {
-                throw new IllegalArgumentException("Đơn hàng đã thanh toán, không thể huỷ");
-            }
+        if (!NEXT.getOrDefault(order.getStatus(), Set.of()).contains(status)) {
+            throw new IllegalArgumentException("Đơn không chuyển sang bước này được: đơn đi từng bước theo quy trình. Tải lại trang để xem trạng thái mới nhất.");
         }
+
+        // Thu tiền khi khách nhận lại đồ (R9): chưa thu thì chưa hoàn tất; đã thu thì không hủy
+        Payment payment = paymentRepository.findByOrderId(order.getId());
+        boolean paid = payment != null && payment.getStatus() == PaymentStatus.SUCCESS;
+        if (status == OrderStatus.COMPLETED && !paid) {
+            throw new IllegalArgumentException("Đơn chưa thu tiền. Thu tiền xong đơn sẽ tự hoàn tất.");
+        }
+        if (status == OrderStatus.CANCELLED && paid) {
+            throw new IllegalArgumentException("Đơn hàng đã thanh toán, không thể hủy");
+        }
+
         order.setStatus(status);
-        if (status == OrderStatus.PENDING_PAYMENT && order.getReceivedDate() == null) {
+        if ((status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) && order.getReceivedDate() == null) {
             order.setReceivedDate(LocalDateTime.now());
         }
         if (status == OrderStatus.COMPLETED && order.getReturnedDate() == null) {
             order.setReturnedDate(LocalDateTime.now());
+        }
+        // Hủy đơn thì đóng các chuyến lấy/giao còn mở để shipper không đi nữa
+        if (status == OrderStatus.CANCELLED) {
+            deliveryAssignmentRepository.findByOrderId(order.getId()).stream()
+                    .filter(a -> a.getDeliveryStatus() == DeliveryStatus.ASSIGNED || a.getDeliveryStatus() == DeliveryStatus.DELIVERING)
+                    .forEach(a -> { a.setDeliveryStatus(DeliveryStatus.FAILED); deliveryAssignmentRepository.save(a); });
         }
         return toResponse(orderRepository.save(order));
     }
@@ -301,6 +333,15 @@ public class OrderService {
         return toResponse(orderRepository.save(order));
     }
 
+    // "0901 000.001" -> "0901000001"; phải là số điện thoại VN 10 số bắt đầu bằng 0
+    private String normalizePhone(String phone) {
+        String p = phone == null ? "" : phone.replaceAll("[\\s.\\-]", "");
+        if (!p.matches("0\\d{9}")) {
+            throw new IllegalArgumentException("Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0");
+        }
+        return p;
+    }
+
     // Chép thông tin chung từ request sang entity Order
     private Order buildOrder(OrderRequest request) {
         Order order = new Order();
@@ -318,11 +359,17 @@ public class OrderService {
             if (request.getCustomerName() == null || request.getCustomerPhone() == null) {
                 throw new IllegalArgumentException("Khách vãng lai phải có customerName và customerPhone");
             }
-            order.setCustomerName(request.getCustomerName());
-            order.setCustomerPhone(request.getCustomerPhone());
+            order.setCustomerName(request.getCustomerName().trim());
+            order.setCustomerPhone(normalizePhone(request.getCustomerPhone()));
+            // SĐT đã có tài khoản thì gắn đơn vào khách đó, khách đăng nhập là thấy đơn
+            customerRepository.findFirstByPhoneNumber(order.getCustomerPhone()).ifPresent(order::setCustomer);
         }
 
         order.setIsPickup(request.getIsPickup() != null ? request.getIsPickup() : false);
+        // Lấy tận nhà thì phải có địa chỉ và khu vực (để tính phí, phân shipper)
+        if (order.getIsPickup() && (request.getReceiverStreet() == null || request.getReceiverStreet().isBlank() || request.getDeliveryAreaId() == null)) {
+            throw new IllegalArgumentException("Lấy đồ tận nhà cần có địa chỉ và phường");
+        }
         order.setReceiverName(request.getReceiverName());
         order.setReceiverPhone(request.getReceiverPhone());
         order.setReceiverStreet(request.getReceiverStreet());
