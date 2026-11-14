@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../services/api';
 import { readPhoto } from '../../utils/image';
-import { vnd } from '../../utils/format';
+import { vnd, unit } from '../../utils/format';
 import Icon from '../../components/common/Icon';
 import { PageHeader, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
 import './DichVu.css';
 
-const UNITS = { KG: 'kg', ITEM: 'cái' };
 const EMPTY = { name: '', categoryId: '', price: '', unit: 'KG', description: '', imageUrl: '', isActive: true };
 
 // Bảng giá dịch vụ: lọc theo danh mục bên trái, bảng bên phải, form thêm/sửa trong hộp thoại
@@ -112,7 +111,7 @@ export default function DichVu() {
                       <td className="dv-img">{s.imageUrl && <img src={s.imageUrl} alt="" />}</td>
                       <td className="dv-name"><strong>{s.name}</strong><span className="xs muted dv-desc">{s.description}</span></td>
                       <td className="ink2 small">{s.categoryName}</td>
-                      <td className="num dv-nowrap"><strong>{vnd(s.price)}</strong><span className="xs muted">/{UNITS[s.unit] || s.unit}</span></td>
+                      <td className="num dv-nowrap"><strong>{vnd(s.price)}</strong><span className="xs muted">/{unit(s.unit)}</span></td>
                       <td><span className={'chip ' + (s.isActive ? 'chip-ok' : 'chip-gray')}>{s.isActive ? 'Đang dùng' : 'Tạm ngưng'}</span></td>
                       <td className="num dv-nowrap">
                         <button className="btn btn-sm" onClick={() => openEdit(s)}>Sửa</button>{' '}

@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
-import StatusChip from '../../components/common/StatusChip';
-import { Modal, Loading, ErrorBox } from '../../components/common/ui';
+import { Modal, Loading, ErrorBox, TotalRow, DoneHead, NextSteps } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, orderCode } from '../../utils/format';
-import { unit, CardTitle, TotalRow, OrderItems } from './KhachChung';
+import { vnd, unit } from '../../utils/format';
+import { CardTitle, OrderItems } from './KhachChung';
 
 const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 const MIN_GAP = 2;   // buổi giao cách buổi lấy ít nhất 2 buổi (R5)
@@ -46,6 +45,17 @@ function SlotPicker({ days, sessions, value, onChange, disabled }) {
       </div>
     </div>
   );
+}
+
+// Chọn 1 trong 2 cách cho một chiều: shipper tận nhà (value = true) hoặc khách tự làm
+function WayPicker({ label, value, onChange, home, self, fee }) {
+  const opt = (shipper, icon, title, sub) => (
+    <button type="button" role="radio" aria-checked={value === shipper} className={'kh-opt' + (value === shipper ? ' on' : '')} onClick={() => onChange(shipper)}>
+      <strong className="row"><Icon name={icon} size={15} />{title}</strong>
+      <span className="xs ink2">{sub}</span>
+    </button>
+  );
+  return <div className="dl-opts two" role="radiogroup" aria-label={label}>{opt(true, 'truck', home, fee)}{opt(false, 'store', self, 'Miễn phí')}</div>;
 }
 
 // Màn Đặt lịch: chọn cách gửi đồ, cách nhận lại, địa chỉ, giờ hẹn rồi tạo đơn online từ giỏ
@@ -178,30 +188,17 @@ export default function DatLich() {
 
   // Màn đặt thành công: trái là các bước tiếp theo kèm giờ hẹn, phải là món trong đơn + tiền
   if (done) {
-    const next = [
-      [pickup ? 'truck' : 'store', pickup ? 'Shipper tới lấy đồ' : 'Bạn mang đồ tới tiệm', fromText, pickup ? 'Shipper gọi trước khi tới' : 'Tiệm ở 45 Lê Đức Thọ, Gò Vấp'],
-      ['scale', 'Tiệm cân đồ, chụp ảnh, chốt giá', 'Ngay khi nhận đồ', 'Giá chính thức có thể khác giá tạm tính'],
-      [delivery ? 'truck' : 'store', delivery ? 'Shipper giao đồ về' : 'Bạn tới tiệm lấy đồ', delivery ? backText : 'Khi tiệm báo đồ xong', 'Trả tiền lúc nhận lại đồ']
-    ];
     return (
       <div className="kh-main dl">
         <section className="card kh-card">
-          <div className="dl-ok">
-            <span className="dl-ok-icon"><Icon name="check" size={28} /></span>
-            <div>
-              <h2>Đặt lịch thành công</h2>
-              <div className="row"><span className="kh-id">{orderCode(done.id)}</span><StatusChip status={done.status} /></div>
-            </div>
-          </div>
-          <ol className="dl-next">
-            {next.map(([icon, title, when, sub]) => (
-              <li key={title}>
-                <span className="dl-next-icon"><Icon name={icon} size={18} /></span>
-                <div><strong>{title}</strong><span className="small ink2">{sub}</span></div>
-                <strong className="dl-right">{when}</strong>
-              </li>
-            ))}
-          </ol>
+          <DoneHead title="Đặt lịch thành công" order={done} />
+          <NextSteps steps={[
+            pickup ? { icon: 'truck', title: 'Shipper tới lấy đồ', sub: 'Shipper gọi trước khi tới', side: fromText }
+              : { icon: 'store', title: 'Bạn mang đồ tới tiệm', sub: 'Tiệm ở 45 Lê Đức Thọ, Gò Vấp', side: fromText },
+            { icon: 'scale', title: 'Tiệm cân đồ, chụp ảnh, chốt giá', sub: 'Giá chính thức có thể khác giá tạm tính', side: 'Ngay khi nhận đồ' },
+            delivery ? { icon: 'truck', title: 'Shipper giao đồ về', sub: 'Trả tiền lúc nhận lại đồ', side: backText }
+              : { icon: 'store', title: 'Bạn tới tiệm lấy đồ', sub: 'Trả tiền lúc nhận lại đồ', side: 'Khi tiệm báo đồ xong' }
+          ]} />
           {atHome && <div className="kh-sum"><span>Địa chỉ</span><span>{placeText}</span></div>}
         </section>
         <OrderItems order={done} title="Đồ trong đơn">
@@ -212,13 +209,6 @@ export default function DatLich() {
     );
   }
 
-  // Một nút lựa chọn 2 phương án (gửi đồ / nhận lại)
-  const Choice = ({ on, onClick, icon, title, sub }) => (
-    <button type="button" role="radio" aria-checked={on} className={'kh-opt' + (on ? ' on' : '')} onClick={onClick}>
-      <strong className="row"><Icon name={icon} size={15} />{title}</strong>
-      <span className="xs ink2">{sub}</span>
-    </button>
-  );
   const fee1 = area ? vnd(area.feePerTurn) + '/lượt' : 'Tính theo phường';
 
   return (
@@ -230,19 +220,13 @@ export default function DatLich() {
           <div className="dl-times">
             <div>
               <h2 className="section-title">Gửi đồ</h2>
-              <div className="dl-opts two" role="radiogroup" aria-label="Cách gửi đồ">
-                <Choice on={pickup} onClick={() => setPickup(true)} icon="truck" title="Shipper tới lấy" sub={fee1} />
-                <Choice on={!pickup} onClick={() => setPickup(false)} icon="store" title="Tự mang tới" sub="Miễn phí" />
-              </div>
+              <WayPicker label="Cách gửi đồ" value={pickup} onChange={setPickup} home="Shipper tới lấy" self="Tự mang tới" fee={fee1} />
               <span className="xs muted">{pickup ? 'Shipper tới lấy lúc' : 'Mang đồ tới tiệm lúc'}</span>
               <SlotPicker days={days} sessions={sessions} value={from} onChange={pickFrom} disabled={passed} />
             </div>
             <div>
               <h2 className="section-title">Nhận lại</h2>
-              <div className="dl-opts two" role="radiogroup" aria-label="Cách nhận lại">
-                <Choice on={delivery} onClick={() => setDelivery(true)} icon="truck" title="Shipper giao về" sub={fee1} />
-                <Choice on={!delivery} onClick={() => setDelivery(false)} icon="store" title="Tự tới lấy" sub="Miễn phí" />
-              </div>
+              <WayPicker label="Cách nhận lại" value={delivery} onChange={setDelivery} home="Shipper giao về" self="Tự tới lấy" fee={fee1} />
               {delivery ? <>
                 <span className="xs muted">Shipper giao lại lúc, cách buổi {pickup ? 'lấy' : 'mang tới'} ít nhất {MIN_GAP} buổi</span>
                 <SlotPicker days={backDays} sessions={sessions} value={back} onChange={pickBack} disabled={(d, s) => tooSoon(d, s)} />

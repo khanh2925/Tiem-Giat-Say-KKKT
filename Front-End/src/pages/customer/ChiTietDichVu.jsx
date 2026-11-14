@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import Icon from '../../components/common/Icon';
-import { Modal, Loading } from '../../components/common/ui';
+import { Modal, Loading, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { vnd, date } from '../../utils/format';
-import { unit, StarRow } from './KhachChung';
+import { vnd, date, unit } from '../../utils/format';
+import { StarRow } from './KhachChung';
 
 // "Nguyễn Văn An" -> "N. V. An": đánh giá công khai nên chỉ giữ tên gọi
 const shortName = (name = '') => {
@@ -30,11 +30,7 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
       <div className="sd-buy">
         <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
         {qty ? (
-          <span className="kh-qty">
-            <button type="button" onClick={() => onChange(-1)} aria-label="Bớt một">−</button>
-            <span>{qty} {unit(s.unit)}</span>
-            <button type="button" onClick={() => onChange(1)} aria-label="Thêm một">+</button>
-          </span>
+          <Stepper value={qty} unit={unit(s.unit)} min={0} onChange={v => onChange(v - qty)} />
         ) : (
           <button type="button" className="btn btn-primary" onClick={() => onChange(1)}>
             <Icon name="plus" size={16} />Thêm vào giỏ

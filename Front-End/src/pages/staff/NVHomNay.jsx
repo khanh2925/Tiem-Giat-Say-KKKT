@@ -5,7 +5,7 @@ import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { orderCode, dateTime, shipText } from '../../utils/format';
+import { orderCode, dateTime, shipText, unit } from '../../utils/format';
 import './NhanVien.css';
 
 // 3 nhóm việc của nhân viên quầy, mỗi nhóm ứng với các trạng thái đơn
@@ -17,7 +17,7 @@ const TABS = [
 
 // "Áo vest ×1 món, Giặt sấy ×3,5 kg" (số lượng/kg, không phải tiền)
 function itemsText(items) {
-  return items.map((i) => `${i.serviceName} ×${i.quantity.toLocaleString('vi-VN')} ${i.unit === 'KG' ? 'kg' : 'món'}`).join(', ');
+  return items.map((i) => `${i.serviceName} ×${i.quantity.toLocaleString('vi-VN')} ${unit(i.unit)}`).join(', ');
 }
 
 export default function NVHomNay() {

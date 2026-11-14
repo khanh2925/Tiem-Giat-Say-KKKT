@@ -4,7 +4,7 @@ import { api } from '../../services/api';
 import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Modal, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { orderCode, vnd } from '../../utils/format';
+import { orderCode, vnd, unit } from '../../utils/format';
 import { readPhoto } from '../../utils/image';
 import './NhanVien.css';
 
@@ -127,7 +127,7 @@ export default function NVKiemDo() {
                 <div className="row">
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div className="kd-name">{it.serviceName}</div>
-                    <div className="xs muted">Khách khai {it.quantity.toLocaleString('vi-VN')} {isKg ? 'kg' : 'món'} · {vnd(it.unitPrice)}/{isKg ? 'kg' : 'món'}</div>
+                    <div className="xs muted">Khách khai {it.quantity.toLocaleString('vi-VN')} {unit(it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</div>
                   </div>
                   <strong>{vnd(Number(v.quantity || 0) * it.unitPrice)}</strong>
                 </div>
@@ -137,7 +137,7 @@ export default function NVKiemDo() {
                   <button type="button" className="btn kd-step" aria-label="Giảm" onClick={() => step(it, -delta)}>−{isKg ? '0,1' : ''}</button>
                   <label className="kd-qty">
                     <input type="number" inputMode="decimal" step={delta} min="0" value={v.quantity} onChange={(e) => setEdit(it, { quantity: e.target.value })} />
-                    <span className="small muted">{isKg ? 'kg' : 'món'}</span>
+                    <span className="small muted">{unit(it.unit)}</span>
                   </label>
                   <button type="button" className="btn btn-primary kd-step" aria-label="Tăng" onClick={() => step(it, delta)}>+{isKg ? '0,1' : ''}</button>
                 </div>
@@ -219,7 +219,7 @@ export default function NVKiemDo() {
               <label key={s.id} className={'kd-option' + (String(s.id) === extra.serviceId ? ' on' : '')}>
                 <input type="radio" name="extra" value={s.id} checked={String(s.id) === extra.serviceId} onChange={(e) => setExtra({ ...extra, serviceId: e.target.value })} />
                 <span>{s.name}</span>
-                <span className="b">{vnd(s.price)}/{s.unit === 'KG' ? 'kg' : 'món'}</span>
+                <span className="b">{vnd(s.price)}/{unit(s.unit)}</span>
               </label>
             ))}
             {shownServices.length === 0 && <Empty text="Không có dịch vụ phù hợp." />}

@@ -5,11 +5,10 @@ import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox } from '../../com
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
-import { vnd, orderCode, dateTime, initials } from '../../utils/format';
+import { vnd, orderCode, dateTime, initials, unit } from '../../utils/format';
 import './TraCuu.css';
 
 const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
-const UNIT = { KG: 'kg', ITEM: 'món' };
 // Bỏ dấu, viết thường, bỏ khoảng trắng/gạch để "dh0004" khớp "DH-0004", "binh" khớp "Bình"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 
@@ -130,7 +129,7 @@ export default function TraCuu() {
                   <tr key={s.id}>
                     <td><span className="row"><img src={s.imageUrl} alt="" className="tc-img" /><span className="b">{s.name}</span></span></td>
                     <td className="ink2">{s.categoryName}</td>
-                    <td className="num">{vnd(s.price)} / {UNIT[s.unit]}</td>
+                    <td className="num">{vnd(s.price)} / {unit(s.unit)}</td>
                     <td className="num">
                       {/* Trang quản lý dịch vụ chỉ dành cho quản lý; nhân viên thì mở trang tạo đơn */}
                       <Link to={user?.roleName === 'ADMIN' ? base + '/dich-vu' : base + '/tao-don'} className="btn btn-sm">

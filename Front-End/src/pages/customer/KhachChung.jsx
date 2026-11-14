@@ -1,12 +1,11 @@
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { vnd, orderCode, dateTime } from '../../utils/format';
+import { TotalRow } from '../../components/common/ui';
+import { vnd, orderCode, dateTime, unit } from '../../utils/format';
 import './KhachTrang.css';
 
 // Mảnh giao diện dùng chung cho các màn khách, để 8 màn cùng một kiểu.
 
-export const UNIT = { KG: 'kg', ITEM: 'món' };
-export const unit = (u) => UNIT[u] || u;
 
 // Hàng sao chỉ để xem
 export function StarRow({ n, size = 14 }) {
@@ -27,21 +26,6 @@ export function CardTitle({ title, sub, children }) {
       </div>
       {children}
     </div>
-  );
-}
-
-// Dòng tổng tiền. Giá tạm tính thì có nhãn và chú thích tiệm cân lại
-export function TotalRow({ label = 'Tổng', amount, tentative }) {
-  return (
-    <>
-      <div className="kh-total">
-        <span className="b">{label}</span>
-        {tentative && <span className="chip st-pending">Giá tạm tính</span>}
-        <span className="spacer" />
-        <strong className="kh-big">{vnd(amount)}</strong>
-      </div>
-      {tentative && <p className="xs muted">* Tiệm sẽ cân đồ thực tế khi nhận và chụp ảnh xác nhận trước khi giặt.</p>}
-    </>
   );
 }
 

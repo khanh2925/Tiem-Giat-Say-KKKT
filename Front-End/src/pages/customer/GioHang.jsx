@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/common/Icon';
-import { Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { Loading, Empty, ErrorBox, useToast, TotalRow, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd } from '../../utils/format';
-import { unit, TotalRow } from './KhachChung';
+import { vnd, unit } from '../../utils/format';
 
 // Màn Giỏ dịch vụ: sửa số lượng, xóa, xem tổng tạm tính rồi sang đặt lịch
 export default function GioHang() {
@@ -63,11 +62,7 @@ export default function GioHang() {
                     <span className="small muted">{vnd(l.unitPrice)}/{unit(l.unit)}</span>
                     <span className="kh-money">{vnd(l.subtotal)}</span>
                   </span>
-                  <span className="kh-qty">
-                    <button type="button" onClick={() => setQty(l, l.quantity - 1)} disabled={l.quantity <= 1} aria-label="Giảm">−</button>
-                    <span>{l.quantity} {unit(l.unit)}</span>
-                    <button type="button" onClick={() => setQty(l, l.quantity + 1)} aria-label="Tăng">+</button>
-                  </span>
+                  <Stepper value={l.quantity} unit={unit(l.unit)} onChange={v => setQty(l, v)} />
                   <button type="button" className="btn btn-sm btn-quiet" onClick={() => remove(l)} aria-label={'Xóa ' + l.serviceName}><Icon name="trash" size={16} /></button>
                 </div>
               ))}
