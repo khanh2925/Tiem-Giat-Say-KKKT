@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Select, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps } from '../../components/common/ui';
+import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps, FULL_H, NameAvatar } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
-import { vnd, initials, dateTime, unit, stepOf } from '../../utils/format';
-import './TaoDon.css';
+import { vnd, dateTime, unit, stepOf } from '../../utils/format';
 
 // Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số lượng
 const PRESETS = [
@@ -29,7 +29,7 @@ export default function TaoDon() {
   const [found, setFound] = useState(null);                   // kết quả tìm khách (null = chưa tìm)
   const [customer, setCustomer] = useState(null);             // khách có tài khoản
   const [newName, setNewName] = useState('');                 // tên khách chưa có tài khoản
-  const [promotionId, setPromotionId] = useState('');
+  const [promotionId, setPromotionId] = useState(null);
   const [note, setNote] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
@@ -59,13 +59,12 @@ export default function TaoDon() {
   // ----- Tiền: khuyến mãi chỉ áp khi đủ số kg -----
   const subtotal = lines.reduce((sum, l) => sum + l.service.price * l.quantity, 0);
   const totalKg = lines.filter(l => l.service.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0);
-  const promotion = promotions.find(p => String(p.id) === promotionId);
+  const promotion = promotions.find(p => p.id === promotionId);
   const promoOk = promotion && totalKg >= (promotion.kg || 0);
   const discount = promoOk ? Math.round(subtotal * promotion.discount / 100) : 0;
 
   // ----- Khách: tìm theo SĐT / tên -----
-  const findCustomer = async (e) => {
-    e.preventDefault();
+  const findCustomer = async () => {
     if (!phone.trim()) return;
     try { setFound(await api.get('/api/customers?keyword=' + encodeURIComponent(phone.trim()))); }
     catch (err) { setError(err.message); }
@@ -84,7 +83,7 @@ export default function TaoDon() {
         customerPhone: customer ? undefined : phone.trim(),
         isPickup: false,
         receivingStaffId: user.id,
-        promotionId: promoOk ? Number(promotionId) : null,
+        promotionId: promoOk ? promotionId : null,
         note: note.trim() || null,
         items: lines.map(l => ({ serviceId: l.service.id, quantity: l.quantity }))
       }));
@@ -94,7 +93,7 @@ export default function TaoDon() {
 
   const reset = () => {
     setLines([]); setCustomer(null); setNewName(''); setPhone(''); setFound(null);
-    setPromotionId(''); setNote(''); setCreated(null); setError('');
+    setPromotionId(null); setNote(''); setCreated(null); setError('');
   };
 
   if (created) return <Created order={created} onNew={reset} />;
@@ -107,160 +106,148 @@ export default function TaoDon() {
   return (
     <div className="page">
       <PageHeader title="Tạo đơn tại quầy" />
-      <div className="td">
-        {/* Trái: chọn dịch vụ */}
-        <section className="card td-pick">
-          <div className="td-pick-head">
-            <SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm dịch vụ…" style={{ width: 260 }} />
-            {presets.map(p => (
-              <button key={p.label} type="button" className="chip-quick" onClick={() => setQty(p.service, p.service.unit === 'KG' ? p.qty : 1)}>
-                <Icon name="plus" size={14} />{p.label}
-              </button>
-            ))}
-          </div>
-          <div className="td-cats">
+      <Flex gap={20} wrap style={{ height: FULL_H, minHeight: 520 }}>
+        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung */}
+        <Card size="small" title={<SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm dịch vụ…" />}
+          extra={<Flex gap={6} wrap>{presets.map(p => (
+            <Button key={p.label} size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(p.service, p.service.unit === 'KG' ? p.qty : 1)}>{p.label}</Button>
+          ))}</Flex>}
+          style={{ ...fillCard, flex: '1 1 480px' }} styles={{ header: { paddingBlock: 8 }, body: { ...fillBody, padding: 0 } }}>
+          <div style={{ overflowX: 'auto', padding: '10px 12px', flex: 'none' }}>
             <Tabs items={categories.map(c => ({ key: c, label: c }))} value={category} onChange={setCategory} />
           </div>
-          <div className="td-tiles">
+          <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', alignContent: 'start', gap: 10, padding: '4px 12px 12px' }}>
             <ErrorBox text={loadError} />
             {!loadError && shown.length === 0 && (services.length ? <Empty text="Không tìm thấy dịch vụ nào." /> : <Loading />)}
             {shown.map(s => {
               const qty = qtyOf(s.id);
               return (
-                <button key={s.id} type="button" className={'td-tile' + (qty ? ' on' : '')} onClick={() => setQty(s, qty + stepOf(s.unit))} aria-label={`Thêm ${s.name}`}>
-                  <img src={s.imageUrl} alt="" />
-                  {qty > 0 && <span className="td-badge">{qty}</span>}
-                  <span className="xs"><b>{s.name}</b><strong>{vnd(s.price)}/{unit(s.unit)}</strong></span>
-                </button>
+                <Card key={s.id} size="small" hoverable role="button" aria-label={`Thêm ${s.name}`} onClick={() => setQty(s, qty + stepOf(s.unit))}
+                  style={qty ? { borderColor: 'var(--brand)', background: '#EEF4FC' } : undefined}>
+                  <Flex align="center" gap={10}>
+                    <Badge count={qty}><Avatar shape="square" size={44} src={s.imageUrl} icon={<Icon name="shirt" />} /></Badge>
+                    <Flex vertical style={{ minWidth: 0, fontSize: 13 }}>
+                      <Typography.Text strong>{s.name}</Typography.Text>
+                      <Typography.Text type="secondary">{vnd(s.price)}/{unit(s.unit)}</Typography.Text>
+                    </Flex>
+                  </Flex>
+                </Card>
               );
             })}
           </div>
-        </section>
+        </Card>
 
-        {/* Phải: khách, các món, ghi chú, tiền; nút Tạo đơn luôn ở đáy */}
-        <aside className="card td-side">
-          <div className="td-cust-box">
-            <form className="row" onSubmit={findCustomer}>
-              <SearchBox value={phone} onChange={v => { setPhone(v); setFound(null); }} placeholder="SĐT hoặc tên khách…" inputMode="tel" style={{ flex: 1, minWidth: 0 }} />
-              <button type="submit" className="btn btn-secondary">Tìm</button>
-            </form>
+        {/* Phải: khách, các món (cuộn), ghi chú, tiền; nút Tạo đơn luôn ở đáy */}
+        <Card size="small" title="Đơn đang tạo" style={{ ...fillCard, flex: '0 1 440px' }} styles={{ body: { ...fillBody, padding: 0 } }}>
+          <Flex vertical gap={8} style={{ padding: 12, borderBottom: '1px solid #E2E7EE' }}>
+            <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
+              enterButton="Tìm" placeholder="SĐT hoặc tên khách…" inputMode="tel" aria-label="SĐT hoặc tên khách" />
             {customer ? (
-              <div className="td-cust">
-                <span className="avatar">{initials(customer.name)}</span>
-                <div className="spacer">
-                  <strong className="small">{customer.name}</strong>
-                  <div className="xs ink2">{customer.phoneNumber}</div>
-                </div>
-                <button type="button" className="td-del" aria-label="Bỏ chọn khách" onClick={() => setCustomer(null)}><Icon name="x" size={16} /></button>
-              </div>
+              <Flex align="center" gap={10} style={{ padding: '8px 10px', borderRadius: 8, background: '#EEF4FC' }}>
+                <NameAvatar name={customer.name} />
+                <Flex vertical style={{ flex: 1 }}><b>{customer.name}</b><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{customer.phoneNumber}</Typography.Text></Flex>
+                <Button type="text" icon={<Icon name="x" size={16} />} aria-label="Bỏ chọn khách" onClick={() => setCustomer(null)} />
+              </Flex>
             ) : (
               <>
                 {found?.length > 0 && (
-                  <div className="col td-found">
-                    {found.map(c => (
-                      <button key={c.id} type="button" className="td-opt" onClick={() => { setCustomer(c); setFound(null); }}>
-                        <strong>{c.name}</strong> <span className="muted">· {c.phoneNumber}</span>
-                      </button>
-                    ))}
-                  </div>
+                  <List size="small" bordered dataSource={found} style={{ maxHeight: 132, overflowY: 'auto' }} renderItem={c => (
+                    <List.Item style={{ cursor: 'pointer' }} onClick={() => { setCustomer(c); setFound(null); }}>
+                      <span><b>{c.name}</b> <Typography.Text type="secondary">· {c.phoneNumber}</Typography.Text></span>
+                    </List.Item>
+                  )} />
                 )}
                 {/* Khách chưa có tài khoản: SĐT lấy ở ô tìm, chỉ nhập thêm tên */}
-                <input className="in" aria-label="Tên khách mới" value={newName} onChange={e => setNewName(e.target.value)}
+                <Input aria-label="Tên khách mới" value={newName} onChange={e => setNewName(e.target.value)}
                   placeholder={found?.length === 0 ? 'Chưa có khách này, nhập tên khách mới' : 'Tên khách mới (nếu chưa có tài khoản)'} />
               </>
             )}
+          </Flex>
+
+          <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', padding: '0 12px' }}>
+            <List dataSource={lines} rowKey={l => l.service.id} locale={{ emptyText: <Empty text="Bấm dịch vụ bên trái để thêm vào đơn." /> }}
+              renderItem={({ service: s, quantity }) => (
+                <List.Item style={{ display: 'block' }}>
+                  <Flex align="center" gap={8}>
+                    <Flex vertical style={{ flex: 1, minWidth: 0 }}><b>{s.name}</b><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{vnd(s.price)}/{unit(s.unit)}</Typography.Text></Flex>
+                    <b>{vnd(s.price * quantity)}</b>
+                    <Button type="text" danger icon={<Icon name="trash" size={16} />} aria-label={`Bỏ ${s.name}`} onClick={() => setQty(s, 0)} />
+                  </Flex>
+                  <Flex align="center" gap={6} wrap style={{ marginTop: 6 }}>
+                    <Stepper typing value={quantity} unit={unit(s.unit)} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
+                    {s.unit === 'KG' && [1, 3, 5].map(k => <Button key={k} size="small" onClick={() => setQty(s, quantity + k)}>+{k}kg</Button>)}
+                  </Flex>
+                </List.Item>
+              )} />
           </div>
 
-          <div className="td-lines">
-            {lines.length === 0 && <Empty text="Bấm dịch vụ bên trái để thêm vào đơn." />}
-            {lines.map(({ service: s, quantity }) => (
-              <div key={s.id} className="td-line">
-                <div>
-                  <strong>{s.name}</strong>
-                  <span className="xs muted">{vnd(s.price)}/{unit(s.unit)}</span>
-                </div>
-                <strong>{vnd(s.price * quantity)}</strong>
-                <button type="button" className="td-del" aria-label={`Bỏ ${s.name}`} onClick={() => setQty(s, 0)}><Icon name="trash" size={16} /></button>
-                <div className="row td-qty">
-                  <Stepper typing value={quantity} unit={unit(s.unit)} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
-                  {s.unit === 'KG' && [1, 3, 5].map(k => (
-                    <button key={k} type="button" className="td-plus" onClick={() => setQty(s, quantity + k)}>+{k}kg</button>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          <div className="col td-sum">
-            <input className="in" value={note} onChange={e => setNote(e.target.value)} aria-label="Ghi chú đơn" placeholder="Ghi chú tình trạng đồ: vết bẩn, rách nhẹ, phai màu…" />
+          <Flex vertical gap={10} style={{ padding: 12, borderTop: '1px solid #E2E7EE' }}>
+            <Input value={note} onChange={e => setNote(e.target.value)} aria-label="Ghi chú đơn" placeholder="Ghi chú tình trạng đồ: vết bẩn, rách nhẹ, phai màu…" />
             {promotions.length > 0 && (
-              <select className="in" aria-label="Khuyến mãi" value={promotionId} onChange={e => setPromotionId(e.target.value)}>
-                <option value="">Không dùng khuyến mãi</option>
-                {promotions.map(p => <option key={p.id} value={p.id}>{p.name} (−{p.discount}%)</option>)}
-              </select>
+              <Select allowClear aria-label="Khuyến mãi" placeholder="Không dùng khuyến mãi" value={promotionId} onChange={v => setPromotionId(v ?? null)}
+                options={promotions.map(p => ({ value: p.id, label: `${p.name} (−${p.discount}%)` }))} />
             )}
             {promotion && (
-              <p className={'xs ' + (promoOk ? 'ink2' : 'err')}>
+              <Typography.Text type={promoOk ? 'secondary' : 'danger'} style={{ fontSize: 12.5 }}>
                 {promoOk ? `Đủ điều kiện giảm ${promotion.discount}%: −${vnd(discount)}` : `Cần tối thiểu ${promotion.kg} kg (đơn hiện có ${totalKg} kg)`}
-              </p>
+              </Typography.Text>
             )}
             <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={subtotal - discount} />
             <ErrorBox text={error} />
-            <button type="button" className="btn btn-action btn-lg btn-wide" disabled={saving} onClick={submit}>
-              <Icon name="plus" size={18} />{saving ? 'Đang tạo đơn…' : 'Tạo đơn'}
-            </button>
-          </div>
-        </aside>
-      </div>
+            <Button type="primary" size="large" block className="btn-action" loading={saving} icon={<Icon name="plus" size={18} />} onClick={submit}>
+              {saving ? 'Đang tạo đơn…' : 'Tạo đơn'}
+            </Button>
+          </Flex>
+        </Card>
+      </Flex>
     </div>
   );
 }
 
+// Khung cao kéo giãn, thân là cột dọc để phần giữa cuộn
+const fillCard = { minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' };
+const fillBody = { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' };
+
 // Màn đã tạo đơn: trái là thông tin tiếp nhận + bước tiếp theo, phải là món + tiền + nút in
 function Created({ order, onNew }) {
   const base = useBase();   // '/admin' hoặc '/employee'
+  const navigate = useNavigate();
   const info = [['Khách hàng', order.customerName], ['Số điện thoại', order.customerPhone],
     ['Thời gian nhận', dateTime(order.receivedDate)], ['Nhân viên tiếp nhận', order.receivingStaffName]];
   return (
     <div className="page">
-      <div className="td">
-        <section className="card card-pad col td-receipt">
-          <DoneHead title="Đã tiếp nhận đơn" order={order} />
-          <dl className="td-info">
-            {info.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
-          </dl>
-          {order.note && <p className="small ink2 td-pre">{order.note}</p>}
-          <NextSteps steps={[
-            { icon: 'scale', title: 'Cân, kiểm đồ, chụp ảnh', sub: 'Ghi tình trạng từng món, chốt giá chính thức',
-              side: <Link to={`${base}/kiem-do/${order.id}`} className="btn btn-primary">Kiểm đồ ngay<Icon name="next" size={16} /></Link> },
-            { icon: 'washer', title: 'Giặt sấy', sub: 'Xong thì báo "Giặt xong" ở chi tiết đơn' },
-            { icon: 'card', title: 'Khách nhận lại đồ, thu tiền', sub: 'Thu một lần lúc trả đồ, thu xong đơn tự hoàn tất' }
-          ]} />
-        </section>
+      <Flex gap={20} wrap className="print-stack">
+        <Card style={{ flex: '1 1 480px', minWidth: 0 }}>
+          <Flex vertical gap={16}>
+            <DoneHead title="Đã tiếp nhận đơn" order={order} />
+            <Descriptions bordered size="small" column={2} items={info.map(([k, v]) => ({ key: k, label: k, children: v }))} />
+            {order.note && <Typography.Paragraph type="secondary" style={{ whiteSpace: 'pre-line', margin: 0 }}>{order.note}</Typography.Paragraph>}
+            <NextSteps steps={[
+              { icon: 'scale', title: 'Cân, kiểm đồ, chụp ảnh', sub: 'Ghi tình trạng từng món, chốt giá chính thức',
+                side: <Button type="primary" className="no-print" icon={<Icon name="next" size={16} />} iconPosition="end" onClick={() => navigate(`${base}/kiem-do/${order.id}`)}>Kiểm đồ ngay</Button> },
+              { icon: 'washer', title: 'Giặt sấy', sub: 'Xong thì báo "Giặt xong" ở chi tiết đơn' },
+              { icon: 'card', title: 'Khách nhận lại đồ, thu tiền', sub: 'Thu một lần lúc trả đồ, thu xong đơn tự hoàn tất' }
+            ]} />
+          </Flex>
+        </Card>
 
-        <aside className="card card-pad col td-receipt">
-          <h2 className="section-title">Đồ trong đơn</h2>
-          <div className="col small td-items">
-            {order.items.map(i => (
-              <div key={i.detailId} className="row">
-                <span className="spacer">{i.serviceName} × {i.quantity} {unit(i.unit)}</span>
-                <strong>{vnd(i.subtotal)}</strong>
-              </div>
-            ))}
-          </div>
+        <Card title="Đồ trong đơn" style={{ flex: '0 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column', gap: 10 } }}>
+          {order.items.map(i => (
+            <Flex key={i.detailId} justify="space-between" gap={10}><span>{i.serviceName} × {i.quantity} {unit(i.unit)}</span><b>{vnd(i.subtotal)}</b></Flex>
+          ))}
           {order.discountAmount > 0 && (
-            <div className="row small"><span className="spacer">Khuyến mãi {order.promotionName}</span><strong>−{vnd(order.discountAmount)}</strong></div>
+            <Flex justify="space-between" gap={10}><span>Khuyến mãi {order.promotionName}</span><b>−{vnd(order.discountAmount)}</b></Flex>
           )}
           <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={order.totalPrice} />
-          <div className="col no-print td-foot">
-            <button type="button" className="btn btn-primary btn-lg btn-wide" onClick={() => window.print()}><Icon name="printer" size={16} />In phiếu biên nhận</button>
-            <div className="row">
-              <Link to={`${base}/don-hang/${order.id}`} className="btn spacer">Xem chi tiết đơn</Link>
-              <button type="button" className="btn spacer" onClick={onNew}>Tạo đơn mới</button>
-            </div>
-          </div>
-        </aside>
-      </div>
+          <Flex vertical gap={8} className="no-print" style={{ marginTop: 'auto' }}>
+            <Button type="primary" size="large" block icon={<Icon name="printer" size={16} />} onClick={() => window.print()}>In phiếu biên nhận</Button>
+            <Flex gap={8}>
+              <Button block onClick={() => navigate(`${base}/don-hang/${order.id}`)}>Xem chi tiết đơn</Button>
+              <Button block onClick={onNew}>Tạo đơn mới</Button>
+            </Flex>
+          </Flex>
+        </Card>
+      </Flex>
     </div>
   );
 }

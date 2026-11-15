@@ -1,42 +1,51 @@
+import { Alert, App, Button, Checkbox, Flex, Form, Input, List, Modal, Select, Steps, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { TotalRow } from '../../components/common/ui';
+import { Empty, TotalRow } from '../../components/common/ui';
+import { api } from '../../services/api';
 import { vnd, orderCode, dateTime, unit } from '../../utils/format';
 import './KhachTrang.css';
 
-// Mảnh giao diện dùng chung cho các màn khách, để 8 màn cùng một kiểu.
+// Mảnh giao diện dùng chung cho các màn khách, để các màn cùng một kiểu.
+const { Text } = Typography;
 
+// Nút quay lại danh sách (chỉ hiện trên điện thoại, đặt đầu tiêu đề khung chi tiết)
+export function BackButton({ onClick }) {
+  return <Button className="kh-back" size="small" aria-label="Quay lại danh sách" icon={<Icon name="back" size={16} />} onClick={onClick} />;
+}
 
-// Hàng sao chỉ để xem
-export function StarRow({ n, size = 14 }) {
+// Tiêu đề khung đơn: (nút quay lại) mã đơn + trạng thái
+export function OrderTitle({ order, onBack }) {
   return (
-    <span className="row" style={{ gap: 2 }} aria-label={n + ' sao'}>
-      {[1, 2, 3, 4, 5].map(i => <span key={i} className={'kh-star-sm' + (i <= Math.round(n) ? ' on' : '')}><Icon name="star" size={size} /></span>)}
-    </span>
+    <Flex align="center" gap={8}>
+      {onBack && <BackButton onClick={onBack} />}
+      <span className="mono">{orderCode(order.id)}</span>
+      <StatusChip status={order.status} />
+    </Flex>
   );
 }
 
-// Tiêu đề thẻ: tên + dòng mô tả + nút bên phải
-export function CardTitle({ title, sub, children }) {
-  return (
-    <div className="kh-top">
-      <div className="spacer">
-        <h2 className="section-title">{title}</h2>
-        {sub && <p className="small muted">{sub}</p>}
-      </div>
-      {children}
-    </div>
-  );
+// Dòng nhãn bên trái, giá trị bên phải
+export function SumRow({ label, children }) {
+  return <Flex justify="space-between" gap={12}><Text type="secondary">{label}</Text><span style={{ textAlign: 'right' }}>{children}</span></Flex>;
 }
 
-// Nút quay lại danh sách (chỉ hiện trên điện thoại)
-export function BackButton({ label, onClick }) {
-  return <button type="button" className="btn btn-sm kh-back" onClick={onClick}><Icon name="back" size={16} />{label}</button>;
+// Danh sách bên trái (Đơn của tôi, Hỗ trợ, Đánh giá): bấm một dòng để xem chi tiết bên phải
+export function PickList({ items, activeId, onPick, empty, render }) {
+  return (
+    <List dataSource={items} locale={{ emptyText: <Empty text={empty} /> }} renderItem={x => (
+      <List.Item key={x.id} role="button" tabIndex={0} onClick={() => onPick(x.id)} onKeyDown={e => e.key === 'Enter' && onPick(x.id)}
+        style={{ display: 'block', padding: '12px 20px', cursor: 'pointer', background: x.id === activeId ? '#EEF4FC' : undefined }}>
+        {render(x)}
+      </List.Item>
+    )} />
+  );
 }
 
 const STEPS = ['Đã đặt lịch', 'Đã nhận đồ', 'Đang giặt', 'Sẵn sàng giao', 'Hoàn tất'];
 // Trạng thái -> bước hiện tại trên thanh tiến trình (5 = xong hết); đơn hủy / giao thất bại thì không có
 const STEP_OF = { PENDING: 0, PENDING_PAYMENT: 1, PROCESSING: 2, READY_FOR_PICKUP: 3, DELIVERING: 3, SHIPPED: 4, COMPLETED: 5 };
+const ALERT = { COMPLETED: 'success', FAILED: 'warning', CANCELLED: 'error' };
 // Câu thông báo lớn theo trạng thái
 const HEADLINE = {
   PENDING: ['Tiệm đã nhận lịch của bạn', 'Shipper sẽ tới lấy đồ theo lịch hẹn và gọi trước khi tới.'],
@@ -50,8 +59,8 @@ const HEADLINE = {
   CANCELLED: ['Đơn đã hủy', 'Đơn này không còn được xử lý.']
 };
 
-// Thẻ đầu đơn: mã, trạng thái, nút (children), câu thông báo, tiến trình
-export function OrderSummary({ order, children }) {
+// Câu báo theo trạng thái + thanh tiến trình đơn
+export function OrderProgress({ order }) {
   const step = STEP_OF[order.status];
   let [headline, sub] = HEADLINE[order.status] || [order.status, ''];
   // Đơn tự mang tới tiệm thì không có shipper tới lấy
@@ -61,59 +70,64 @@ export function OrderSummary({ order, children }) {
   // Mốc thời gian có trong dữ liệu: ngày nhận đồ, ngày trả đồ
   const stepTime = ['', dateTime(order.receivedDate), '', '', dateTime(order.returnedDate)];
   return (
-    <div className="card kh-card">
-      <div className="kh-top">
-        <span className="kh-id">{orderCode(order.id)}</span>
-        <StatusChip status={order.status} />
-        <span className="spacer" />
-        {children}
-      </div>
-      <div>
-        <h2>{headline}</h2>
-        <p className="small ink2">{sub}</p>
-      </div>
-      {step !== undefined && (
-        <ol className="kh-steps" aria-label="Tiến trình">
-          {STEPS.map((label, i) => (
-            <li key={label} className={i < step ? 'done' : i === step ? 'now' : ''}>
-              <span className="track"><span className="dot" /><span className="bar" /></span>
-              <span>{label}</span>
-              <span className="xs muted">{stepTime[i]}</span>
-            </li>
-          ))}
-        </ol>
-      )}
-    </div>
+    <>
+      <Alert showIcon type={ALERT[order.status] || 'info'} message={<b>{headline}</b>} description={sub} />
+      {step !== undefined && <Steps size="small" labelPlacement="vertical" current={step} items={STEPS.map((title, i) => ({ title, description: stepTime[i] }))} />}
+    </>
   );
 }
 
-// Thẻ món đã gửi + phí + tổng. Đơn chưa cân (PENDING) thì là giá tạm tính
-export function OrderItems({ order, paid, title = 'Đồ đã gửi', children }) {
+// Các món đã gửi + phí + tổng. Đơn chưa cân (PENDING) thì là giá tạm tính
+export function OrderLines({ order, paid }) {
   return (
-    <div className="card kh-card">
-      {typeof title === 'string' ? <h2 className="section-title">{title}</h2> : title}
-      <div>
-        {order.items.length === 0 && <p className="small muted">Tiệm sẽ cân, đếm và ghi món khi nhận đồ.</p>}
-        {order.items.map(i => (
-          <div key={i.detailId} className="kh-line">
-            <span className="kh-grow">
-              {i.serviceName}
-              {i.itemCondition && <span className="xs muted">Kiểm đồ: {i.itemCondition}</span>}
-            </span>
-            <span className="ink2">× {i.quantity} {unit(i.unit)}</span>
-            <strong className="kh-amt">{vnd(i.subtotal)}</strong>
-          </div>
-        ))}
-      </div>
-      <div className="kh-sum"><span>Phí giao nhận</span><span>{vnd(order.shippingFee)}</span></div>
+    <Flex vertical gap={10}>
+      {order.items.length === 0 && <Text type="secondary">Tiệm sẽ cân, đếm và ghi món khi nhận đồ.</Text>}
+      {order.items.map(i => (
+        <Flex key={i.detailId} gap={12} align="baseline">
+          <span style={{ flex: 1, minWidth: 0 }}>
+            {i.serviceName}
+            {i.itemCondition && <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Kiểm đồ: {i.itemCondition}</Text>}
+          </span>
+          <Text type="secondary">× {i.quantity} {unit(i.unit)}</Text>
+          <b style={{ minWidth: 88, textAlign: 'right' }}>{vnd(i.subtotal)}</b>
+        </Flex>
+      ))}
+      <SumRow label="Phí giao nhận">{vnd(order.shippingFee)}</SumRow>
       {order.discountAmount > 0 && (
-        <div className="kh-sum">
-          <span>Khuyến mãi {order.promotionName ? `(${order.promotionName})` : ''}</span>
-          <span className="kh-money">−{vnd(order.discountAmount)}</span>
-        </div>
+        <SumRow label={'Khuyến mãi' + (order.promotionName ? ` (${order.promotionName})` : '')}><Text type="success" strong>−{vnd(order.discountAmount)}</Text></SumRow>
       )}
       <TotalRow label={paid ? 'Đã thanh toán' : 'Tổng'} amount={order.totalPrice} tentative={order.status === 'PENDING'} />
-      {children}
-    </div>
+    </Flex>
+  );
+}
+
+// Hộp thêm địa chỉ giao nhận: POST /api/customers/{id}/addresses. withDefault: có ô "đặt làm mặc định" (màn Tài khoản)
+export function AddressModal({ customerId, areas, initial, withDefault, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+
+  const save = async (v) => {
+    try {
+      const body = { address: v.address.trim(), deliveryAreaId: v.deliveryAreaId, ...(withDefault && { isDefault: !!v.isDefault }) };
+      onSaved(await api.post(`/api/customers/${customerId}/addresses`, body));
+    } catch (e) { message.error(e.message); }
+  };
+
+  return (
+    <Modal open title="Thêm địa chỉ giao nhận" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+      <Form form={form} layout="vertical" requiredMark={false} onFinish={save} initialValues={initial}>
+        <Form.Item name="deliveryAreaId" label="Khu vực giao nhận" rules={[{ required: true, message: 'Chọn khu vực giao nhận' }]}>
+          <Select placeholder="Chọn phường / khu vực" options={areas.map(a => ({ value: a.id, label: `${a.name} · ${vnd(a.feePerTurn)}/lượt` }))} />
+        </Form.Item>
+        <Form.Item name="address" label="Số nhà, tên đường" rules={[{ required: true, whitespace: true, message: 'Nhập số nhà, tên đường' }]}>
+          <Input placeholder="VD: 18 Quang Trung, Phường 10" autoComplete="street-address" />
+        </Form.Item>
+        {withDefault && (
+          <Form.Item name="isDefault" valuePropName="checked" style={{ marginBottom: 0 }}>
+            <Checkbox>Đặt làm địa chỉ nhận/giao đồ mặc định</Checkbox>
+          </Form.Item>
+        )}
+      </Form>
+    </Modal>
   );
 }

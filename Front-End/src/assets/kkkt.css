@@ -181,7 +181,7 @@ img { max-width: 100%; }
 }
 
 /* NÚT ĐIỂM NHẤN HÀNH ĐỘNG 10% (ACTION CTA - TẠO ĐƠN, THANH TOÁN) */
-.btn-action {
+.btn-action, .ant-btn.btn-action:not(:disabled) {
   background: var(--grad-cta);
   border: 1px solid #B83E10;
   color: #FFFFFF !important;
@@ -189,7 +189,7 @@ img { max-width: 100%; }
   box-shadow: var(--shadow-cta), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   letter-spacing: 0.01em;
 }
-.btn-action:hover {
+.btn-action:hover, .ant-btn.btn-action:not(:disabled):hover {
   background: linear-gradient(135deg, #EF642C 0%, #C44312 100%);
   box-shadow: 0 6px 20px -2px rgba(217, 83, 30, 0.38);
   color: #FFFFFF !important;
@@ -468,19 +468,10 @@ textarea.in {
 .st-done { background: var(--st-done-bg); color: var(--st-done-ink); border-color: var(--st-done-line); }
 .st-fail { background: var(--st-fail-bg); color: var(--st-fail-ink); border-color: var(--st-fail-line); }
 
-/* Logo tiệm KKKT (Xanh nước) */
-.logo-box {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-  background: var(--grad-panel);
-  color: #fff;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: none;
-  box-shadow: 0 2px 4px rgba(2, 132, 199, 0.25);
-}
+/* Logo chữ KKKT (component Brand trong ui.jsx) */
+.brand { display: inline-flex; align-items: center; gap: 7px; color: var(--brand); white-space: nowrap; }
+.brand b { font-family: 'Baloo 2', var(--font-body); font-weight: 800; font-size: 26px; line-height: 1; letter-spacing: .02em; transform: translateY(2px); }
+.brand-sm b { font-size: 22px; }
 
 /* Avatar chữ viết tắt */
 .avatar {
@@ -643,6 +634,13 @@ textarea.in {
   gap: 10px;
   flex-wrap: wrap;
   align-items: center;
+  max-width: 100%;
+  min-width: 0;
+}
+/* Điện thoại: nút và ô tìm ở đầu trang chiếm trọn hàng, tab trong đó tự cuộn ngang */
+@media (max-width: 760px) {
+  .page-actions { margin-left: 0; width: 100%; }
+  .page-actions > .ant-input-affix-wrapper { flex: 1 1 160px; width: auto !important; }   /* ô tìm co giãn, nút Làm mới vẫn cùng hàng */
 }
 .toolbar {
   display: flex;
@@ -695,6 +693,20 @@ textarea.in {
   .tab { flex: none; }
 }
 
+/* Màn hẹp (≤ 991px): khung "kéo tới đáy" (height có 100dvh, đặt inline bằng FULL_H…) bỏ chiều cao cố định,
+   các khung đặt cạnh nhau xếp dọc, bảng cuộn trong khung vừa phải. Máy tính không đổi. */
+@media (max-width: 991px) {
+  .page [style*="100dvh"] { height: auto !important; min-height: 0 !important; }
+  .page .ant-flex[style*="100dvh"] { flex-direction: column; flex-wrap: nowrap; }
+  .page .ant-flex[style*="100dvh"] > * { flex: none !important; width: 100% !important; max-width: 100% !important; }
+  .page .ant-card-body[style*="overflow"] { max-height: 70vh; }
+  .page .ant-table-body { max-height: 60vh !important; }
+}
+
+/* Tab lọc (Segmented) cuộn ngang khi màn hẹp */
+.tabs-scroll { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.tabs-scroll::-webkit-scrollbar { display: none; }
+
 /* Ô − số + (Stepper): giỏ, trang chủ, tạo đơn, chi tiết đơn */
 .stepper { display: inline-flex; align-items: center; height: 38px; flex: none; border: 1px solid var(--rule-2); border-radius: var(--radius-control); background: var(--surface); overflow: hidden; }
 .stepper button { width: 38px; height: 100%; min-height: 0; border: 0; background: transparent; color: var(--brand); font-size: 18px; font-weight: 600; cursor: pointer; display: grid; place-items: center; }
@@ -723,6 +735,14 @@ textarea.in {
 @media (max-width: 760px) {
   .next-steps li { grid-template-columns: 40px minmax(0, 1fr); }
   .next-side { grid-column: 2; text-align: left; }
+}
+
+/* In (phiếu biên nhận…): ẩn menu, đầu trang và mọi thứ có class no-print; khung nội dung xếp dọc, viền đen */
+@media print {
+  .side, .topbar, .no-print, .page-head, .chat-fab { display: none !important; }
+  .admin, .admin-main, body { background: #FFFFFF !important; padding: 0 !important; }
+  .print-stack { display: block !important; height: auto !important; }
+  .print-stack > * { box-shadow: none !important; border: 1px solid #000 !important; margin-bottom: 12px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

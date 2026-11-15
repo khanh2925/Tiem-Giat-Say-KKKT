@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { Button, Flex, Image, List, Rate, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
-import { Modal, Loading, Stepper } from '../../components/common/ui';
+import { Modal, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { vnd, date, unit } from '../../utils/format';
-import { StarRow } from './KhachChung';
+
+const { Text } = Typography;
 
 // "Nguyễn Văn An" -> "N. V. An": đánh giá công khai nên chỉ giữ tên gọi
 const shortName = (name = '') => {
@@ -22,38 +24,33 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
   const avg = reviews?.length ? reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length : 0;
 
   return (
-    <Modal title={s.name} onClose={onClose} className="dv">
-      {s.imageUrl && <img className="sd-img" src={s.imageUrl} alt="" />}
-      <p className="small muted">{[s.categoryName, s.description].filter(Boolean).join(' · ')}</p>
+    <Modal title={s.name} onClose={onClose} width={460}>
+      {s.imageUrl && <Image src={s.imageUrl} width="100%" height={200} style={{ objectFit: 'cover', borderRadius: 8 }} />}
+      <div>{s.categoryName && <Tag>{s.categoryName}</Tag>}{s.description}</div>
 
       {/* Giá + thêm vào giỏ trên 1 hàng */}
-      <div className="sd-buy">
-        <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
-        {qty ? (
-          <Stepper value={qty} unit={unit(s.unit)} min={0} onChange={v => onChange(v - qty)} />
-        ) : (
-          <button type="button" className="btn btn-primary" onClick={() => onChange(1)}>
-            <Icon name="plus" size={16} />Thêm vào giỏ
-          </button>
-        )}
-      </div>
+      <Flex align="center" gap={12}>
+        <span style={{ flex: 1 }}><b style={{ fontSize: 20 }}>{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
+        {qty ? <Stepper value={qty} unit={unit(s.unit)} min={0} onChange={v => onChange(v - qty)} />
+          : <Button type="primary" icon={<Icon name="plus" size={16} />} onClick={() => onChange(1)}>Thêm vào giỏ</Button>}
+      </Flex>
 
       {/* Đánh giá: lấy từ các đơn đã hoàn tất có dùng dịch vụ này */}
-      <section className="sd-reviews">
-        <h3 className="section-title">
-          Đánh giá
-          {reviews?.length > 0 && <span className="sd-avg"><StarRow n={avg} /><b>{avg.toFixed(1).replace('.', ',')}</b><span className="small muted">· {reviews.length} lượt</span></span>}
-        </h3>
-        {!reviews ? <Loading /> : reviews.length === 0 ? (
-          <p className="small muted">Chưa có đánh giá cho dịch vụ này.</p>
-        ) : reviews.map(r => (
-          <div key={r.id} className="sd-review">
-            <div className="row"><StarRow n={r.rating} size={13} /><b className="small">{shortName(r.customerName)}</b><span className="xs muted spacer">{date(r.createdAt)}</span></div>
-            {r.comment && <p className="small">{r.comment}</p>}
-            {r.serviceSummary && <span className="xs muted">Đơn gồm: {r.serviceSummary}</span>}
-          </div>
-        ))}
-      </section>
+      <Flex align="center" gap={8} wrap style={{ borderTop: '1px solid #E2E7EE', paddingTop: 14 }}>
+        <b>Đánh giá</b>
+        {reviews?.length > 0 && <><Rate disabled allowHalf value={Math.round(avg * 2) / 2} style={{ fontSize: 14 }} /><b>{avg.toFixed(1).replace('.', ',')}</b><Text type="secondary">· {reviews.length} lượt</Text></>}
+      </Flex>
+      <List loading={!reviews} dataSource={reviews || []} locale={{ emptyText: 'Chưa có đánh giá cho dịch vụ này.' }} renderItem={r => (
+        <List.Item style={{ display: 'block' }}>
+          <Flex align="center" gap={8}>
+            <Rate disabled value={r.rating} style={{ fontSize: 13 }} />
+            <b>{shortName(r.customerName)}</b>
+            <Text type="secondary" style={{ marginLeft: 'auto', fontSize: 12 }}>{date(r.createdAt)}</Text>
+          </Flex>
+          {r.comment && <div>{r.comment}</div>}
+          {r.serviceSummary && <Text type="secondary" style={{ fontSize: 12 }}>Đơn gồm: {r.serviceSummary}</Text>}
+        </List.Item>
+      )} />
     </Modal>
   );
 }

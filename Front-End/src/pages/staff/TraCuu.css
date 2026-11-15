@@ -1,5 +1,0 @@
-/* Màn Tra cứu */
-.tc-select { width: auto; }
-.tc-row { cursor: pointer; }
-.tc-nowrap { white-space: nowrap; }
-.tc-img { width: 40px; height: 40px; border-radius: var(--radius-lg); object-fit: cover; flex: none; background: var(--paper-2); }

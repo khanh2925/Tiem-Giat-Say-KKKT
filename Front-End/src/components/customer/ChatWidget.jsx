@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Avatar, Button, Card, Flex, Input, Space, Typography, theme } from 'antd';
 import Icon from '../common/Icon';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -25,6 +26,7 @@ export function MdText({ text }) {
 // Khung chat AI "Hỏi tiệm": nút nổi góc phải dưới, bấm mở khung chat. Gọi POST /api/chat
 export default function ChatWidget() {
   const { user } = useAuth();
+  const { token } = theme.useToken();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState([]);          // [{ me: true/false, text, bad }]
   const [input, setInput] = useState('');
@@ -62,24 +64,20 @@ export default function ChatWidget() {
 
   if (!open) {
     return (
-      <button type="button" className="btn btn-primary chat-fab" aria-label="Hỏi tiệm" onClick={() => setOpen(true)}>
-        <Icon name="chat" size={20} /><span>Hỏi tiệm</span>
-      </button>
+      <Button type="primary" shape="round" size="large" className="chat-fab" aria-label="Hỏi tiệm" icon={<Icon name="chat" size={20} />} onClick={() => setOpen(true)}>
+        <span className="chat-fab-text">Hỏi tiệm</span>
+      </Button>
     );
   }
 
   return (
-    <section className="card chat-box" aria-label="Trợ lý KKKT">
-      <header className="chat-head">
-        <span className="chat-ava"><Icon name="sparkle" size={18} /></span>
-        <span className="chat-title">
-          <h2 className="section-title">Trợ lý KKKT</h2>
-          <span className="small muted">Gemini · giá, giao nhận, khuyến mãi, đơn của bạn</span>
-        </span>
-        <button type="button" className="btn btn-quiet btn-sm" onClick={reset} aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới"><Icon name="plus" size={18} /></button>
-        <button type="button" className="btn btn-quiet btn-sm" onClick={() => setOpen(false)} aria-label="Đóng" title="Đóng"><Icon name="x" size={18} /></button>
-      </header>
-
+    <Card className="chat-box" role="dialog" aria-label="Trợ lý KKKT"
+      title={<Flex align="center" gap={10}><Avatar style={{ background: '#EEF4FC', color: token.colorPrimary }} icon={<Icon name="sparkle" size={18} />} />Trợ lý KKKT</Flex>}
+      extra={<Space size={4}>
+        <Button type="text" aria-label="Cuộc trò chuyện mới" title="Cuộc trò chuyện mới" icon={<Icon name="plus" size={18} />} onClick={reset} />
+        <Button type="text" aria-label="Đóng" title="Đóng" icon={<Icon name="x" size={18} />} onClick={() => setOpen(false)} />
+      </Space>}
+      styles={{ body: { padding: 0, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } }}>
       <div className="chat-list" ref={listRef} aria-live="polite">
         <div className="chat-msg">Chào bạn, mình là trợ lý của tiệm. Bạn cần hỏi giá dịch vụ, phí giao nhận, khuyến mãi hay tình trạng đơn?</div>
         {msgs.map((m, i) => (
@@ -87,20 +85,21 @@ export default function ChatWidget() {
             {m.me ? m.text : <MdText text={m.text} />}
           </div>
         ))}
-        {sending && <div className="chat-msg muted">Đang trả lời…</div>}
+        {sending && <div className="chat-msg"><Typography.Text type="secondary">Đang trả lời…</Typography.Text></div>}
       </div>
 
       {msgs.length === 0 && (
         <div className="chat-quick">
-          {QUICK.map(q => <button key={q} type="button" className="btn btn-sm" onClick={() => ask(q)}>{q}</button>)}
+          {QUICK.map(q => <Button key={q} size="small" shape="round" onClick={() => ask(q)}>{q}</Button>)}
         </div>
       )}
 
       <form className="chat-form" onSubmit={e => { e.preventDefault(); ask(input); }}>
-        <label className="sr" htmlFor="chatIn">Câu hỏi</label>
-        <input id="chatIn" className="in" value={input} onChange={e => setInput(e.target.value)} placeholder="Nhập câu hỏi…" autoComplete="off" />
-        <button type="submit" className="btn btn-primary" disabled={sending || !input.trim()}>Gửi</button>
+        <Space.Compact style={{ width: '100%' }}>
+          <Input aria-label="Câu hỏi" value={input} onChange={e => setInput(e.target.value)} placeholder="Nhập câu hỏi…" autoComplete="off" />
+          <Button type="primary" htmlType="submit" disabled={sending || !input.trim()}>Gửi</Button>
+        </Space.Compact>
       </form>
-    </section>
+    </Card>
   );
 }

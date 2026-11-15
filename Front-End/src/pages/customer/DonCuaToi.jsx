@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { Button, Card, Descriptions, Flex, Image, Space, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
-import { PAYMENT_STATUS } from '../../constants/status';
+import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
 import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
-import { BackButton, OrderSummary, OrderItems } from './KhachChung';
+import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
 
+const { Text } = Typography;
 // Đơn đã kết thúc (tab "Đã xong"), còn lại là "Đang xử lý"
 const DONE = ['COMPLETED', 'CANCELLED'];   // giao thất bại vẫn còn chạy: tiệm hẹn giao lại
 
@@ -52,80 +53,72 @@ export default function DonCuaToi() {
   ];
 
   return (
-    <div className="kh-page">
-      <div className={'kh-split' + (selId ? ' has-detail' : '')}>
-        <aside className="card kh-list">
-          <div className="kh-list-head"><Tabs items={tabs} value={tab} onChange={switchTab} /></div>
-          {list.length === 0 && <Empty text="Chưa có đơn nào ở mục này." />}
-          {list.map(o => (
-            <button key={o.id} className={'kh-item' + (o.id === current?.id ? ' on' : '')} onClick={() => setSelId(o.id)}>
-              <span className="row"><span className="code">{orderCode(o.id)}</span><span className="spacer" /><StatusChip status={o.status} /></span>
-              <strong>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</strong>
-              <span className="small muted">{vnd(o.totalPrice)}</span>
-            </button>
-          ))}
-        </aside>
+    <div className={'kh-split kh-toggle kh-fill' + (selId ? ' has-detail' : '')}>
+      <Card className="kh-pane kh-listpane" title={<Tabs items={tabs} value={tab} onChange={switchTab} />} styles={{ body: { padding: 0 } }}>
+        <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
+          <Flex vertical gap={2}>
+            <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
+            <Text strong ellipsis>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
+            <Text type="secondary">{vnd(o.totalPrice)}</Text>
+          </Flex>
+        )} />
+      </Card>
 
-        {current && <OrderDetail order={current} payment={payment}
-          canReview={current.status === 'COMPLETED' && !reviewedIds.includes(current.id)}
-          onBack={() => setSelId(null)} />}
-      </div>
+      {current && <OrderDetail order={current} payment={payment}
+        canReview={current.status === 'COMPLETED' && !reviewedIds.includes(current.id)}
+        onBack={() => setSelId(null)} />}
     </div>
   );
 }
 
 // Chi tiết đơn: tiến trình, món + tiền, ảnh kiểm đồ, giao nhận & thanh toán
 function OrderDetail({ order, payment, canReview, onBack }) {
-  const pay = payment && (PAYMENT_STATUS[payment.status] || { label: payment.status, cls: 'chip-gray' });
+  const navigate = useNavigate();
+  // Thông tin giao nhận & thanh toán (dòng nào không có dữ liệu thì bỏ)
+  const info = [
+    { label: 'Hình thức', children: shipText(order) },
+    (order.pickupDate || order.returnDate) && { label: 'Lịch hẹn', children: [
+      order.pickupDate && `${order.isPickup ? 'Lấy' : 'Mang tới'} ${slotText(order.pickupDate, order.pickupSessionName)}`,
+      order.returnDate && `Giao ${slotText(order.returnDate, order.returnSessionName)}`].filter(Boolean).join(' · ') },
+    order.receiverStreet && { label: 'Địa chỉ', children: order.receiverStreet + (order.deliveryAreaName ? `, ${order.deliveryAreaName}` : '') },
+    { label: 'Nhận đồ / trả đồ', children: `${dateTime(order.receivedDate) || 'Chưa nhận'} · ${dateTime(order.returnedDate) || 'Chưa trả'}` },
+    { label: 'Thanh toán', children: payment
+      ? <Flex wrap gap={6} align="center">{payment.paymentMethodName}<StatusChip type="payment" status={payment.status} /></Flex>
+      : 'Chưa thanh toán. Trả một lần khi nhận lại đồ.' },
+    order.note && { label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> }
+  ].filter(Boolean).map((x, i) => ({ key: i, ...x }));
 
   return (
-    <section className="kh-detail">
-      <BackButton label="Danh sách đơn" onClick={onBack} />
-      <OrderSummary order={order}>
-        <Link to="/ho-tro" className="btn btn-sm"><Icon name="help" size={16} />Cần hỗ trợ</Link>
-        {canReview && <Link to="/danh-gia" className="btn btn-sm btn-primary"><Icon name="star" size={16} />Đánh giá</Link>}
-      </OrderSummary>
-
+    <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
+      extra={<Space>
+        <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
+        {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia')}>Đánh giá</Button>}
+      </Space>}
+      styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
+      <OrderProgress order={order} />
       <div className="kh-2col">
-        <div className="kh-stack">
-          <OrderItems order={order} paid={payment?.status === 'SUCCESS'} />
-
-          {/* Ảnh nhân viên chụp khi kiểm đồ */}
+        <Flex vertical gap={16}>
+          <Card size="small" title="Đồ đã gửi"><OrderLines order={order} paid={payment?.status === 'SUCCESS'} /></Card>
+          {/* Ảnh nhân viên chụp khi kiểm đồ: bấm để phóng to */}
           {order.images.length > 0 && (
-            <div className="card kh-card">
-              <h2 className="section-title">Ảnh tiệm chụp khi nhận đồ</h2>
-              <div className="kh-photos">
-                {order.images.map(img => (
-                  <figure key={img.id}>
-                    <img src={img.imgUrl} alt={img.note || 'Ảnh kiểm đồ'} />
-                    <figcaption>{img.note}</figcaption>
-                  </figure>
-                ))}
-              </div>
-            </div>
+            <Card size="small" title="Ảnh tiệm chụp khi nhận đồ">
+              <Image.PreviewGroup>
+                <Flex wrap gap={10}>
+                  {order.images.map(img => (
+                    <Flex key={img.id} vertical gap={4} style={{ width: 104 }}>
+                      <Image src={img.imgUrl} alt={img.note || 'Ảnh kiểm đồ'} width={104} height={104} style={{ objectFit: 'cover', borderRadius: 8 }} />
+                      {img.note && <Text type="secondary" style={{ fontSize: 12 }}>{img.note}</Text>}
+                    </Flex>
+                  ))}
+                </Flex>
+              </Image.PreviewGroup>
+            </Card>
           )}
-        </div>
-
-        {/* Giao nhận & thanh toán */}
-        <div className="card kh-card">
-          <h2 className="section-title">Giao nhận &amp; thanh toán</h2>
-          <div className="kh-info"><Icon name="truck" /><span><span className="xs">Hình thức</span>{shipText(order)}</span></div>
-          {(order.pickupDate || order.returnDate) && (
-            <div className="kh-info"><Icon name="clock" /><span><span className="xs">Lịch hẹn</span>
-              {[order.pickupDate && `${order.isPickup ? 'Lấy' : 'Mang tới'} ${slotText(order.pickupDate, order.pickupSessionName)}`,
-                order.returnDate && `Giao ${slotText(order.returnDate, order.returnSessionName)}`].filter(Boolean).join(' · ')}
-            </span></div>
-          )}
-          {order.receiverStreet && (
-            <div className="kh-info"><Icon name="map" /><span><span className="xs">Địa chỉ</span>{order.receiverStreet}{order.deliveryAreaName && `, ${order.deliveryAreaName}`}</span></div>
-          )}
-          <div className="kh-info"><Icon name="clock" /><span><span className="xs">Nhận đồ / trả đồ</span>{dateTime(order.receivedDate) || 'Chưa nhận'} · {dateTime(order.returnedDate) || 'Chưa trả'}</span></div>
-          <div className="kh-info"><Icon name="card" /><span><span className="xs">Thanh toán</span>
-            {pay ? <>{payment.paymentMethodName} · <span className={'chip ' + pay.cls}>{pay.label}</span></> : 'Chưa thanh toán. Trả một lần khi nhận lại đồ.'}
-          </span></div>
-          {order.note && <p className="kh-note">{order.note}</p>}
-        </div>
+        </Flex>
+        <Card size="small" title="Giao nhận & thanh toán">
+          <Descriptions column={1} size="small" items={info} />
+        </Card>
       </div>
-    </section>
+    </Card>
   );
 }

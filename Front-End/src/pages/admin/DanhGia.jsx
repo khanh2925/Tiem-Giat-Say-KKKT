@@ -1,38 +1,29 @@
 import { useEffect, useState } from 'react';
+import { App, Avatar, Badge, Button, Card, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Statistic, Tag, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
-import { PageHeader, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { PageHeader, SearchBox, ErrorBox, FULL_H } from '../../components/common/ui';
 import { orderCode, date } from '../../utils/format';
-import './DanhGia.css';
 
-// "★★★★☆" cho số sao n
-const stars = (n) => '★'.repeat(n) + '☆'.repeat(5 - n);
+const FULL = FULL_H;
 
-// Màn đánh giá của khách: điểm trung bình, phân bố sao, danh sách, ẩn đánh giá vi phạm (UC18, không cho xóa để giữ lịch sử)
+// Đánh giá của khách: điểm trung bình + lọc theo số sao bên trái, danh sách bên phải; ẩn đánh giá vi phạm (UC18, không cho xóa để giữ lịch sử)
 export default function DanhGia() {
+  const { message } = App.useApp();
+  const { token } = theme.useToken();
   const [reviews, setReviews] = useState([]);
   const [keyword, setKeyword] = useState('');
   const [star, setStar] = useState(0);       // 0 = mọi số sao
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, showToast] = useToast();
 
-  useEffect(() => {
-    api.get('/api/reviews')
-      .then(setReviews)
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, []);
+  const load = () => api.get('/api/reviews').then(setReviews).catch(e => setError(e.message)).finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
 
   // Ẩn đánh giá vi phạm (khách khác không thấy nữa), bấm lần nữa thì hiện lại
-  async function toggleHidden(r) {
-    if (!r.hidden && !window.confirm(`Ẩn đánh giá của ${r.customerName}? Khách khác sẽ không thấy đánh giá này nữa.`)) return;
-    try {
-      const updated = await api.put(`/api/reviews/${r.id}/toggle-hidden`);
-      setReviews(reviews.map(x => (x.id === r.id ? updated : x)));
-      showToast(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá');
-    } catch (e) { showToast(e.message, true); }
-  }
+  const toggleHidden = (r) => api.put(`/api/reviews/${r.id}/toggle-hidden`)
+    .then(updated => { setReviews(reviews.map(x => (x.id === r.id ? updated : x))); message.success(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá'); })
+    .catch(e => message.error(e.message));
 
   // Thống kê chỉ tính đánh giá đang hiện (đúng như khách thấy)
   const visible = reviews.filter(r => !r.hidden);
@@ -47,66 +38,56 @@ export default function DanhGia() {
 
   return (
     <div className="page">
-      <PageHeader title="Đánh giá">
+      <PageHeader title="Đánh giá" onRefresh={load}>
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, nội dung" />
       </PageHeader>
 
-      {/* Điểm trung bình + phân bố sao (bấm 1 thanh để lọc) */}
-      <section className="dg-top">
-        <div className="col dg-avg">
-          <span className="small dg-soft">Điểm trung bình</span>
-          <strong className="dg-avg-fig">{avg.toFixed(1)}<span className="dg-soft">/5</span></strong>
-          <span aria-hidden="true" className="dg-avg-stars">{stars(Math.round(avg))}</span>
-          <span className="small dg-soft">{visible.length} lượt đánh giá{reviews.length > visible.length ? ` · ${reviews.length - visible.length} đã ẩn` : ''}</span>
-        </div>
-        <div className="card card-pad col dg-bars">
-          {[5, 4, 3, 2, 1].map(n => (
-            <button key={n} className="row dg-bar" aria-pressed={star === n} onClick={() => setStar(star === n ? 0 : n)}>
-              <span className="b dg-bar-n">{n} ★</span>
-              <span className="dg-track"><span className="dg-fill" style={{ width: (countOf(n) * 100 / maxCount) + '%' }} /></span>
-              <span className="dg-bar-count">{countOf(n)}</span>
-            </button>
-          ))}
-        </div>
-      </section>
+      <Flex gap={20} style={{ height: FULL }}>
+        {/* Điểm trung bình + phân bố sao (bấm 1 dòng để lọc, bấm lại để bỏ lọc) */}
+        <Card title="Điểm trung bình" size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
+          styles={{ body: { flex: 1, overflowY: 'auto' } }}>
+          <Statistic value={avg.toFixed(1)} suffix="/5" valueStyle={{ fontSize: 34, fontWeight: 700 }} />
+          <Rate disabled value={Math.round(avg)} style={{ fontSize: 18 }} />
+          <div><Typography.Text type="secondary">{visible.length} lượt đánh giá{reviews.length > visible.length ? ` · ${reviews.length - visible.length} đã ẩn` : ''}</Typography.Text></div>
+          <Divider style={{ margin: '14px 0 6px' }} />
+          <Menu mode="inline" selectedKeys={[String(star)]} style={{ border: 0 }} onClick={({ key }) => setStar(Number(key) === star ? 0 : Number(key))}
+            items={[{ key: '0', label: 'Mọi số sao' }, ...[5, 4, 3, 2, 1].map(n => ({
+              key: String(n),
+              label: <Flex align="center" gap={10}>
+                <span style={{ width: 34 }}>{n} sao</span>
+                <Progress percent={countOf(n) * 100 / maxCount} showInfo={false} size="small" style={{ flex: 1, margin: 0 }} />
+                <Badge count={countOf(n)} showZero color="#E2E7EE" style={{ color: '#4B5565' }} />
+              </Flex>
+            }))]} />
+        </Card>
 
-      {star > 0 && (
-        <div className="row small">
-          Đang xem đánh giá {star} sao
-          <button className="btn btn-sm btn-quiet" onClick={() => setStar(0)}><Icon name="x" size={14} />Bỏ lọc</button>
-        </div>
-      )}
-
-      {loading && <Loading />}
-      {!loading && <ErrorBox text={error} />}
-      {!loading && !error && shown.length === 0 && <Empty text="Chưa có đánh giá nào khớp." />}
-
-      {/* Thẻ đánh giá */}
-      <section className="dg-list">
-        {shown.map(r => (
-          <article key={r.id} className={'card col dg-card' + (r.rating <= 2 ? ' low' : '') + (r.hidden ? ' dg-hidden' : '')}>
-            <div className="row">
-              <span className="avatar dg-icon"><Icon name="star" size={20} /></span>
-              <div className="spacer">
-                <strong className="b small">{r.customerName}</strong>
-                <div className="row xs muted"><span className="mono">{orderCode(r.orderId)}</span><span>{date(r.createdAt)}</span></div>
-              </div>
-              <span aria-label={r.rating + ' sao'} className="dg-stars">{stars(r.rating)}</span>
-            </div>
-            <div className="row dg-tags">
-              {r.serviceSummary && <span className="chip chip-gray">{r.serviceSummary}</span>}
-              {r.hidden && <span className="chip chip-warn">Đã ẩn</span>}
-            </div>
-            <p className="small ink2 dg-text">{r.comment || <i className="muted">Khách không để lại lời nhắn.</i>}</p>
-            <div className="row">
-              <span className="spacer" />
-              <button className="btn btn-sm" onClick={() => toggleHidden(r)}>{r.hidden ? 'Hiện lại' : 'Ẩn'}</button>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {toast}
+        {/* Danh sách đánh giá, cuộn trong khung */}
+        <Card style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, overflowY: 'auto', padding: '4px 20px' } }}>
+          <List loading={loading} dataSource={shown} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Chưa có đánh giá nào khớp.' }}
+            renderItem={r => (
+              <List.Item style={{ opacity: r.hidden ? 0.55 : 1 }} actions={[r.hidden
+                ? <Button key="h" size="small" onClick={() => toggleHidden(r)}>Hiện lại</Button>
+                : <Popconfirm key="h" title={`Ẩn đánh giá của ${r.customerName}?`} description="Khách khác sẽ không thấy đánh giá này nữa." onConfirm={() => toggleHidden(r)}>
+                    <Button size="small">Ẩn</Button>
+                  </Popconfirm>]}>
+                <List.Item.Meta
+                  avatar={<Avatar shape="square" size={40} style={{ background: '#EEF4FC', color: token.colorPrimary }} icon={<Icon name="star" size={20} />} />}
+                  title={<Flex align="center" gap={10} wrap>
+                    <span>{r.customerName}</span>
+                    <Rate disabled value={r.rating} style={{ fontSize: 14, color: r.rating <= 2 ? token.colorError : undefined }} />
+                    {r.hidden && <Tag color="warning">Đã ẩn</Tag>}
+                  </Flex>}
+                  description={<Flex vertical gap={6}>
+                    <Flex align="center" gap={8} wrap style={{ fontSize: 12.5 }}>
+                      <span className="mono">{orderCode(r.orderId)}</span><span>{date(r.createdAt)}</span>
+                      {r.serviceSummary && <Tag>{r.serviceSummary}</Tag>}
+                    </Flex>
+                    <Typography.Text>{r.comment || <Typography.Text type="secondary" italic>Khách không để lại lời nhắn.</Typography.Text>}</Typography.Text>
+                  </Flex>} />
+              </List.Item>
+            )} />
+        </Card>
+      </Flex>
     </div>
   );
 }

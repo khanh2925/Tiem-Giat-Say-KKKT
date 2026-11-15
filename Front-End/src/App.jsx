@@ -1,35 +1,38 @@
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
+import { Loading } from './components/common/ui';
 import RequireRole from './routes/RequireRole';
 import AdminLayout from './layouts/AdminLayout';
 import CustomerLayout from './layouts/CustomerLayout';
 
-import DangNhap from './pages/auth/DangNhap';
-import KhachDangNhap from './pages/auth/KhachDangNhap';
-import DonHang from './pages/staff/DonHang';
-import TaoDon from './pages/staff/TaoDon';
-import ChiTietDon from './pages/staff/ChiTietDon';
-import TraCuu from './pages/staff/TraCuu';
-import HoTro from './pages/staff/HoTro';
-import NVHomNay from './pages/staff/NVHomNay';
-import NVKiemDo from './pages/staff/NVKiemDo';
-import Shipper from './pages/staff/Shipper';
-import GiaoNhan from './pages/admin/GiaoNhan';
-import DichVu from './pages/admin/DichVu';
-import KhuyenMai from './pages/admin/KhuyenMai';
-import ThanhToan from './pages/admin/ThanhToan';
-import KhachHang from './pages/admin/KhachHang';
-import DanhGia from './pages/admin/DanhGia';
-import NhanVien from './pages/admin/NhanVien';
-import BaoCao from './pages/admin/BaoCao';
-import TrangChu from './pages/customer/TrangChu';
-import GioHang from './pages/customer/GioHang';
-import DatLich from './pages/customer/DatLich';
-import DonCuaToi from './pages/customer/DonCuaToi';
-import TraCuuDon from './pages/customer/TraCuuDon';
-import KhachHoTro from './pages/customer/KhachHoTro';
-import KhachDanhGia from './pages/customer/KhachDanhGia';
-import TaiKhoan from './pages/customer/TaiKhoan';
-import NotFound from './pages/error/NotFound';
+// Mỗi màn tách thành một file JS riêng, chỉ tải khi mở tới (trang đầu tải nhanh hơn)
+const DangNhap = lazy(() => import('./pages/auth/DangNhap'));
+const KhachDangNhap = lazy(() => import('./pages/auth/KhachDangNhap'));
+const DonHang = lazy(() => import('./pages/staff/DonHang'));
+const TaoDon = lazy(() => import('./pages/staff/TaoDon'));
+const ChiTietDon = lazy(() => import('./pages/staff/ChiTietDon'));
+const TraCuu = lazy(() => import('./pages/staff/TraCuu'));
+const HoTro = lazy(() => import('./pages/staff/HoTro'));
+const NVHomNay = lazy(() => import('./pages/staff/NVHomNay'));
+const NVKiemDo = lazy(() => import('./pages/staff/NVKiemDo'));
+const Shipper = lazy(() => import('./pages/staff/Shipper'));
+const GiaoNhan = lazy(() => import('./pages/admin/GiaoNhan'));
+const DichVu = lazy(() => import('./pages/admin/DichVu'));
+const KhuyenMai = lazy(() => import('./pages/admin/KhuyenMai'));
+const ThanhToan = lazy(() => import('./pages/admin/ThanhToan'));
+const KhachHang = lazy(() => import('./pages/admin/KhachHang'));
+const DanhGia = lazy(() => import('./pages/admin/DanhGia'));
+const NhanVien = lazy(() => import('./pages/admin/NhanVien'));
+const BaoCao = lazy(() => import('./pages/admin/BaoCao'));
+const TrangChu = lazy(() => import('./pages/customer/TrangChu'));
+const GioHang = lazy(() => import('./pages/customer/GioHang'));
+const DatLich = lazy(() => import('./pages/customer/DatLich'));
+const DonCuaToi = lazy(() => import('./pages/customer/DonCuaToi'));
+const TraCuuDon = lazy(() => import('./pages/customer/TraCuuDon'));
+const KhachHoTro = lazy(() => import('./pages/customer/KhachHoTro'));
+const KhachDanhGia = lazy(() => import('./pages/customer/KhachDanhGia'));
+const TaiKhoan = lazy(() => import('./pages/customer/TaiKhoan'));
+const NotFound = lazy(() => import('./pages/error/NotFound'));
 
 // Trang vận hành ở quầy: quản lý và nhân viên quầy cùng dùng (gắn dưới /admin và /employee)
 const counterPages = (
@@ -55,6 +58,7 @@ const phonePages = (
 //   /employee/   nhân viên quầy      /shipper     shipper
 export default function App() {
   return (
+    <Suspense fallback={<Loading />}>
     <Routes>
       <Route path="/dang-nhap" element={<DangNhap />} />
       <Route path="/khach/dang-nhap" element={<KhachDangNhap />} />
@@ -104,5 +108,6 @@ export default function App() {
 
       <Route path="*" element={<NotFound />} />
     </Routes>
+    </Suspense>
   );
 }
