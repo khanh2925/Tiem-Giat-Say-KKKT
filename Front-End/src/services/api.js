@@ -6,7 +6,14 @@ async function request(method, url, body) {
     opts.headers['Content-Type'] = 'application/json';
     opts.body = JSON.stringify(body);
   }
-  const res = await fetch(url, opts);
+  const res = await fetch(url, opts);   // cùng địa chỉ với trang nên trình duyệt tự gửi cookie phiên đăng nhập
+  // Hết phiên (server khởi động lại, quá 12 giờ không dùng): xóa người dùng đã lưu, về trang đăng nhập đúng khu
+  if (res.status === 401 && !url.startsWith('/api/auth/')) {
+    try { localStorage.removeItem('kkkt_user'); } catch { /* bỏ qua */ }
+    const staffArea = /^\/(admin|employee|shipper)/.test(window.location.pathname);
+    window.location.href = staffArea ? '/dang-nhap' : '/khach/dang-nhap';
+    throw new Error('Phiên đăng nhập đã hết, vui lòng đăng nhập lại.');
+  }
   const text = await res.text();
   let data = text;
   try { data = text ? JSON.parse(text) : null; } catch { /* backend trả chuỗi thường */ }

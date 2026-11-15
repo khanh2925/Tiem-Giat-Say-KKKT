@@ -18,16 +18,14 @@ export default function TraCuuDon() {
   const [notFound, setNotFound] = useState('');   // mã vừa tra mà không thấy
   const [loading, setLoading] = useState(false);
 
-  // GET /api/orders/{id} rồi so số điện thoại với SĐT khách hoặc người nhận của đơn
+  // GET /api/orders/lookup: server so mã đơn + SĐT (khách hoặc người nhận), sai thì báo không tìm thấy
   async function search({ code, phone }) {
     const id = Number(digits(code));
     setOrder(null); setNotFound('');
     if (!id) return setNotFound(code.trim());
     setLoading(true);
     try {
-      const o = await api.get('/api/orders/' + id);
-      const ok = [o.customerPhone, o.receiverPhone].some(p => p && digits(p) === digits(phone));
-      ok ? setOrder(o) : setNotFound(code.trim());
+      setOrder(await api.get(`/api/orders/lookup?code=${id}&phone=${encodeURIComponent(digits(phone))}`));
     } catch {
       setNotFound(code.trim());
     }

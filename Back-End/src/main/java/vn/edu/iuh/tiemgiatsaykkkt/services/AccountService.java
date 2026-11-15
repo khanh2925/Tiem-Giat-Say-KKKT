@@ -13,6 +13,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.LoginRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.security.Passwords;
 
 import java.util.List;
 
@@ -70,7 +71,7 @@ public class AccountService {
         if (user == null) return null;
         // Đổi mật khẩu: có gửi mật khẩu cũ thì phải khớp; mật khẩu mới >= 6 ký tự
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
-            if (request.getOldPassword() != null && !request.getOldPassword().equals(user.getPassword())) {
+            if (request.getOldPassword() != null && !Passwords.matches(request.getOldPassword(), user.getPassword())) {
                 throw new IllegalArgumentException("Mật khẩu cũ không đúng");
             }
             checkPassword(request.getPassword());
@@ -84,7 +85,7 @@ public class AccountService {
         return toResponse(userRepository.save(user));
     }
 
-    // Đăng nhập bằng email hoặc số điện thoại (bản demo: so mật khẩu dạng chữ thường, chưa mã hoá)
+    // Đăng nhập bằng email hoặc số điện thoại; mật khẩu so với mã BCrypt đã lưu
     @Transactional(readOnly = true)
     public AccountResponse login(LoginRequest request) {
         require(request.getUsername(), "Email hoặc số điện thoại");
@@ -93,7 +94,7 @@ public class AccountService {
         User user = u.contains("@")
                 ? userRepository.findByEmailIgnoreCase(u).orElse(null)
                 : userRepository.findFirstByPhoneNumber(u.replaceAll(PHONE_SEPARATORS, "")).orElse(null);
-        if (user == null || !request.getPassword().equals(user.getPassword())) {
+        if (user == null || !Passwords.matches(request.getPassword(), user.getPassword())) {
             throw new IllegalArgumentException("Sai tài khoản hoặc mật khẩu");
         }
         if (Boolean.FALSE.equals(user.getActive())) {

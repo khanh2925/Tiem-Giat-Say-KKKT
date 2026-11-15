@@ -11,6 +11,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.OrderService;
 import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.List;
 
@@ -20,6 +21,7 @@ import java.util.List;
 public class OrderController {
 
     private final OrderService orderService;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     // GET /api/orders                    : tất cả đơn
     // GET /api/orders?status=PROCESSING  : lọc theo trạng thái
@@ -32,20 +34,30 @@ public class OrderController {
     }
 
     // GET /api/orders/1 : chi tiết 1 đơn
+    // GET /api/orders/lookup?code=12&phone=0901000001 : tra cứu đơn không cần đăng nhập, phải đúng SĐT của đơn
+    @GetMapping("/lookup")
+    public OrderResponse lookup(@RequestParam Long code, @RequestParam String phone) {
+        return orderService.lookup(code, phone);
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<OrderResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.of(Optional.ofNullable(orderService.findById(id)));
+        OrderResponse order = orderService.findById(id);
+        if (order != null) me.checkCustomer(order.getCustomerId());   // khách chỉ xem đơn của mình
+        return ResponseEntity.of(Optional.ofNullable(order));
     }
 
     // GET /api/orders/customer/2 : lịch sử đơn của 1 khách hàng
     @GetMapping("/customer/{customerId}")
     public List<OrderResponse> getByCustomer(@PathVariable Long customerId) {
+        me.checkCustomer(customerId);
         return orderService.findByCustomer(customerId);
     }
 
     // POST /api/orders : khách đặt hàng online
     @PostMapping
     public ResponseEntity<?> createOnline(@RequestBody OrderRequest request) {
+        me.checkCustomer(request.getCustomerId());   // khách chỉ đặt đơn cho chính mình
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createOnlineOrder(request));
     }
 

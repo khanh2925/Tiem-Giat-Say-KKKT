@@ -19,7 +19,7 @@ class CustomerControllerTest {
         CustomerService service = mock(CustomerService.class);
         when(service.addresses(999L))
                 .thenThrow(new ResourceNotFoundException("Không tìm thấy khách hàng id = 999"));
-        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CustomerController(service))
+        MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CustomerController(service, mock(vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser.class)))
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 

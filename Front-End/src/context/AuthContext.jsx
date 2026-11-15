@@ -1,7 +1,8 @@
 import { createContext, useContext, useState } from 'react';
 import { api } from '../services/api';
 
-// Lưu người đang đăng nhập (nhân viên / quản lý / shipper / khách) trong localStorage
+// Lưu người đang đăng nhập (nhân viên / quản lý / shipper / khách) trong localStorage để giao diện biết vai trò.
+// Quyền thật nằm ở phiên trên server (cookie JSESSIONID): sửa localStorage cũng không gọi được API của vai khác
 // user = { id, name, email, phoneNumber, roleName: 'ADMIN' | 'STAFF' | 'SHIPPER' | 'CUSTOMER' }
 const AuthContext = createContext(null);
 const KEY = 'kkkt_user';
@@ -24,7 +25,11 @@ export function AuthProvider({ children }) {
     return u;
   };
 
-  const logout = () => save(null);
+  // Đăng xuất: xóa phiên trên server rồi xóa người dùng đã lưu
+  const logout = () => {
+    api.post('/api/auth/logout').catch(() => {});
+    save(null);
+  };
 
   return (
     <AuthContext.Provider value={{ user, login, logout, setUser: save }}>

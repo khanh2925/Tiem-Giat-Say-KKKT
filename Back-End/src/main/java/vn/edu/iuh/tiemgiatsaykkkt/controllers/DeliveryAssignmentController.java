@@ -12,6 +12,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PickupConfirmRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAssignmentResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAssignmentService;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -24,6 +25,7 @@ import java.util.List;
 public class DeliveryAssignmentController {
 
     private final DeliveryAssignmentService deliveryAssignmentService;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     /**
      * Lấy danh sách nhiệm vụ lấy/giao của shipper
@@ -36,7 +38,7 @@ public class DeliveryAssignmentController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) DeliveryStatus status
     ) {
-        List<DeliveryAssignmentResponse> tasks = deliveryAssignmentService.findMyTasks(staffId, date, sessionId, type, status);
+        List<DeliveryAssignmentResponse> tasks = deliveryAssignmentService.findMyTasks(me.shipperId(staffId), date, sessionId, type, status);
         return ResponseEntity.ok(tasks);
     }
 
@@ -66,7 +68,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/start")
     public DeliveryAssignmentResponse startTrip(@PathVariable Long id, @RequestParam(required = false) Long staffId) {
-        return deliveryAssignmentService.startTrip(id, staffId);
+        return deliveryAssignmentService.startTrip(id, me.shipperId(staffId));
     }
 
     /**
@@ -75,7 +77,7 @@ public class DeliveryAssignmentController {
     @PutMapping("/{id}/pickup-success")
     public DeliveryAssignmentResponse confirmPickup(@PathVariable Long id, @RequestParam(required = false) Long staffId,
                                                     @RequestBody(required = false) PickupConfirmRequest request) {
-        return deliveryAssignmentService.confirmPickup(id, staffId, request);
+        return deliveryAssignmentService.confirmPickup(id, me.shipperId(staffId), request);
     }
 
     /**
@@ -84,7 +86,7 @@ public class DeliveryAssignmentController {
     @PutMapping("/{id}/deliver-success")
     public DeliveryAssignmentResponse confirmDeliver(@PathVariable Long id, @RequestParam(required = false) Long staffId,
                                                      @RequestBody(required = false) DeliverConfirmRequest request) {
-        return deliveryAssignmentService.confirmDeliver(id, staffId, request);
+        return deliveryAssignmentService.confirmDeliver(id, me.shipperId(staffId), request);
     }
 
     /**
@@ -93,7 +95,7 @@ public class DeliveryAssignmentController {
     @PutMapping("/{id}/failed")
     public DeliveryAssignmentResponse reportFailure(@PathVariable Long id, @RequestParam(required = false) Long staffId,
                                                     @RequestBody(required = false) DeliveryFailRequest request) {
-        return deliveryAssignmentService.reportFailure(id, staffId, request);
+        return deliveryAssignmentService.reportFailure(id, me.shipperId(staffId), request);
     }
 
     /**
@@ -108,7 +110,7 @@ public class DeliveryAssignmentController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) DeliveryStatus status
     ) {
-        List<DeliveryAssignmentResponse> history = deliveryAssignmentService.findHistory(staffId, fromDate, toDate, sessionId, type, status);
+        List<DeliveryAssignmentResponse> history = deliveryAssignmentService.findHistory(me.shipperId(staffId), fromDate, toDate, sessionId, type, status);
         return ResponseEntity.ok(history);
     }
 }

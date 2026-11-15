@@ -44,13 +44,15 @@ INSERT INTO role (id, name, description) VALUES
 (2, 'STAFF',   'Nhân viên tiếp nhận tại quầy'),
 (3, 'SHIPPER', 'Nhân viên lấy và giao đồ');
 
+-- Mật khẩu mọi tài khoản mẫu là 123456, lưu dạng mã BCrypt (app không lưu mật khẩu chữ thường).
+-- Lỡ nạp mật khẩu chữ thường thì lần bật app kế tiếp PasswordMigration sẽ tự băm lại.
 INSERT INTO `user` (id, email, password, phone_number, name, date_of_birth, active) VALUES
-(1, 'an@gmail.com',       '123456', '0901000001', 'Nguyễn Văn An',    '2002-05-10', 1),
-(2, 'binh@gmail.com',     '123456', '0901000002', 'Trần Thị Bình',    '2001-08-20', 1),
-(3, 'quay@kkkt.vn',       '123456', '0902000001', 'Lê Nhân Viên',     '2000-01-15', 1),
-(4, 'ship@kkkt.vn',       '123456', '0902000002', 'Phạm Giao Hàng',   '1999-11-30', 1),
-(5, 'admin@kkkt.vn',      '123456', '0902000003', 'Nguyễn Quản Trị',  '1995-06-12', 1),
-(6, 'chi@gmail.com',      '123456', '0901000003', 'Lê Minh Chi',       '2003-03-25', 1);
+(1, 'an@gmail.com',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000001', 'Nguyễn Văn An',    '2002-05-10', 1),
+(2, 'binh@gmail.com',     '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000002', 'Trần Thị Bình',    '2001-08-20', 1),
+(3, 'quay@kkkt.vn',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000001', 'Lê Nhân Viên',     '2000-01-15', 1),
+(4, 'ship@kkkt.vn',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000002', 'Phạm Giao Hàng',   '1999-11-30', 1),
+(5, 'admin@kkkt.vn',      '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000003', 'Nguyễn Quản Trị',  '1995-06-12', 1),
+(6, 'chi@gmail.com',      '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000003', 'Lê Minh Chi',       '2003-03-25', 1);
 
 INSERT INTO customer (id) VALUES
 (1), (2), (6);

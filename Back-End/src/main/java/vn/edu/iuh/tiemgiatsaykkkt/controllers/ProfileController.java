@@ -6,12 +6,14 @@ import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
 import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 @RestController
 @RequestMapping("/api/users")
 @RequiredArgsConstructor
 public class ProfileController {
     private final AccountService service;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     // GET /api/users: lấy danh sách tất cả tài khoản
     @GetMapping
@@ -20,10 +22,11 @@ public class ProfileController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> get(@PathVariable Long id) { return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
+    public ResponseEntity<?> get(@PathVariable Long id) { me.checkSelf(id); return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
 
     @PutMapping("/{id}/profile")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
+        me.checkSelf(id);
         return ResponseEntity.of(Optional.ofNullable(service.updateProfile(id, request)));
     }
 }

@@ -4,6 +4,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -17,6 +18,7 @@ import java.util.Map;
 public class UserEventController {
 
     private final UserEventService userEventService;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     @PostMapping("/events")
     public ResponseEntity<?> record(@RequestBody UserEventRequest request) {
@@ -36,6 +38,8 @@ public class UserEventController {
 
     @GetMapping("/recommendations")
     public ResponseEntity<RecommendationResponse> recommend(@RequestParam(required = false) Long customerId) {
-        return ResponseEntity.ok(userEventService.recommend(customerId));
+        // Gợi ý theo lịch sử của chính khách đang đăng nhập; customerId gửi lên khác người đăng nhập thì bỏ qua
+        Long mine = me.customerIdOrNull();
+        return ResponseEntity.ok(userEventService.recommend(mine != null && mine.equals(customerId) ? mine : null));
     }
 }
