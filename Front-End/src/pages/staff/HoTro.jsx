@@ -1,26 +1,29 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { Alert, App, Avatar, Button, Card, Flex, Input, List, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import StatusChip from '../../components/common/StatusChip';
+import { PageHeader, Tabs, SearchBox, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { SUPPORT_STATUS } from '../../constants/status';
 import { orderCode, dateTime } from '../../utils/format';
-import './HoTro.css';
 
 const STATUS_TABS = [{ key: '', label: 'Tất cả' }, ...Object.entries(SUPPORT_STATUS).map(([key, s]) => ({ key, label: s.label }))];
 const reqCode = (id) => 'YC-' + String(id).padStart(3, '0');
-
-// Nhãn trạng thái có màu
-function SupportChip({ status }) {
-  const s = SUPPORT_STATUS[status] || { label: status, cls: 'chip-gray' };
-  return <span className={'chip ' + s.cls}>{s.label}</span>;
-}
+// Mã yêu cầu + mã đơn (nếu có)
+const codes = (r) => <Typography.Text type="secondary" className="mono" style={{ fontSize: 12.5 }}>{reqCode(r.id)}{r.orderId && ` · Đơn ${orderCode(r.orderId)}`}</Typography.Text>;
+// Khung cao bằng nhau, kéo tới đáy màn, thân cuộn bên trong
+const box = { height: FULL_H, display: 'flex', flexDirection: 'column', minWidth: 0 };
+const boxBody = { flex: 1, minHeight: 0, overflowY: 'auto' };
 
 // Màn hỗ trợ khách (nhân viên/quản lý): danh sách yêu cầu bên trái, chi tiết + trả lời bên phải
 export default function HoTro() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
+  const navigate = useNavigate();
+  const { message } = App.useApp();
+  const { token } = theme.useToken();
   const [requests, setRequests] = useState([]);
   const [status, setStatus] = useState('');     // '' = tất cả
   const [keyword, setKeyword] = useState('');
@@ -28,16 +31,13 @@ export default function HoTro() {
   const [draft, setDraft] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, showToast] = useToast();
 
   // Tải lại mỗi khi đổi bộ lọc trạng thái
-  useEffect(() => {
-    setLoading(true);
-    api.get('/api/support-requests' + (status ? '?status=' + status : ''))
-      .then(data => { setRequests(data); setError(''); })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }, [status]);
+  const load = () => api.get('/api/support-requests' + (status ? '?status=' + status : ''))
+    .then(data => { setRequests(data); setError(''); })
+    .catch(e => setError(e.message))
+    .finally(() => setLoading(false));
+  useEffect(() => { setLoading(true); load(); }, [status]);
 
   // Tìm theo mã yêu cầu, mã đơn, tên khách
   const kw = keyword.trim().toLowerCase();
@@ -45,10 +45,7 @@ export default function HoTro() {
     [String(r.id), orderCode(r.orderId), r.customerName, r.title].some(t => t?.toLowerCase().includes(kw)));
   const selected = shown.find(r => r.id === selectedId) || shown[0];
 
-  function pick(r) {
-    setSelectedId(r.id);
-    setDraft('');
-  }
+  const pick = (r) => { setSelectedId(r.id); setDraft(''); };
 
   // Gửi phản hồi kèm trạng thái mới (PROCESSING hoặc RESOLVED)
   async function respond(newStatus) {
@@ -60,98 +57,78 @@ export default function HoTro() {
       });
       setRequests(requests.map(r => (r.id === updated.id ? updated : r)));
       setDraft('');
-      showToast(newStatus === 'RESOLVED' ? 'Đã đánh dấu đã xử lý' : 'Đã gửi phản hồi cho khách');
-    } catch (e) { showToast(e.message, true); }
+      message.success(newStatus === 'RESOLVED' ? 'Đã đánh dấu đã xử lý' : 'Đã gửi phản hồi cho khách');
+    } catch (e) { message.error(e.message); }
   }
 
   const isOpen = selected && (selected.status === 'PENDING' || selected.status === 'PROCESSING');
   const canResolve = draft.trim() || selected?.response;
+  // Bong bóng tin nhắn: khách bên trái (nền xám), tiệm bên phải (nền xanh)
+  const bubble = (us) => ({ maxWidth: '86%', padding: '10px 14px', borderRadius: 14, alignSelf: us ? 'flex-end' : 'flex-start',
+    background: us ? token.colorPrimary : token.colorFillQuaternary, color: us ? '#fff' : undefined, lineHeight: 1.5 });
 
   return (
     <div className="page">
-      <PageHeader title="Hỗ trợ" />
-
-      <div className="toolbar">
-        <Tabs items={STATUS_TABS} value={status} onChange={setStatus} />
-        <span className="spacer" />
+      <PageHeader title="Hỗ trợ" onRefresh={load}>
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Mã yêu cầu, mã đơn, tên khách" />
-      </div>
+      </PageHeader>
+      <ErrorBox text={error} />
 
-      <div className="ht-layout">
+      <Flex gap={20} wrap>
         {/* Danh sách yêu cầu */}
-        <section className="col ht-list">
-          {loading && <Loading />}
-          {!loading && <ErrorBox text={error} />}
-          {!loading && !error && shown.length === 0 && <Empty text="Không có yêu cầu nào." />}
-          {!loading && shown.map(r => (
-            <button key={r.id} onClick={() => pick(r)} aria-pressed={r.id === selected?.id} className="card col ht-item">
-              <span className="row ht-between">
-                <span className="row mono xs muted ht-codes">
-                  <span>{reqCode(r.id)}</span>{r.orderId && <span>Đơn {orderCode(r.orderId)}</span>}
-                </span>
-                <SupportChip status={r.status} />
-              </span>
-              <strong className="b small">{r.title}</strong>
-              <span className="row small ink2 ht-between">
-                <span>{r.customerName}</span><span className="muted">{dateTime(r.createdAt)}</span>
-              </span>
-            </button>
-          ))}
-        </section>
+        <Card size="small" title={<Tabs items={STATUS_TABS} value={status} onChange={setStatus} />} style={{ ...box, flex: '0 1 420px', minWidth: 0 }} styles={{ body: { ...boxBody, padding: 6 } }} loading={loading}>
+          <List dataSource={shown} locale={{ emptyText: <Empty text="Không có yêu cầu nào." /> }} split={false} renderItem={r => (
+            <List.Item onClick={() => pick(r)} aria-pressed={r.id === selected?.id} role="button"
+              style={{ display: 'block', padding: '10px 12px', borderRadius: 8, cursor: 'pointer', marginBottom: 4, background: r.id === selected?.id ? '#EEF4FC' : undefined }}>
+              <Flex justify="space-between" align="center" gap={8}>{codes(r)}<StatusChip type="support" status={r.status} /></Flex>
+              <Typography.Text strong ellipsis style={{ display: 'block', margin: '4px 0' }}>{r.title}</Typography.Text>
+              <Flex justify="space-between" gap={8}><span>{r.customerName}</span><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{dateTime(r.createdAt)}</Typography.Text></Flex>
+            </List.Item>
+          )} />
+        </Card>
 
-        {/* Chi tiết yêu cầu đang chọn */}
+        {/* Chi tiết yêu cầu đang chọn: tin nhắn cuộn, ô trả lời ở đáy */}
         {selected && (
-          <section className="card col ht-detail">
-            <div className="row ht-detail-head">
-              <div className="col" style={{ gap: 4 }}>
-                <span className="row mono small muted ht-codes">
-                  <span>{reqCode(selected.id)}</span>{selected.orderId && <span>Đơn {orderCode(selected.orderId)}</span>}
-                </span>
-                <h2>{selected.title}</h2>
-              </div>
-              <SupportChip status={selected.status} />
-            </div>
-
-            <div className="row ht-customer">
-              <span className="avatar ht-icon"><Icon name="user" size={20} /></span>
-              <span className="small spacer"><strong className="b">{selected.customerName}</strong><br /><span className="muted">{selected.customerPhone}</span></span>
-              {selected.orderId && <Link to={base + '/don-hang/' + selected.orderId} className="small b">Mở đơn</Link>}
-            </div>
+          <Card size="small" title={selected.title} extra={<StatusChip type="support" status={selected.status} />}
+            style={{ ...box, flex: '1 1 480px' }} styles={{ body: { ...boxBody, display: 'flex', flexDirection: 'column', gap: 14 } }}>
+            <Flex align="center" gap={12} style={{ padding: '10px 12px', borderRadius: 10, border: '1px solid #E2E7EE', flex: 'none' }}>
+              <Avatar size={40} icon={<Icon name="user" size={20} />} />
+              <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+                <b>{selected.customerName}</b>
+                <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{selected.customerPhone} · {codes(selected)}</Typography.Text>
+              </Flex>
+              {selected.orderId && <Button size="small" onClick={() => navigate(base + '/don-hang/' + selected.orderId)}>Mở đơn</Button>}
+            </Flex>
 
             {/* Tin nhắn của khách và phản hồi của tiệm */}
-            <div className="col" style={{ gap: 10 }}>
-              <div className="col ht-msg them">
-                <span className="xs"><b className="b">{selected.customerName}</b> <span className="muted">{dateTime(selected.createdAt)}</span></span>
-                <span className="small">{selected.content}</span>
+            <Flex vertical gap={10} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
+              <div style={bubble(false)}>
+                <div style={{ fontSize: 12 }}><b>{selected.customerName}</b> <Typography.Text type="secondary" style={{ fontSize: 12 }}>{dateTime(selected.createdAt)}</Typography.Text></div>
+                {selected.content}
               </div>
               {selected.response && (
-                <div className="col ht-msg us">
-                  <span className="xs"><b className="b">{selected.handledByName || 'Tiệm'}</b> {selected.resolvedAt && <span className="ht-time">{dateTime(selected.resolvedAt)}</span>}</span>
-                  <span className="small">{selected.response}</span>
+                <div style={bubble(true)}>
+                  <div style={{ fontSize: 12, opacity: 0.85 }}><b>{selected.handledByName || 'Tiệm'}</b> {selected.resolvedAt && dateTime(selected.resolvedAt)}</div>
+                  {selected.response}
                 </div>
               )}
-            </div>
+            </Flex>
 
             {/* Ô trả lời: chỉ hiện khi yêu cầu chưa xử lý xong */}
             {isOpen ? (
-              <div className="col">
-                <label><span className="lbl">Phản hồi khách</span>
-                  <textarea className="in" rows={3} value={draft} onChange={e => setDraft(e.target.value)}
-                    placeholder={selected.response ? 'Viết thêm phản hồi (sẽ thay phản hồi cũ)' : 'Nhập nội dung trả lời khách'} /></label>
-                <div className="toolbar">
-                  <button className="btn btn-primary" disabled={!draft.trim()} onClick={() => respond('PROCESSING')}><Icon name="send" size={16} />Gửi phản hồi</button>
-                  <button className="btn" disabled={!canResolve} onClick={() => respond('RESOLVED')}><Icon name="check" size={16} />Đánh dấu đã xử lý</button>
-                  {!canResolve && <span className="xs muted">Trả lời khách trước rồi mới đóng được</span>}
-                </div>
-              </div>
-            ) : (
-              <p className="small ht-done">Yêu cầu đã xử lý xong.</p>
-            )}
-          </section>
+              <Flex vertical gap={10} style={{ flex: 'none' }}>
+                <Input.TextArea rows={3} value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
+                  placeholder={selected.response ? 'Viết thêm phản hồi (sẽ thay phản hồi cũ)' : 'Nhập nội dung trả lời khách'} />
+                <Flex align="center" gap={10} wrap>
+                  <Button type="primary" icon={<Icon name="send" size={16} />} disabled={!draft.trim()} onClick={() => respond('PROCESSING')}>Gửi phản hồi</Button>
+                  <Button icon={<Icon name="check" size={16} />} disabled={!canResolve} onClick={() => respond('RESOLVED')}>Đánh dấu đã xử lý</Button>
+                  {!canResolve && <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>Trả lời khách trước rồi mới đóng được</Typography.Text>}
+                </Flex>
+              </Flex>
+            ) : <Alert type="success" showIcon message="Yêu cầu đã xử lý xong." style={{ flex: 'none' }} />}
+          </Card>
         )}
-      </div>
-
-      {toast}
+      </Flex>
     </div>
   );
 }

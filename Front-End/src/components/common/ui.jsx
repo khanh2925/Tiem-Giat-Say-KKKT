@@ -1,132 +1,130 @@
 import { useState } from 'react';
+import { App, Alert, Avatar, Badge, Button, Card, Empty as AntEmpty, Flex, Input, InputNumber, Modal as AntModal, Segmented, Space, Spin, Statistic, Tag, Tooltip, Typography } from 'antd';
 import Icon from './Icon';
 import StatusChip from './StatusChip';
-import { vnd, orderCode } from '../../utils/format';
+import { vnd, orderCode, initials } from '../../utils/format';
 
-// Các mảnh giao diện dùng chung cho MỌI màn, đảm bảo tính nhất quán của Hệ thống thiết kế (Design System).
+// Các mảnh giao diện dùng chung cho MỌI màn, dựng trên Ant Design để cả app cùng một kiểu.
+// Màn nào cũng dùng các mảnh này (hoặc component Ant Design trực tiếp), không tự vẽ nút / bảng / hộp thoại.
 
-// Đầu trang: tiêu đề + dòng mô tả + nút bên phải (tuân thủ Phân cấp thị giác Visual Hierarchy)
-export function PageHeader({ title, sub, children }) {
+// Chiều cao chuẩn để các khung kéo tới đáy màn hình (trang có PageHeader), và chiều cao phần cuộn của bảng trong khung
+export const FULL_H = 'calc(100dvh - 138px)';
+export const TABLE_Y = 'calc(100dvh - 193px)';        // bảng nằm thẳng trong Card không tiêu đề
+export const TABLE_Y_TABS = 'calc(100dvh - 250px)';   // bảng trong Card có tiêu đề (vd hàng Tabs)
+
+// Logo chữ của tiệm: icon máy giặt nét mảnh + "KKKT" (không ô vuông, không dòng chữ phụ)
+export function Brand({ size = 'md' }) {
+  return <span className={'brand brand-' + size}><Icon name="logo" size={size === 'sm' ? 18 : 22} /><b>KKKT</b></span>;
+}
+
+// Avatar chữ viết tắt tên (nền xanh nhạt)
+export function NameAvatar({ name, size, style }) {
+  return <Avatar size={size} style={{ background: '#EEF4FC', color: '#084C91', fontWeight: 600, flex: 'none', ...style }}>{initials(name)}</Avatar>;
+}
+
+// Ô nhập tiền: số có dấu chấm ngăn cách, đuôi "đ" (dùng trong Form.Item như InputNumber)
+export function MoneyInput(props) {
+  return <InputNumber style={{ width: '100%' }} min={0} step={1000} suffix="đ" {...props}
+    formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} parser={v => v.replace(/\./g, '')} />;
+}
+
+// Đầu trang: tiêu đề + số liệu ngắn cùng hàng (sub) + nút bên phải.
+// onRefresh: hàm tải lại dữ liệu (trả Promise) -> thêm nút Làm mới ở cuối, không phải tải lại cả trang
+export function PageHeader({ title, sub, children, onRefresh }) {
   return (
     <div className="page-head">
-      {/* sub chỉ để hiện số liệu ngắn (ngày, số đơn, nhãn trạng thái) cùng hàng với tiêu đề, không viết câu giới thiệu */}
       <div className="page-title">
         <h1>{title}</h1>
         {sub && <span className="page-meta">{sub}</span>}
       </div>
-      {children && <div className="page-actions">{children}</div>}
+      {(children || onRefresh) && <div className="page-actions">{children}{onRefresh && <RefreshButton onRefresh={onRefresh} />}</div>}
     </div>
   );
 }
 
-// Tab lọc có số đếm và chuẩn WCAG: items = [{ key, label, count }]
+// Nút Làm mới: icon xoay trong lúc tải, xong báo nhỏ
+export function RefreshButton({ onRefresh }) {
+  const { message } = App.useApp();
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    setBusy(true);
+    try { await onRefresh(); message.success('Đã cập nhật dữ liệu mới', 1); }
+    finally { setBusy(false); }
+  };
+  return (
+    <Tooltip title="Làm mới">
+      <Button aria-label="Làm mới" loading={busy} icon={<Icon name="refresh" size={16} />} onClick={run} />
+    </Tooltip>
+  );
+}
+
+// Tab lọc có số đếm: items = [{ key, label, count }]
 export function Tabs({ items, value, onChange }) {
   return (
-    <div className="tabs" role="tablist">
-      {items.map(t => (
-        <button key={t.key} type="button" role="tab" aria-selected={value === t.key}
-          className={'tab' + (value === t.key ? ' on' : '')} onClick={() => onChange(t.key)}>
-          <span>{t.label}</span>
-          {t.count !== undefined && <span className="tab-count">{t.count}</span>}
-        </button>
-      ))}
-    </div>
+    // Bọc div cuộn ngang để màn hẹp (điện thoại) không bị tràn khi nhiều tab
+    <div className="tabs-scroll"><Segmented value={value} onChange={onChange} options={items.map(t => ({
+      value: t.key,
+      label: <Flex align="center" gap={6}>{t.label}{t.count !== undefined && <Badge count={t.count} showZero overflowCount={999} color={value === t.key ? '#0A66C2' : '#E2E7EE'} style={{ color: value === t.key ? '#fff' : '#4B5565' }} />}</Flex>
+    }))} /></div>
   );
 }
 
-// Ô tìm kiếm có kính lúp (chuẩn công thái học touch target 44px)
-export function SearchBox({ value, onChange, placeholder = 'Tìm…', style, autoFocus, type = 'search', inputMode }) {
+// Ô tìm kiếm có kính lúp và nút xóa nhanh
+export function SearchBox({ value, onChange, placeholder = 'Tìm…', style, autoFocus, inputMode }) {
   return (
-    <label className="search" style={style}>
-      <Icon name="search" size={17} />
-      <span className="sr">{placeholder}</span>
-      <input
-        type={type}
-        inputMode={inputMode}
-        autoFocus={autoFocus}
-        value={value}
-        placeholder={placeholder}
-        onChange={e => onChange(e.target.value)}
-      />
-      {value && (
-        <button type="button" className="btn btn-quiet btn-sm" style={{ padding: 0, width: 28, height: 28, minHeight: 28 }}
-          aria-label="Xóa từ khóa" onClick={() => onChange('')}>
-          <Icon name="x" size={14} />
-        </button>
-      )}
-    </label>
+    <Input allowClear value={value} placeholder={placeholder} style={{ width: 260, ...style }} autoFocus={autoFocus} inputMode={inputMode}
+      prefix={<Icon name="search" size={16} />} aria-label={placeholder} onChange={e => onChange(e.target.value)} />
   );
 }
 
-// Bộ chip chọn nhanh (Quick-select chips) - Giảm gõ phím thủ công khi thao tác tại quầy
-export function QuickSelectChips({ options = [], selected, onSelect, label }) {
+// Chọn nhanh một giá trị trong vài lựa chọn (giảm gõ phím ở quầy)
+export function QuickSelectChips({ options = [], selected, onSelect, label, className }) {
   return (
-    <div className="col">
+    <Flex vertical gap={6}>
       {label && <span className="lbl">{label}</span>}
-      <div className="chip-quick-group">
+      <Flex wrap gap={6}>
         {options.map(opt => {
           const val = typeof opt === 'object' ? opt.value : opt;
-          const text = typeof opt === 'object' ? opt.label : opt;
-          const isSelected = selected === val;
-          return (
-            <button
-              key={val}
-              type="button"
-              className={'chip-quick' + (isSelected ? ' on' : '')}
-              onClick={() => onSelect(val)}
-            >
-              {text}
-            </button>
-          );
+          return <Tag.CheckableTag key={val} className={className} checked={selected === val} onChange={() => onSelect(val)}>{typeof opt === 'object' ? opt.label : opt}</Tag.CheckableTag>;
         })}
-      </div>
-    </div>
+      </Flex>
+    </Flex>
   );
 }
 
-// Thẻ thông số thống kê / KPI (Scale & Proportion - Số lớn 30px đậm nét)
+// Ô số liệu (Báo cáo): nhãn, số lớn, dòng phụ
 export function StatCard({ label, figure, sub, icon, variant = 'default' }) {
   return (
-    <div className={'stat-card ' + variant}>
-      <div className="stat-label">
-        {icon && <Icon name={icon} size={15} />}
-        <span>{label}</span>
-      </div>
-      <div className="stat-fig">{figure}</div>
-      {sub && <div className="stat-sub">{sub}</div>}
-    </div>
+    <Card size="small" style={variant === 'primary' ? { background: '#0A66C2', borderColor: '#0A66C2' } : undefined}>
+      <Statistic title={<Flex align="center" gap={6} style={variant === 'primary' ? { color: '#DCE9F8' } : undefined}>{icon && <Icon name={icon} size={15} />}{label}</Flex>}
+        value={figure} valueStyle={{ fontWeight: 700, fontSize: 28, color: variant === 'primary' ? '#fff' : undefined }} />
+      {sub && <Typography.Text type="secondary" style={{ fontSize: 12.5, color: variant === 'primary' ? '#DCE9F8' : undefined }}>{sub}</Typography.Text>}
+    </Card>
   );
 }
 
-// Hộp thoại (thêm / sửa / xác nhận)
-export function Modal({ title, onClose, children, footer, className = '' }) {
+// Hộp thoại (thêm / sửa / xem): footer là các nút cuối hộp (Hủy rồi Lưu)
+export function Modal({ title, onClose, children, footer, className = '', width }) {
   return (
-    <div className="modal-back" onClick={onClose}>
-      <div className={'modal ' + className} role="dialog" aria-modal="true" aria-label={title} onClick={e => e.stopPropagation()}>
-        <div className="row">
-          <h2>{title}</h2>
-          <span className="spacer" />
-          <button type="button" className="btn btn-quiet btn-sm" aria-label="Đóng" onClick={onClose}><Icon name="x" size={18} /></button>
-        </div>
-        {children}
-        {footer && <div className="modal-foot">{footer}</div>}
-      </div>
-    </div>
+    <AntModal open title={title} onCancel={onClose} footer={footer ?? null} className={className} width={width} destroyOnHidden>
+      <Flex vertical gap={14}>{children}</Flex>
+    </AntModal>
   );
 }
 
 // Ô − số + : value là số lượng; onChange(giá trị mới). typing = cho gõ thẳng số (màn tạo đơn)
-export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng' }) {
-  const set = (v) => onChange(Math.max(0, Math.round(v * 10) / 10));
+// size="large": nút cao 44px+ cho ngón tay (màn hay mở bằng điện thoại); showStep: nút ghi rõ bước, vd "−0,1"
+export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng', size, showStep }) {
+  const stepText = showStep ? String(step).replace('.', ',') : '';
+  const set = (v) => onChange(Math.max(0, Math.round((Number(v) || 0) * 10) / 10));
   return (
-    <span className="stepper">
-      <button type="button" aria-label="Giảm" disabled={value - step < min} onClick={() => set(value - step)}>−</button>
+    <Space.Compact>
+      <Button size={size} aria-label="Giảm" disabled={value - step < min} onClick={() => set(value - step)}>−{stepText}</Button>
       {typing
-        ? <input type="number" inputMode="decimal" step={step} min="0" value={value} aria-label={label} onChange={e => set(Number(e.target.value) || 0)} />
-        : <span>{value}{u ? ' ' + u : ''}</span>}
-      {typing && u && <small>{u}</small>}
-      <button type="button" aria-label="Tăng" onClick={() => set(value + step)}>+</button>
-    </span>
+        ? <InputNumber size={size} value={value} min={0} step={step} controls={false} aria-label={label} onChange={set} style={{ width: 64, textAlign: 'center' }} suffix={u} />
+        : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{value}{u ? ' ' + u : ''}</Button>}
+      <Button size={size} aria-label="Tăng" onClick={() => set(value + step)}>+{stepText}</Button>
+    </Space.Compact>
   );
 }
 
@@ -136,11 +134,11 @@ export function TotalRow({ label = 'Tổng', amount, tentative, tag = tentative 
     <>
       <div className="total-row">
         <span className="b">{label}</span>
-        {tag && <span className="chip st-pending">{tag}</span>}
+        {tag && <Tag color="gold" bordered={false}>{tag}</Tag>}
         <span className="spacer" />
         <strong className="total-big">{vnd(amount)}</strong>
       </div>
-      {tentative && <p className="xs muted">* Tiệm sẽ cân đồ thực tế khi nhận và chụp ảnh xác nhận trước khi giặt.</p>}
+      {tentative && <Typography.Text type="secondary" style={{ fontSize: 12 }}>* Tiệm sẽ cân đồ thực tế khi nhận và chụp ảnh xác nhận trước khi giặt.</Typography.Text>}
     </>
   );
 }
@@ -152,7 +150,7 @@ export function DoneHead({ title, order }) {
       <span className="done-icon"><Icon name="check" size={28} /></span>
       <div>
         <h2>{title}</h2>
-        <div className="row"><span className="mono done-code">{orderCode(order.id)}</span><StatusChip status={order.status} /></div>
+        <Flex align="center" gap={8}><span className="mono done-code">{orderCode(order.id)}</span><StatusChip status={order.status} /></Flex>
       </div>
     </div>
   );
@@ -173,47 +171,22 @@ export function NextSteps({ steps }) {
   );
 }
 
-// Trạng thái đang tải / rỗng / lỗi — dùng chung một kiểu chuẩn
+// Trạng thái đang tải / rỗng / lỗi
 export function Loading() {
-  return (
-    <div className="empty row" style={{ justifyContent: 'center', gap: 10 }}>
-      <Icon name="washer" size={20} />
-      <span>Đang tải dữ liệu…</span>
-    </div>
-  );
+  return <Flex justify="center" style={{ padding: 36 }}><Spin tip="Đang tải dữ liệu…"><div style={{ width: 120, height: 40 }} /></Spin></Flex>;
 }
 
 export function Empty({ text = 'Chưa có dữ liệu.', children }) {
-  return (
-    <div className="empty">
-      <p>{text}</p>
-      {children && <div style={{ marginTop: 14 }}>{children}</div>}
-    </div>
-  );
+  return <AntEmpty image={AntEmpty.PRESENTED_IMAGE_SIMPLE} description={text} style={{ padding: '20px 0' }}>{children}</AntEmpty>;
 }
 
 export function ErrorBox({ text }) {
-  if (!text) return null;
-  return (
-    <div className="row" style={{ gap: 8, color: 'var(--signal)', padding: '10px 14px', background: 'var(--signal-soft)', borderRadius: 8, border: '1px solid #FECACA' }} role="alert">
-      <Icon name="alert" size={16} />
-      <span style={{ fontSize: 13.5, fontWeight: 500 }}>{text}</span>
-    </div>
-  );
+  return text ? <Alert type="error" showIcon message={text} /> : null;
 }
 
-// Thông báo nhỏ (Toast)
+// Thông báo nhỏ góc trên: const [toast, showToast] = useToast(); showToast('Đã lưu') hoặc showToast('Lỗi…', true).
+// Ant Design tự vẽ thông báo nên toast luôn là null (giữ lại để các màn cũ không phải sửa chỗ đặt {toast}).
 export function useToast() {
-  const [msg, setMsg] = useState(null);
-  const show = (text, bad = false) => {
-    setMsg({ text, bad });
-    setTimeout(() => setMsg(null), 2500);
-  };
-  const el = msg ? (
-    <div className={'toast' + (msg.bad ? ' bad' : '')} role="status">
-      <Icon name={msg.bad ? 'alert' : 'check'} size={16} />
-      <span>{msg.text}</span>
-    </div>
-  ) : null;
-  return [el, show];
+  const { message } = App.useApp();
+  return [null, (text, bad = false) => (bad ? message.error(text) : message.success(text))];
 }

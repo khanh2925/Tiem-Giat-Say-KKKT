@@ -1,69 +1,45 @@
 import { useEffect, useState } from 'react';
+import { App, Button, Card, Col, DatePicker, Flex, Form, Input, List, Modal, Popconfirm, Row, Select, Space, Table, Tag, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Tabs, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
+import { PageHeader, Tabs, SearchBox, ErrorBox, FULL_H, TABLE_Y_TABS, NameAvatar } from '../../components/common/ui';
 import { WORK_SHIFT, WORK_STATUS, ROLE_LABEL } from '../../constants/status';
-import { date, initials } from '../../utils/format';
-import './NhanVien.css';
+import { date } from '../../utils/format';
 
 // Backend chưa có API danh sách vai trò, nên ghi sẵn id theo bảng role trong DB
 const ROLES = [{ id: 1, name: 'ADMIN' }, { id: 2, name: 'STAFF' }, { id: 3, name: 'SHIPPER' }];
-const STATUS_CHIP = { ACTIVE: 'chip-ok', PROBATION: 'chip-warn', INACTIVE: 'chip-gray' };
-const EMPTY_FORM = { name: '', phoneNumber: '', email: '', password: '', roleId: 2, shift: 'MORNING', joinDate: '', workStatus: 'PROBATION', address: '' };
+const ROLE_COLOR = { ADMIN: 'purple', STAFF: 'blue', SHIPPER: 'orange' };
+const STATUS_COLOR = { ACTIVE: 'success', PROBATION: 'warning', INACTIVE: 'default' };
+const optionsOf = (map) => Object.entries(map).map(([value, label]) => ({ value, label }));
+const FULL = FULL_H;
 
-// Màn quản lý nhân viên: thẻ nhân viên bên trái, bảng phân ca bên phải, thêm/sửa trong hộp thoại
+// Nhân viên: bảng nhân viên bên trái, phân ca bên phải, thêm / sửa trong hộp thoại
 export default function NhanVien() {
+  const { message } = App.useApp();
   const [employees, setEmployees] = useState([]);
   const [keyword, setKeyword] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
   const [shiftFilter, setShiftFilter] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [form, setForm] = useState(null);      // null = không mở form; có id = đang sửa
-  const [formErr, setFormErr] = useState('');
-  const [toast, showToast] = useToast();
+  const [editing, setEditing] = useState(null);   // null = đóng; {} = thêm; nhân viên = sửa
 
+  const load = () => api.get('/api/employees')
+    .then(data => { setEmployees(data); setError(''); })
+    .catch(e => setError(e.message))
+    .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
-
-  function load() {
-    api.get('/api/employees')
-      .then(data => { setEmployees(data); setError(''); })
-      .catch(e => setError(e.message))
-      .finally(() => setLoading(false));
-  }
-
-  function openForm(e) {
-    setFormErr('');
-    setForm(e ? {
-      id: e.id, name: e.name || '', phoneNumber: e.phoneNumber || '', email: e.email || '', password: '',
-      roleId: e.roleId || 2, shift: e.shift || 'MORNING', joinDate: e.joinDate || '', workStatus: e.workStatus || 'ACTIVE', address: e.address || ''
-    } : { ...EMPTY_FORM, joinDate: new Date().toLocaleDateString('sv-SE') }); // sv-SE cho ra dạng 2026-11-13
-  }
-
-  // Lưu: có id thì PUT, chưa có thì POST
-  async function save(ev) {
-    ev.preventDefault();
-    if (!form.name.trim() || !form.phoneNumber.trim() || !form.email.trim()) return setFormErr('Vui lòng nhập họ tên, số điện thoại và email');
-    const { id, ...body } = form;
-    try {
-      if (id) await api.put('/api/employees/' + id, { ...body, joinDate: body.joinDate || null });
-      else await api.post('/api/employees', { ...body, joinDate: body.joinDate || null });
-      showToast(id ? 'Đã lưu thông tin nhân viên' : 'Đã thêm nhân viên');
-      setForm(null);
-      load();
-    } catch (err) { setFormErr(err.message); }
-  }
 
   // Cho nghỉ (DELETE: backend chuyển sang Đã nghỉ) hoặc cho làm lại
   async function toggleWork(e) {
     const quitting = e.workStatus !== 'INACTIVE';
-    if (!window.confirm(quitting ? `Cho ${e.name} nghỉ việc?` : `Cho ${e.name} đi làm lại?`)) return;
     try {
       if (quitting) await api.del('/api/employees/' + e.id);
       else await api.put('/api/employees/' + e.id, { active: true, workStatus: 'ACTIVE' });
-      showToast(quitting ? 'Đã chuyển sang Đã nghỉ' : 'Nhân viên đã đi làm lại');
+      message.success(quitting ? 'Đã chuyển sang Đã nghỉ' : 'Nhân viên đã đi làm lại');
       load();
-    } catch (err) { showToast(err.message, true); }
+    } catch (err) { message.error(err.message); }
   }
 
   // Lọc theo từ khóa, vai trò, ca
@@ -75,103 +51,96 @@ export default function NhanVien() {
   const working = employees.filter(e => e.workStatus !== 'INACTIVE');
   const roleTabs = [{ key: 'ALL', label: 'Tất cả', count: employees.length },
     ...ROLES.map(r => ({ key: r.name, label: ROLE_LABEL[r.name], count: employees.filter(e => e.roleName === r.name).length }))];
-  const set = (field) => (ev) => setForm({ ...form, [field]: ev.target.value });
+
+  const columns = [
+    { title: 'Nhân viên', render: (e) => (
+      <Flex align="center" gap={10}>
+        <NameAvatar name={e.name} />
+        <div><Typography.Text strong>{e.name}</Typography.Text><br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{e.phoneNumber}</Typography.Text></div>
+      </Flex>
+    ) },
+    { title: 'Vai trò', dataIndex: 'roleName', width: 120, render: (r) => <Tag color={ROLE_COLOR[r]}>{ROLE_LABEL[r] || 'Chưa có vai trò'}</Tag> },
+    { title: 'Tình trạng', dataIndex: 'workStatus', width: 120, render: (s) => <Tag color={STATUS_COLOR[s] || 'default'}>{WORK_STATUS[s] || s}</Tag> },
+    { title: 'Ca làm', dataIndex: 'shift', width: 140, render: (s) => WORK_SHIFT[s] || <Typography.Text type="secondary">Chưa xếp ca</Typography.Text> },
+    { title: 'Vào làm', dataIndex: 'joinDate', width: 110, render: (d) => d && date(d) },
+    { align: 'right', width: 190, render: (e) => {
+      const quit = e.workStatus === 'INACTIVE';
+      return (
+        <Space>
+          <Button size="small" icon={<Icon name="edit" size={14} />} onClick={() => setEditing(e)}>Sửa</Button>
+          <Popconfirm title={quit ? `Cho ${e.name} đi làm lại?` : `Cho ${e.name} nghỉ việc?`} onConfirm={() => toggleWork(e)}>
+            <Button size="small" danger={!quit}>{quit ? 'Đi làm lại' : 'Cho nghỉ'}</Button>
+          </Popconfirm>
+        </Space>
+      );
+    } }
+  ];
 
   return (
     <div className="page">
-      <PageHeader title="Nhân viên">
-        <button className="btn btn-primary" onClick={() => openForm(null)}><Icon name="plus" size={16} />Thêm nhân viên</button>
+      <PageHeader title="Nhân viên" onRefresh={load}>
+        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên hoặc SĐT" />
+        <Button type="primary" icon={<Icon name="plus" />} onClick={() => setEditing({})}>Thêm nhân viên</Button>
       </PageHeader>
 
-      {/* Lọc vai trò (kèm số lượng), ca và ô tìm */}
-      <div className="toolbar">
-        <Tabs items={roleTabs} value={roleFilter} onChange={setRoleFilter} />
-        <span className="spacer" />
-        <select className="in nv-select" value={shiftFilter} onChange={e => setShiftFilter(e.target.value)} aria-label="Lọc theo ca">
-          <option value="">Mọi ca làm</option>
-          {Object.entries(WORK_SHIFT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-        </select>
-        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên hoặc SĐT" />
-      </div>
+      <Flex gap={20} style={{ height: FULL }}>
+        {/* Bảng nhân viên: lọc vai trò (kèm số lượng) và ca */}
+        <Card title={<Tabs items={roleTabs} value={roleFilter} onChange={setRoleFilter} />} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
+          extra={<Select value={shiftFilter} onChange={setShiftFilter} style={{ width: 170 }} aria-label="Lọc theo ca" options={[{ value: '', label: 'Mọi ca làm' }, ...optionsOf(WORK_SHIFT)]} />}>
+          <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
+            scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có nhân viên nào khớp.' }}
+            onRow={(e) => ({ style: { opacity: e.workStatus === 'INACTIVE' ? 0.55 : 1 } })} />
+        </Card>
 
-      <div className="nv-layout">
-        {/* Thẻ nhân viên */}
-        <section className="nv-cards">
-          {loading && <Loading />}
-          {!loading && <ErrorBox text={error} />}
-          {!loading && !error && shown.length === 0 && <Empty text="Không có nhân viên nào khớp." />}
-          {shown.map(e => {
-            const quit = e.workStatus === 'INACTIVE';
-            return (
-              <div key={e.id} className={'card col nv-card' + (quit ? ' off' : '')}>
-                <div className="row">
-                  <span className={'avatar nv-avatar nv-' + e.roleName}>{initials(e.name)}</span>
-                  <div><div className="nv-name">{e.name}</div><div className="small muted">{e.phoneNumber}</div></div>
-                </div>
-                <div className="row">
-                  <span className={'chip chip-gray nv-' + e.roleName}>{ROLE_LABEL[e.roleName] || 'Chưa có vai trò'}</span>
-                  <span className={'chip ' + (STATUS_CHIP[e.workStatus] || 'chip-gray')}>{WORK_STATUS[e.workStatus] || e.workStatus}</span>
-                </div>
-                <div className="row small ink2 nv-between">
-                  <span className="b">{WORK_SHIFT[e.shift] || 'Chưa xếp ca'}</span>
-                  {e.joinDate && <span>Vào làm {date(e.joinDate)}</span>}
-                </div>
-                <div className="row">
-                  <button className="btn btn-sm" onClick={() => openForm(e)}><Icon name="edit" size={14} />Sửa</button>
-                  <button className={'btn btn-sm' + (quit ? '' : ' btn-danger')} onClick={() => toggleWork(e)}>
-                    {quit ? 'Đi làm lại' : 'Cho nghỉ'}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
-        </section>
+        {/* Ai đang làm ca nào */}
+        <Card title="Phân ca" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, overflowY: 'auto', paddingTop: 4 } }}>
+          <List dataSource={Object.entries(WORK_SHIFT)} renderItem={([k, v]) => (
+            <List.Item>
+              <List.Item.Meta title={v} description={working.filter(e => e.shift === k).map(e => e.name).join(', ') || 'Chưa có ai'} />
+            </List.Item>
+          )} />
+        </Card>
+      </Flex>
 
-        {/* Cột phải: ai đang làm ca nào */}
-        <aside className="card card-pad col nv-side">
-          <h3 className="section-title">Phân ca</h3>
-          {Object.entries(WORK_SHIFT).map(([k, v]) => (
-            <div key={k} className="col nv-shift">
-              <span className="b">{v}</span>
-              <span className="small ink2">{working.filter(e => e.shift === k).map(e => e.name).join(', ') || 'Chưa có ai'}</span>
-            </div>
-          ))}
-          <p className="small muted">Bấm "Sửa" trên thẻ nhân viên để đổi vai trò hoặc ca làm việc.</p>
-        </aside>
-      </div>
-
-      {/* Hộp thoại thêm / sửa nhân viên */}
-      {form && (
-        <Modal title={form.id ? 'Sửa nhân viên' : 'Thêm nhân viên'} onClose={() => setForm(null)} footer={<>
-          <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button type="submit" form="nv-form" className="btn btn-primary">Lưu</button>
-        </>}>
-          <form id="nv-form" className="grid-form" onSubmit={save}>
-            <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} /></label>
-            <label><span className="lbl">Số điện thoại *</span><input className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} /></label>
-            <label><span className="lbl">Email * (dùng để đăng nhập)</span><input className="in" type="email" placeholder="ten@kkkt.vn" value={form.email} onChange={set('email')} /></label>
-            <label><span className="lbl">{form.id ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu *'}</span>
-              <input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
-            <label><span className="lbl">Vai trò *</span>
-              <select className="in" value={form.roleId} onChange={ev => setForm({ ...form, roleId: Number(ev.target.value) })}>
-                {ROLES.map(r => <option key={r.id} value={r.id}>{ROLE_LABEL[r.name]}</option>)}
-              </select></label>
-            <label><span className="lbl">Ca làm việc</span>
-              <select className="in" value={form.shift} onChange={set('shift')}>
-                {Object.entries(WORK_SHIFT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select></label>
-            <label><span className="lbl">Tình trạng</span>
-              <select className="in" value={form.workStatus} onChange={set('workStatus')}>
-                {Object.entries(WORK_STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
-              </select></label>
-            <label><span className="lbl">Ngày vào làm</span><input className="in" type="date" value={form.joinDate} onChange={set('joinDate')} /></label>
-            <label><span className="lbl">Địa chỉ</span><input className="in" value={form.address} onChange={set('address')} /></label>
-          </form>
-          <ErrorBox text={formErr} />
-        </Modal>
-      )}
-
-      {toast}
+      {editing && <EmployeeModal employee={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
+  );
+}
+
+// Hộp thoại thêm / sửa nhân viên: có id thì PUT, chưa có thì POST
+function EmployeeModal({ employee: e, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const isNew = !e.id;
+  const item = (name, label, input, rules) => <Col span={12}><Form.Item name={name} label={label} rules={rules}>{input}</Form.Item></Col>;
+
+  const save = async (v) => {
+    const body = { ...v, password: v.password || '', address: v.address || '', joinDate: v.joinDate ? v.joinDate.format('YYYY-MM-DD') : null };
+    try {
+      await (isNew ? api.post('/api/employees', body) : api.put('/api/employees/' + e.id, body));
+      message.success(isNew ? 'Đã thêm nhân viên' : 'Đã lưu thông tin nhân viên');
+      onSaved();
+    } catch (err) { message.error(err.message); }
+  };
+
+  return (
+    <Modal open title={isNew ? 'Thêm nhân viên' : 'Sửa nhân viên'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} width={620} destroyOnHidden>
+      <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={isNew
+        ? { roleId: 2, shift: 'MORNING', workStatus: 'PROBATION', joinDate: dayjs() }
+        : { name: e.name || '', phoneNumber: e.phoneNumber || '', email: e.email || '', roleId: e.roleId || 2, shift: e.shift || 'MORNING',
+            workStatus: e.workStatus || 'ACTIVE', joinDate: e.joinDate ? dayjs(e.joinDate) : null, address: e.address || '' }}>
+        <Row gutter={12}>
+          {item('name', 'Họ tên', <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
+          {item('phoneNumber', 'Số điện thoại', <Input type="tel" />, [{ required: true, whitespace: true, message: 'Nhập số điện thoại' }])}
+          {item('email', 'Email (dùng để đăng nhập)', <Input placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
+          {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [{ required: isNew, message: 'Nhập mật khẩu' }])}
+          {item('roleId', 'Vai trò', <Select options={ROLES.map(r => ({ value: r.id, label: ROLE_LABEL[r.name] }))} />)}
+          {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}
+          {item('workStatus', 'Tình trạng', <Select options={optionsOf(WORK_STATUS)} />)}
+          {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />)}
+          <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input /></Form.Item></Col>
+        </Row>
+      </Form>
+    </Modal>
   );
 }

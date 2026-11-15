@@ -1,11 +1,11 @@
-import { Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { Button, Result } from 'antd';
 
+// Trang 404: đường dẫn không tồn tại
 export default function NotFound() {
+  const navigate = useNavigate();
   return (
-    <div className="empty" style={{ paddingTop: 120 }}>
-      <h1>Không tìm thấy trang</h1>
-      <p style={{ margin: '8px 0 16px' }}>Đường dẫn này không tồn tại.</p>
-      <Link to="/" className="btn btn-primary">Về trang chủ</Link>
-    </div>
+    <Result status="404" title="Không tìm thấy trang" subTitle="Đường dẫn này không tồn tại."
+      extra={<Button type="primary" size="large" onClick={() => navigate('/')}>Về trang chủ</Button>} style={{ paddingTop: 80 }} />
   );
 }

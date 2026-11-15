@@ -1,14 +1,16 @@
 import { useEffect, useState } from 'react';
-import { NavLink, Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Outlet, Link, useNavigate, useLocation } from 'react-router-dom';
+import { Button, Drawer, Flex, Grid, Layout, Menu, Typography } from 'antd';
 import Icon from '../components/common/Icon';
+import { Brand, NameAvatar } from '../components/common/ui';
 import { useAuth, useBase } from '../context/AuthContext';
 import { ROLE_LABEL } from '../constants/status';
-import { initials } from '../utils/format';
+
 import './AdminLayout.css';
 
 // Menu bên trái cho quản lý, nhân viên quầy và shipper (cùng một khung, khác số mục).
 // Nhân viên (STAFF) chỉ thấy nhóm Vận hành (gồm phân công giao nhận) + Hỗ trợ; quản lý (ADMIN) thấy hết; shipper chỉ có việc giao nhận.
-// Trên điện thoại menu gập lại, bấm nút ☰ ở thanh trên cùng để mở.
+// Màn ≤ 992px menu gập thành ngăn kéo, mở bằng nút ☰ ở thanh trên cùng.
 const SHIPPER_MENU = [{ group: 'Giao nhận', items: [{ to: '/shipper', icon: 'truck', label: 'Việc giao nhận' }] }];
 
 const MENU = [
@@ -37,70 +39,58 @@ const MENU = [
 export default function AdminLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const wide = Grid.useBreakpoint().lg;
+  const [open, setOpen] = useState(false);
+  useEffect(() => setOpen(false), [pathname]);
+
   const isAdmin = user?.roleName === 'ADMIN';
   const isShipper = user?.roleName === 'SHIPPER';
   const workBase = useBase();
   const base = isShipper ? '' : workBase;   // '/admin', '/employee' (shipper dùng đường dẫn tuyệt đối)
-  const menu = isShipper ? SHIPPER_MENU : MENU.filter(g => isAdmin || !g.admin);
   const home = isShipper ? '/shipper' : base + (isAdmin ? '/bao-cao' : '/don-hang');
 
-  // Ngăn kéo menu trên điện thoại: mở bằng ☰, tự đóng khi chuyển trang
-  const [menuOpen, setMenuOpen] = useState(false);
-  const location = useLocation();
-  useEffect(() => setMenuOpen(false), [location.pathname]);
+  // Mục menu theo vai trò; mục đang mở = mục có đường dẫn khớp đầu đường dẫn hiện tại (vd /admin/don-hang/12 -> Đơn hàng)
+  const groups = (isShipper ? SHIPPER_MENU : MENU.filter(g => isAdmin || !g.admin)).map(g => ({
+    type: 'group', label: g.group,
+    children: g.items.filter(i => isAdmin || !i.admin).map(i => ({ key: base + i.to, icon: <Icon name={i.icon} size={18} />, label: i.label }))
+  }));
+  const selected = groups.flatMap(g => g.children).map(i => i.key).filter(k => pathname.startsWith(k)).sort((a, b) => b.length - a.length)[0];
+
+  const side = (
+    <Flex vertical style={{ height: '100%' }}>
+      <Link to={home} className="side-logo" aria-label="KKKT, về trang đầu"><Brand /></Link>
+      {!isShipper && (
+        <div style={{ padding: '0 16px 8px' }}>
+          <Button block icon={<Icon name="plus" size={16} />} onClick={() => navigate(base + '/tao-don')}>Tạo đơn tại quầy</Button>
+        </div>
+      )}
+      <Menu mode="inline" items={groups} selectedKeys={selected ? [selected] : []} onClick={({ key }) => navigate(key)} style={{ border: 0, flex: 1, overflowY: 'auto' }} />
+      <Flex align="center" gap={10} className="side-user">
+        <NameAvatar name={user?.name} />
+        <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+          <Typography.Text strong ellipsis>{user?.name}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12 }}>{ROLE_LABEL[user?.roleName]}</Typography.Text>
+        </Flex>
+        <Button type="text" danger aria-label="Đăng xuất" title="Đăng xuất" icon={<Icon name="logout" size={18} />} onClick={() => { logout(); navigate('/dang-nhap'); }} />
+      </Flex>
+    </Flex>
+  );
 
   return (
-    <div className={'admin' + (menuOpen ? ' menu-open' : '')}>
-      <header className="topbar">
-        <button type="button" className="btn btn-quiet btn-sm" aria-label="Mở menu" onClick={() => setMenuOpen(true)}>
-          <Icon name="menu" size={22} />
-        </button>
-        <Link to={home} className="row" style={{ textDecoration: 'none', color: 'var(--ink)' }}>
-          <span className="logo-box"><Icon name="logo" size={16} /></span><strong>KKKT</strong>
-        </Link>
-        <span className="spacer" />
-      </header>
-      <div className="side-back" onClick={() => setMenuOpen(false)} />
-
-      <nav className="side" aria-label="Menu chính">
-        <Link to={home} className="side-logo">
-          <span className="logo-box"><Icon name="logo" size={20} /></span>
-          <span><strong>KKKT</strong><small>Tiệm giặt sấy · Gò Vấp</small></span>
-        </Link>
-        {!isShipper && (
-          <Link to={base + '/tao-don'} className="btn btn-secondary side-new">
-            <Icon name="plus" size={16} stroke={2.4} />Tạo đơn tại quầy
-          </Link>
+    <Layout className="admin">
+      {wide
+        ? <Layout.Sider width={248} className="side" theme="light">{side}</Layout.Sider>
+        : <Drawer open={open} onClose={() => setOpen(false)} placement="left" width={264} closable={false} styles={{ body: { padding: 0 } }}>{side}</Drawer>}
+      <Layout.Content className="admin-main">
+        {!wide && (
+          <header className="topbar">
+            <Button type="text" aria-label="Mở menu" icon={<Icon name="menu" size={22} />} onClick={() => setOpen(true)} />
+            <Link to={home} className="topbar-logo"><Brand size="sm" /></Link>
+          </header>
         )}
-
-        {menu.map(g => (
-          <div key={g.group}>
-            <div className="side-group">{g.group}</div>
-            {g.items.filter(i => isAdmin || !i.admin).map(i => (
-              <NavLink key={i.to} to={base + i.to} className="side-link">
-                <Icon name={i.icon} />{i.label}
-              </NavLink>
-            ))}
-          </div>
-        ))}
-
-        <div className="side-user">
-          <div className="row">
-            <span className="avatar">{initials(user?.name)}</span>
-            <span className="side-user-name">
-              <strong>{user?.name}</strong>
-              <small>{ROLE_LABEL[user?.roleName]}</small>
-            </span>
-          </div>
-          <button type="button" className="btn btn-sm btn-quiet side-logout" onClick={() => { logout(); navigate('/dang-nhap'); }}>
-            <Icon name="logout" size={16} />Đăng xuất
-          </button>
-        </div>
-      </nav>
-
-      <main className="admin-main">
         <Outlet />
-      </main>
-    </div>
+      </Layout.Content>
+    </Layout>
   );
 }

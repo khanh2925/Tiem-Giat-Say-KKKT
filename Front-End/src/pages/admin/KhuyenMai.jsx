@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
+import { App, Button, Card, DatePicker, Flex, Form, Input, InputNumber, Modal, Popconfirm, Space, Switch, Table, Tag, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { api } from '../../services/api';
 import { date } from '../../utils/format';
 import Icon from '../../components/common/Icon';
-import { PageHeader, Tabs, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import './KhuyenMai.css';
+import { PageHeader, Tabs, SearchBox, FULL_H, TABLE_Y_TABS } from '../../components/common/ui';
 
 const TODAY = new Date().toLocaleDateString('sv-SE'); // "2026-11-13" theo giờ máy
-const EMPTY = { name: '', discount: '10', kg: '', startDate: TODAY, endDate: '', active: true };
 
 // Trạng thái 1 chương trình: tạm ngưng / hết hạn / sắp chạy / đang chạy
 function stateOf(p) {
@@ -15,127 +15,106 @@ function stateOf(p) {
   if (p.startDate > TODAY) return 'soon';
   return 'run';
 }
-const STATE_LABEL = { run: 'Đang chạy', soon: 'Sắp chạy', off: 'Tạm ngưng', exp: 'Hết hạn' };
+const STATE = { run: ['Đang chạy', 'success'], soon: ['Sắp chạy', 'processing'], off: ['Tạm ngưng', 'default'], exp: ['Hết hạn', 'error'] };
 const FILTERS = [['all', 'Tất cả'], ['run', 'Đang chạy'], ['off', 'Tạm ngưng'], ['exp', 'Hết hạn']];
 
+// Khuyến mãi: tab trạng thái + bảng, thêm / sửa trong hộp thoại
 export default function KhuyenMai() {
+  const { message } = App.useApp();
   const [promos, setPromos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
-  const [form, setForm] = useState(null);     // null = đóng hộp thoại
-  const [editId, setEditId] = useState(null);
-  const [error, setError] = useState('');
-  const [toast, showToast] = useToast();
+  const [editing, setEditing] = useState(null);   // null = đóng; {} = thêm; khuyến mãi = sửa
 
-  function load() {
-    api.get('/api/promotions')
-      .then(setPromos)
-      .catch(e => showToast(e.message, true))
-      .finally(() => setLoading(false));
-  }
-  useEffect(load, []);
+  const load = () => api.get('/api/promotions').then(setPromos).catch(e => message.error(e.message)).finally(() => setLoading(false));
+  useEffect(() => { load(); }, []);
 
   // Lọc theo ô tìm và tab trạng thái
   const found = promos.filter(p => p.name.toLowerCase().includes(q.trim().toLowerCase()));
   const shown = found.filter(p => filter === 'all' || stateOf(p) === filter);
   const tabs = FILTERS.map(([key, label]) => ({ key, label, count: key === 'all' ? found.length : found.filter(p => stateOf(p) === key).length }));
 
-  function open(p) {
-    setEditId(p ? p.id : null);
-    setForm(p ? { name: p.name, discount: String(p.discount), kg: p.kg ? String(p.kg) : '', startDate: p.startDate, endDate: p.endDate, active: p.active } : EMPTY);
-    setError('');
-  }
+  const run = (call, ok) => call.then(() => { ok && message.success(ok); load(); }).catch(e => message.error(e.message));
 
-  // Kiểm tra nhanh rồi gửi đúng PromotionRequest
-  async function save() {
-    const discount = Number(form.discount);
-    if (!form.name.trim()) return setError('Chưa nhập tên chương trình.');
-    if (!(discount > 0 && discount <= 100)) return setError('Mức giảm từ 1% đến 100%.');
-    if (!form.startDate || !form.endDate) return setError('Chọn đủ ngày bắt đầu và ngày kết thúc.');
-    if (form.endDate < form.startDate) return setError('Ngày kết thúc phải sau ngày bắt đầu.');
-    const body = { name: form.name.trim(), discount, kg: Number(form.kg) || 0, startDate: form.startDate, endDate: form.endDate, active: form.active };
-    try {
-      if (editId) await api.put('/api/promotions/' + editId, body);
-      else await api.post('/api/promotions', body);
-      showToast(editId ? 'Đã lưu' : 'Đã thêm khuyến mãi');
-      setForm(null);
-      load();
-    } catch (e) { setError(e.message); }
-  }
-
-  async function toggle(p) {
-    try { await api.put('/api/promotions/' + p.id + '/toggle-active'); load(); }
-    catch (e) { showToast(e.message, true); }
-  }
-
-  async function remove(p) {
-    if (!window.confirm('Xóa khuyến mãi "' + p.name + '"?')) return;
-    try { await api.del('/api/promotions/' + p.id); showToast('Đã xóa'); load(); }
-    catch (e) { showToast(e.message, true); }
-  }
-
-  const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
+  const columns = [
+    { title: 'Chương trình', dataIndex: 'name', render: (n) => <Typography.Text strong>{n}</Typography.Text> },
+    { title: 'Giảm', dataIndex: 'discount', width: 90, align: 'right', render: (d) => <b>−{d}%</b> },
+    { title: 'Điều kiện', dataIndex: 'kg', width: 220, render: (kg) => kg ? `Đơn từ ${kg} kg` : <Typography.Text type="secondary">Không yêu cầu số kg</Typography.Text> },
+    { title: 'Thời gian', width: 210, render: (p) => `${date(p.startDate)} – ${date(p.endDate)}` },
+    { title: 'Trạng thái', width: 120, render: (p) => { const [label, color] = STATE[stateOf(p)]; return <Tag color={color}>{label}</Tag>; } },
+    { align: 'right', width: 230, render: (p) => (
+      <Space>
+        <Button size="small" onClick={() => setEditing(p)}>Sửa</Button>
+        {stateOf(p) !== 'exp' && (
+          <Popconfirm title={p.active ? `Tạm ngưng "${p.name}"?` : `Chạy lại "${p.name}"?`} description={p.active && 'Đơn mới sẽ không áp được khuyến mãi này.'} onConfirm={() => run(api.put(`/api/promotions/${p.id}/toggle-active`))}>
+            <Button size="small">{p.active ? 'Tạm ngưng' : 'Chạy lại'}</Button>
+          </Popconfirm>
+        )}
+        <Popconfirm title={`Xóa khuyến mãi "${p.name}"?`} okButtonProps={{ danger: true }} okText="Xóa" onConfirm={() => run(api.del(`/api/promotions/${p.id}`), 'Đã xóa')}>
+          <Button size="small" danger>Xóa</Button>
+        </Popconfirm>
+      </Space>
+    ) }
+  ];
 
   return (
     <div className="page">
-      <PageHeader title="Khuyến mãi">
-        <button className="btn btn-primary" onClick={() => open(null)}><Icon name="plus" />Thêm khuyến mãi</button>
+      <PageHeader title="Khuyến mãi" onRefresh={load}>
+        <SearchBox value={q} onChange={setQ} placeholder="Tìm tên khuyến mãi" />
+        <Button type="primary" icon={<Icon name="plus" />} onClick={() => setEditing({})}>Thêm khuyến mãi</Button>
       </PageHeader>
 
-      <div className="toolbar">
-        <Tabs items={tabs} value={filter} onChange={setFilter} />
-        <span className="spacer" />
-        <SearchBox value={q} onChange={setQ} placeholder="Tìm tên khuyến mãi" />
-      </div>
+      <Card title={<Tabs items={tabs} value={filter} onChange={setFilter} />} style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
+        <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
+          scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: 'Không có chương trình nào khớp.' }}
+          onRow={(p) => ({ style: { opacity: ['off', 'exp'].includes(stateOf(p)) ? 0.6 : 1 } })} />
+      </Card>
 
-      {/* Lưới thẻ khuyến mãi */}
-      {loading ? <Loading /> : shown.length === 0 ? <Empty text="Không có chương trình nào khớp." /> : (
-        <section className="km-grid">
-          {shown.map(p => {
-            const st = stateOf(p);
-            return (
-              <article key={p.id} className="card km-card">
-                <div className={'km-head km-' + st}>
-                  <span className="small b">{STATE_LABEL[st]}</span>
-                  <strong className="km-fig">−{p.discount}%</strong>
-                  <span className="small">{p.name}</span>
-                </div>
-                <div className="col small km-body">
-                  <span className="muted">{date(p.startDate)} – {date(p.endDate)}</span>
-                  <span className="ink2">{p.kg ? 'Đơn từ ' + p.kg + ' kg' : 'Không yêu cầu số kg tối thiểu'}</span>
-                  <div className="row km-actions">
-                    <button className="btn btn-sm" onClick={() => open(p)}>Sửa</button>
-                    {st !== 'exp' && <button className="btn btn-sm" onClick={() => toggle(p)}>{p.active ? 'Tạm ngưng' : 'Chạy lại'}</button>}
-                    <button className="btn btn-sm btn-danger" onClick={() => remove(p)}>Xóa</button>
-                  </div>
-                </div>
-              </article>
-            );
-          })}
-        </section>
-      )}
-
-      {/* Hộp thoại thêm / sửa */}
-      {form && (
-        <Modal title={editId ? 'Sửa khuyến mãi' : 'Thêm khuyến mãi'} onClose={() => setForm(null)}
-          footer={<><button className="btn" onClick={() => setForm(null)}>Hủy</button><button className="btn btn-primary" onClick={save}>Lưu</button></>}>
-          <div><label className="lbl">Tên chương trình *</label><input className="in" value={form.name} onChange={set('name')} /></div>
-          <div className="grid-form">
-            <div><label className="lbl">Giảm (%) *</label><input className="in" type="number" min="1" max="100" value={form.discount} onChange={set('discount')} /></div>
-            <div><label className="lbl">Số kg tối thiểu</label><input className="in" type="number" min="0" placeholder="Để trống = không yêu cầu" value={form.kg} onChange={set('kg')} /></div>
-            <div><label className="lbl">Ngày bắt đầu *</label><input className="in" type="date" value={form.startDate} onChange={set('startDate')} /></div>
-            <div><label className="lbl">Ngày kết thúc *</label><input className="in" type="date" value={form.endDate} onChange={set('endDate')} /></div>
-          </div>
-          <label className="row small check">
-            <input type="checkbox" checked={form.active} onChange={e => setForm({ ...form, active: e.target.checked })} />
-            Cho chạy ngay
-          </label>
-          <ErrorBox text={error} />
-        </Modal>
-      )}
-
-      {toast}
+      {editing && <PromoModal promo={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
+  );
+}
+
+// Hộp thoại thêm / sửa: gửi đúng PromotionRequest
+function PromoModal({ promo, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const isNew = !promo.id;
+
+  const save = async ({ name, discount, kg, range, active }) => {
+    const body = { name: name.trim(), discount, kg: Number(kg) || 0, startDate: range[0].format('YYYY-MM-DD'), endDate: range[1].format('YYYY-MM-DD'), active };
+    try {
+      await (isNew ? api.post('/api/promotions', body) : api.put(`/api/promotions/${promo.id}`, body));
+      message.success(isNew ? 'Đã thêm khuyến mãi' : 'Đã lưu');
+      onSaved();
+    } catch (e) { message.error(e.message); }
+  };
+
+  return (
+    <Modal open title={isNew ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+      <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{
+        name: promo.name, discount: promo.discount ?? 10, kg: promo.kg || null, active: promo.active ?? true,
+        range: [dayjs(promo.startDate || TODAY), promo.endDate ? dayjs(promo.endDate) : null]
+      }}>
+        <Form.Item name="name" label="Tên chương trình" rules={[{ required: true, whitespace: true, message: 'Nhập tên chương trình' }]}>
+          <Input />
+        </Form.Item>
+        <Flex gap={12}>
+          <Form.Item name="discount" label="Giảm (%)" style={{ flex: 1 }} rules={[{ required: true, type: 'number', min: 1, max: 100, message: 'Mức giảm từ 1% đến 100%' }]}>
+            <InputNumber style={{ width: '100%' }} min={1} max={100} suffix="%" />
+          </Form.Item>
+          <Form.Item name="kg" label="Số kg tối thiểu" style={{ flex: 1 }}>
+            <InputNumber style={{ width: '100%' }} min={0} placeholder="Trống = không yêu cầu" suffix="kg" />
+          </Form.Item>
+        </Flex>
+        <Form.Item name="range" label="Thời gian chạy" rules={[{ validator: (_, v) => v?.[0] && v?.[1] ? Promise.resolve() : Promise.reject(new Error('Chọn đủ ngày bắt đầu và ngày kết thúc')) }]}>
+          <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder={['Ngày bắt đầu', 'Ngày kết thúc']} />
+        </Form.Item>
+        <Form.Item name="active" label="Cho chạy ngay" valuePropName="checked" style={{ marginBottom: 0 }}>
+          <Switch />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }

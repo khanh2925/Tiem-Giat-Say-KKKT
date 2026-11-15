@@ -1,27 +1,27 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { App, Button, Card, DatePicker, Flex, Form, Input, List, Modal, Popconfirm, Space, Statistic, Table, Tag, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { PageHeader, Tabs, SearchBox, Modal, Loading, Empty, ErrorBox, useToast } from '../../components/common/ui';
-import { vnd, orderCode, date, initials } from '../../utils/format';
-import './KhachHang.css';
+import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, FULL_H, TABLE_Y_TABS, NameAvatar } from '../../components/common/ui';
+import { vnd, orderCode, date } from '../../utils/format';
 import { useBase } from '../../context/AuthContext';
 
-const EMPTY_FORM = { name: '', phoneNumber: '', email: '', dateOfBirth: '', password: '' };
+const FULL = FULL_H;
 
-// Màn quản lý khách hàng: danh sách, xem chi tiết, thêm/sửa, khóa
+// Khách hàng: bảng khách bên trái, bấm 1 dòng để xem chi tiết bên phải; thêm / sửa trong hộp thoại, khóa tài khoản
 export default function KhachHang() {
+  const { message } = App.useApp();
   const [customers, setCustomers] = useState([]);
   const [keyword, setKeyword] = useState('');
   const [tab, setTab] = useState('ALL');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [openId, setOpenId] = useState(null);   // khách đang mở chi tiết
-  const [detail, setDetail] = useState(null);   // { orders, addresses } của khách đang mở
-  const [form, setForm] = useState(null);       // null = đóng form; có id = đang sửa
-  const [formErr, setFormErr] = useState('');
-  const [toast, showToast] = useToast();
+  const [openId, setOpenId] = useState(null);   // khách đang xem chi tiết
+  const [detail, setDetail] = useState(null);   // { orders, addresses } của khách đang xem
+  const [editing, setEditing] = useState(null); // null = đóng; {} = thêm; khách = sửa
 
   // Tìm theo tên/SĐT/email: đợi gõ xong 300ms rồi mới gọi API
   useEffect(() => {
@@ -31,13 +31,13 @@ export default function KhachHang() {
 
   function load() {
     setLoading(true);
-    api.get('/api/customers' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : ''))
+    return api.get('/api/customers' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : ''))
       .then(data => { setCustomers(data); setError(''); })
       .catch(e => setError(e.message))
       .finally(() => setLoading(false));
   }
 
-  // Mở/đóng chi tiết: lấy đơn và địa chỉ của khách
+  // Mở / đóng chi tiết: lấy đơn và địa chỉ của khách
   function toggleDetail(c) {
     if (openId === c.id) return setOpenId(null);
     setOpenId(c.id);
@@ -47,167 +47,159 @@ export default function KhachHang() {
       .catch(e => setDetail({ error: e.message }));
   }
 
-  function openForm(c) {
-    setFormErr('');
-    setForm(c ? { id: c.id, name: c.name || '', phoneNumber: c.phoneNumber || '', email: c.email || '', dateOfBirth: c.dateOfBirth || '', password: '' } : EMPTY_FORM);
-  }
-
-  // Lưu form: có id thì sửa (PUT), không thì thêm mới (POST)
-  async function save(e) {
-    e.preventDefault();
-    if (!form.name.trim() || !form.phoneNumber.trim()) return setFormErr('Vui lòng nhập họ tên và số điện thoại');
-    const body = { name: form.name, phoneNumber: form.phoneNumber, email: form.email, password: form.password, dateOfBirth: form.dateOfBirth || null };
-    try {
-      if (form.id) await api.put('/api/customers/' + form.id, body);
-      else await api.post('/api/customers', body);
-      showToast(form.id ? 'Đã lưu thông tin khách' : 'Đã thêm khách');
-      setForm(null);
-      load();
-    } catch (err) { setFormErr(err.message); }
-  }
-
   // Khóa / mở khóa tài khoản khách
-  async function toggleLock(c) {
-    if (!window.confirm(c.active ? `Khóa tài khoản của ${c.name}?` : `Mở khóa tài khoản của ${c.name}?`)) return;
-    try {
-      await api.put('/api/customers/' + c.id, { active: !c.active });
-      showToast(c.active ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản');
-      load();
-    } catch (err) { showToast(err.message, true); }
-  }
+  const toggleLock = (c) => api.put('/api/customers/' + c.id, { active: !c.active })
+    .then(() => { message.success(c.active ? 'Đã khóa tài khoản' : 'Đã mở khóa tài khoản'); load(); })
+    .catch(e => message.error(e.message));
 
   const activeCount = customers.filter(c => c.active).length;
-  const lockedCount = customers.length - activeCount;
   const shown = customers.filter(c => tab === 'ALL' || (tab === 'ACTIVE') === !!c.active);
-  const set = (field) => (e) => setForm({ ...form, [field]: e.target.value });
+  const current = customers.find(c => c.id === openId);
+
+  const columns = [
+    { title: 'Khách hàng', render: (c) => (
+      <Flex align="center" gap={10}>
+        <NameAvatar name={c.name}/>
+        <div><Typography.Text strong>{c.name}</Typography.Text><br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{c.phoneNumber}</Typography.Text></div>
+      </Flex>
+    ) },
+    { title: 'Email', dataIndex: 'email', ellipsis: true },
+    { title: 'Ngày sinh', dataIndex: 'dateOfBirth', width: 120, render: date },
+    { title: 'Trạng thái', dataIndex: 'active', width: 150, render: (on) => <Tag color={on ? 'success' : 'error'}>{on ? 'Đang hoạt động' : 'Đã khóa'}</Tag> }
+  ];
 
   return (
     <div className="page">
-      <PageHeader title="Khách hàng">
-        <button className="btn btn-primary" onClick={() => openForm(null)}><Icon name="plus" size={16} />Thêm khách</button>
+      <PageHeader title="Khách hàng" onRefresh={load}>
+        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên, SĐT hoặc email" />
+        <Button type="primary" icon={<Icon name="plus" />} onClick={() => setEditing({})}>Thêm khách</Button>
       </PageHeader>
 
-      {/* Ô thống kê */}
-
-      <div className="toolbar">
-        <Tabs value={tab} onChange={setTab} items={[
+      {/* Hai khung cao bằng nhau tới đáy màn hình: bảng khách | chi tiết khách đang chọn */}
+      <Flex gap={20} style={{ height: FULL }}>
+        <Card title={<Tabs value={tab} onChange={setTab} items={[
           { key: 'ALL', label: 'Tất cả', count: customers.length },
           { key: 'ACTIVE', label: 'Đang hoạt động', count: activeCount },
-          { key: 'LOCKED', label: 'Đã khóa', count: lockedCount }
-        ]} />
-        <span className="spacer" />
-        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên, SĐT hoặc email" />
-      </div>
+          { key: 'LOCKED', label: 'Đã khóa', count: customers.length - activeCount }
+        ]} />} style={{ flex: '1 1 560px', minWidth: 0, height: '100%', overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
+          <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
+            scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có khách nào khớp.' }}
+            rowClassName={(c) => (c.id === openId ? 'ant-table-row-selected' : '')}
+            onRow={(c) => ({ onClick: () => toggleDetail(c), style: { cursor: 'pointer' } })} />
+        </Card>
 
-      {/* Bảng khách, bấm 1 dòng để mở chi tiết ngay bên dưới */}
-      <div className="card tbl-wrap">
-        <table className="tbl qkh-tbl">
-          <thead><tr><th style={{ width: 28 }} /><th>Khách hàng</th><th>Email</th><th>Ngày sinh</th><th>Trạng thái</th></tr></thead>
-          <tbody>
-            {shown.map(c => [
-              <tr key={c.id} className="qkh-line" onClick={() => toggleDetail(c)}>
-                <td className="muted"><Icon name="next" size={14} style={openId === c.id ? { transform: 'rotate(90deg)' } : undefined} /></td>
-                <td>
-                  <div className="row">
-                    <span className="avatar">{initials(c.name)}</span>
-                    <div><div className="b">{c.name}</div><div className="xs muted">{c.phoneNumber}</div></div>
-                  </div>
-                </td>
-                <td className="ink2">{c.email}</td>
-                <td>{date(c.dateOfBirth)}</td>
-                <td><span className={'chip ' + (c.active ? 'chip-ok' : 'chip-bad')}>{c.active ? 'Đang hoạt động' : 'Đã khóa'}</span></td>
-              </tr>,
-              openId === c.id && (
-                <tr key={c.id + '-detail'}>
-                  <td colSpan={5} className="qkh-detail-cell">
-                    <CustomerDetail customer={c} detail={detail} onEdit={() => openForm(c)} onLock={() => toggleLock(c)} />
-                  </td>
-                </tr>
-              )
-            ])}
-          </tbody>
-        </table>
-        {loading && <Loading />}
-        {!loading && error && <ErrorBox text={error} />}
-        {!loading && !error && shown.length === 0 && <Empty text="Không có khách nào khớp." />}
-      </div>
+        <Card title="Chi tiết khách" style={{ flex: '0 1 400px', minWidth: 0, height: '100%', display: 'flex', flexDirection: 'column' }}
+          styles={{ body: { flex: 1, overflowY: 'auto' } }}>
+          {current
+            ? <CustomerDetail customer={current} detail={detail} onEdit={() => setEditing(current)} onLock={() => toggleLock(current)} />
+            : <Empty text="Bấm một khách trong bảng để xem đơn và địa chỉ." />}
+        </Card>
+      </Flex>
 
-      {/* Hộp thoại thêm / sửa khách */}
-      {form && (
-        <Modal title={form.id ? 'Sửa thông tin khách' : 'Thêm khách'} onClose={() => setForm(null)} footer={<>
-          <button type="button" className="btn" onClick={() => setForm(null)}>Hủy</button>
-          <button type="submit" form="qkh-form" className="btn btn-primary">Lưu</button>
-        </>}>
-          <form id="qkh-form" className="grid-form" onSubmit={save}>
-            <label><span className="lbl">Họ tên *</span><input className="in" value={form.name} onChange={set('name')} /></label>
-            <label><span className="lbl">Số điện thoại *</span><input className="in" type="tel" value={form.phoneNumber} onChange={set('phoneNumber')} /></label>
-            <label><span className="lbl">Email {!form.id && '*'}</span><input className="in" type="email" placeholder="ten@email.com" value={form.email} onChange={set('email')} /></label>
-            <label><span className="lbl">Ngày sinh</span><input className="in" type="date" value={form.dateOfBirth} onChange={set('dateOfBirth')} /></label>
-            <label><span className="lbl">{form.id ? 'Mật khẩu mới (để trống nếu giữ nguyên)' : 'Mật khẩu *'}</span>
-              <input className="in" type="password" autoComplete="new-password" value={form.password} onChange={set('password')} /></label>
-          </form>
-          <ErrorBox text={formErr} />
-        </Modal>
-      )}
-
-      {toast}
+      {editing && <CustomerModal customer={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load(); }} />}
     </div>
   );
 }
 
-// Phần chi tiết 1 khách: nút thao tác, số đơn, đã chi, đơn gần đây, địa chỉ
+// Chi tiết 1 khách: nút thao tác, số đơn, đã chi, đơn gần đây, địa chỉ
 function CustomerDetail({ customer, detail, onEdit, onLock }) {
   const base = useBase();   // '/admin' hoặc '/employee'
   const orders = detail?.orders || [];
   const spent = orders.filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+  const label = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
 
   return (
-    <div className="col qkh-detail">
-      <div className="row qkh-head">
-        <span className="avatar qkh-big-avatar">{initials(customer.name)}</span>
-        <div className="qkh-head-info">
-          <h3>{customer.name}</h3>
-          <div className="small muted row qkh-head"><span>{customer.phoneNumber}</span><span>{customer.email}</span></div>
+    <Flex vertical gap={16}>
+      <Flex align="center" gap={12}>
+        <NameAvatar size={48} name={customer.name} />
+        <div style={{ minWidth: 0 }}>
+          <Typography.Text strong style={{ fontSize: 16 }}>{customer.name}</Typography.Text><br />
+          {label(`${customer.phoneNumber}${customer.email ? ' · ' + customer.email : ''}`)}
         </div>
-        <Link to={base + '/tao-don'} className="btn btn-primary btn-sm">Tạo đơn cho khách</Link>
-        <button className="btn btn-sm" onClick={onEdit}><Icon name="edit" size={14} />Sửa</button>
-        <button className={'btn btn-sm' + (customer.active ? ' btn-danger' : '')} onClick={onLock}>
-          {customer.active ? 'Khóa' : 'Mở khóa'}
-        </button>
-      </div>
+      </Flex>
+      <Space wrap>
+        <Link to={base + '/tao-don'}><Button type="primary" size="small">Tạo đơn cho khách</Button></Link>
+        <Button size="small" icon={<Icon name="edit" size={14} />} onClick={onEdit}>Sửa</Button>
+        <Popconfirm title={customer.active ? `Khóa tài khoản của ${customer.name}?` : `Mở khóa tài khoản của ${customer.name}?`} onConfirm={onLock}>
+          <Button size="small" danger={customer.active}>{customer.active ? 'Khóa' : 'Mở khóa'}</Button>
+        </Popconfirm>
+      </Space>
 
       {!detail && <Loading />}
       <ErrorBox text={detail?.error} />
-      {detail && !detail.error && (
-        <div className="qkh-grid">
-          <div className="qkh-box"><span className="xs muted">Số đơn</span><strong>{orders.length}</strong></div>
-          <div className="qkh-box"><span className="xs muted">Đã chi</span><strong>{vnd(spent)}</strong></div>
+      {detail && !detail.error && <>
+        <Flex gap={12}>
+          <Card size="small" style={{ flex: 1 }}><Statistic title="Số đơn" value={orders.length} /></Card>
+          <Card size="small" style={{ flex: 1 }}><Statistic title="Đã chi" value={vnd(spent)} /></Card>
+        </Flex>
 
-          <div className="col qkh-wide">
-            <strong className="xs muted">Đơn gần đây</strong>
-            {orders.length === 0 && <span className="small muted">Khách chưa có đơn nào.</span>}
-            {[...orders].sort((a, b) => b.id - a.id).slice(0, 3).map(o => (
-              <Link key={o.id} to={base + '/don-hang/' + o.id} className="row small qkh-item">
-                <span className="mono xs muted">{orderCode(o.id)}</span>
-                <span className="b spacer">{o.items?.map(i => i.serviceName).join(', ')}</span>
-                <StatusChip status={o.status} />
-                <strong>{vnd(o.totalPrice)}</strong>
-              </Link>
-            ))}
-          </div>
-
-          <div className="col" style={{ gap: 6 }}>
-            <strong className="xs muted">Địa chỉ</strong>
-            {detail.addresses.length === 0 && <span className="small muted">Chưa có địa chỉ.</span>}
-            {detail.addresses.map(a => (
-              <div key={a.id} className="small qkh-item">
-                {a.address}{a.deliveryAreaName && <span className="muted">, {a.deliveryAreaName}</span>}
-                {a.isDefault && <> <span className="chip chip-blue">Mặc định</span></>}
-              </div>
-            ))}
-          </div>
+        <div>
+          {label('Đơn gần đây')}
+          <List size="small" locale={{ emptyText: 'Khách chưa có đơn nào.' }}
+            dataSource={[...orders].sort((a, b) => b.id - a.id).slice(0, 3)} renderItem={o => (
+              <List.Item>
+                <Link to={base + '/don-hang/' + o.id} style={{ color: 'inherit', width: '100%' }}>
+                  <Flex align="center" gap={8}>
+                    <span className="mono" style={{ fontSize: 12 }}>{orderCode(o.id)}</span>
+                    <Typography.Text ellipsis style={{ flex: 1 }}>{o.items?.map(i => i.serviceName).join(', ')}</Typography.Text>
+                    <StatusChip status={o.status} />
+                  </Flex>
+                  <Typography.Text strong>{vnd(o.totalPrice)}</Typography.Text>
+                </Link>
+              </List.Item>
+            )} />
         </div>
-      )}
-    </div>
+
+        <div>
+          {label('Địa chỉ')}
+          <List size="small" locale={{ emptyText: 'Chưa có địa chỉ.' }} dataSource={detail.addresses} renderItem={a => (
+            <List.Item>
+              <span>{a.address}{a.deliveryAreaName && <Typography.Text type="secondary">, {a.deliveryAreaName}</Typography.Text>}
+                {a.isDefault && <Tag color="blue" style={{ marginInlineStart: 6 }}>Mặc định</Tag>}</span>
+            </List.Item>
+          )} />
+        </div>
+      </>}
+    </Flex>
+  );
+}
+
+// Hộp thoại thêm / sửa khách: có id thì PUT, không thì POST
+function CustomerModal({ customer, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [form] = Form.useForm();
+  const isNew = !customer.id;
+
+  const save = async (v) => {
+    const body = { name: v.name, phoneNumber: v.phoneNumber, email: v.email || '', password: v.password || '', dateOfBirth: v.dateOfBirth ? v.dateOfBirth.format('YYYY-MM-DD') : null };
+    try {
+      await (isNew ? api.post('/api/customers', body) : api.put('/api/customers/' + customer.id, body));
+      message.success(isNew ? 'Đã thêm khách' : 'Đã lưu thông tin khách');
+      onSaved();
+    } catch (e) { message.error(e.message); }
+  };
+
+  return (
+    <Modal open title={isNew ? 'Thêm khách' : 'Sửa thông tin khách'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+      <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{
+        name: customer.name || '', phoneNumber: customer.phoneNumber || '', email: customer.email || '',
+        dateOfBirth: customer.dateOfBirth ? dayjs(customer.dateOfBirth) : null
+      }}>
+        <Flex gap={12}>
+          <Form.Item name="name" label="Họ tên" style={{ flex: 1 }} rules={[{ required: true, whitespace: true, message: 'Nhập họ tên' }]}><Input /></Form.Item>
+          <Form.Item name="phoneNumber" label="Số điện thoại" style={{ flex: 1 }} rules={[{ required: true, whitespace: true, message: 'Nhập số điện thoại' }]}><Input type="tel" /></Form.Item>
+        </Flex>
+        <Flex gap={12}>
+          <Form.Item name="email" label="Email" style={{ flex: 1 }} rules={[{ required: isNew, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }]}>
+            <Input placeholder="ten@email.com" />
+          </Form.Item>
+          <Form.Item name="dateOfBirth" label="Ngày sinh" style={{ flex: 1 }}><DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} /></Form.Item>
+        </Flex>
+        <Form.Item name="password" label={isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)'} style={{ marginBottom: 0 }}
+          rules={[{ required: isNew, message: 'Nhập mật khẩu' }]}>
+          <Input.Password autoComplete="new-password" />
+        </Form.Item>
+      </Form>
+    </Modal>
   );
 }

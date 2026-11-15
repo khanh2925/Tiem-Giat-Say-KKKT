@@ -1,22 +1,17 @@
+import { Tag } from 'antd';
 import { ORDER_STATUS, DELIVERY_STATUS, SUPPORT_STATUS, PAYMENT_STATUS } from '../../constants/status';
 import Icon from './Icon';
 
-// Nhãn trạng thái chuẩn WCAG AA: bắt buộc có cả chữ chú thích (Text label) và biểu tượng (Icon) đi kèm
-// Không dùng màu sắc làm tín hiệu duy nhất, hỗ trợ người mù màu hoặc nhìn lướt nhanh.
-export default function StatusChip({ status, type = 'order', label, icon, className = '' }) {
-  let s = ORDER_STATUS[status];
-  if (type === 'delivery') s = DELIVERY_STATUS[status] || s;
-  if (type === 'support') s = SUPPORT_STATUS[status] || s;
-  if (type === 'payment') s = PAYMENT_STATUS[status] || s;
+// Màu Ant Design cho từng nhóm trạng thái (cls trong constants/status.js)
+const COLOR = { 'st-pending': 'gold', 'st-process': 'blue', 'st-ready': 'purple', 'st-ship': 'cyan', 'st-done': 'green', 'st-fail': 'red', 'chip-gray': 'default' };
 
-  const displayLabel = label || s?.label || status;
-  const chipCls = s?.cls || 'chip-gray';
-  const iconName = icon || s?.icon || 'clock';
-
+// Nhãn trạng thái: luôn có cả icon và chữ, không dùng màu làm tín hiệu duy nhất
+export default function StatusChip({ status, type = 'order', label, icon }) {
+  const map = { order: ORDER_STATUS, delivery: DELIVERY_STATUS, support: SUPPORT_STATUS, payment: PAYMENT_STATUS }[type];
+  const s = map[status] || ORDER_STATUS[status];
   return (
-    <span className={`chip ${chipCls} ${className}`} role="status">
-      <Icon name={iconName} size={13} stroke={2.2} />
-      <span>{displayLabel}</span>
-    </span>
+    <Tag color={COLOR[s?.cls] || 'default'} icon={<Icon name={icon || s?.icon || 'clock'} size={13} />} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginInlineEnd: 0 }}>
+      {label || s?.label || status}
+    </Tag>
   );
 }

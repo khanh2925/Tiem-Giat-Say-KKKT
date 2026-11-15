@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
+import { App, Button, Card, Flex, Input, Tag, Typography, theme } from 'antd';
 import Icon from '../../components/common/Icon';
-import { SearchBox, Loading, Empty, ErrorBox, useToast, Stepper } from '../../components/common/ui';
+import { Tabs, Loading, Empty, ErrorBox, Stepper } from '../../components/common/ui';
 import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd, unit } from '../../utils/format';
 import ChiTietDichVu from './ChiTietDichVu';
 import './TrangChu.css';
+
+const { Text, Title } = Typography;
 
 // Điểm giống nghĩa (0..1) từ tìm kiếm AI -> nhãn mức phù hợp
 function matchLabel(score) {
@@ -19,6 +22,8 @@ export default function TrangChu() {
   const { user } = useAuth();
   const me = user?.roleName === 'CUSTOMER' ? user : null;
   const navigate = useNavigate();
+  const { message } = App.useApp();
+  const { token } = theme.useToken();
 
   const [services, setServices] = useState([]);
   const [cats, setCats] = useState([]);
@@ -32,7 +37,6 @@ export default function TrangChu() {
   const [openId, setOpenId] = useState(null);   // dịch vụ đang mở hộp chi tiết
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [toast, showToast] = useToast();
 
   // Tải dịch vụ, danh mục, khuyến mãi
   useEffect(() => {
@@ -52,7 +56,7 @@ export default function TrangChu() {
     if (me) api.get(`/api/carts/${me.id}`).then(setCart).catch(() => {});
   }, [me?.id]);
 
-  // Tìm theo nghĩa: GET /api/services/search?q=
+  // Tìm theo nghĩa: GET /api/services/search?q= (xóa ô tìm thì quay về danh mục)
   async function search(text) {
     const query = text.trim();
     setQ(text);
@@ -61,7 +65,7 @@ export default function TrangChu() {
     try {
       setResults(await api.get('/api/services/search?q=' + encodeURIComponent(query) + '&topK=9'));
     } catch {
-      showToast('Chưa tìm được, bạn thử lại sau nhé', true);
+      message.error('Chưa tìm được, bạn thử lại sau nhé');
     }
     setSearching(false);
   }
@@ -81,16 +85,16 @@ export default function TrangChu() {
       if (delta > 0) setCart(await api.post(base, { serviceId: s.id, quantity: 1 }));
       else if (line.quantity <= 1) { await api.del(`${base}/${line.id}`); setCart(await api.get(`/api/carts/${me.id}`)); }
       else setCart(await api.put(`${base}/${line.id}`, { serviceId: s.id, quantity: line.quantity - 1 }));
-      if (delta > 0 && !line) showToast('Đã thêm ' + s.name + ' vào giỏ');
+      if (delta > 0 && !line) message.success('Đã thêm ' + s.name + ' vào giỏ');
     } catch (e) {
-      showToast(e.message, true);
+      message.error(e.message);
     }
   }
 
   if (loading) return <Loading />;
   if (error) return <ErrorBox text={error} />;
 
-  // Chọn danh sách dịch vụ cần hiện + nhãn nhỏ trên mỗi thẻ
+  // Chọn danh sách dịch vụ cần hiện + nhãn mức phù hợp trên mỗi thẻ (khi tìm theo nghĩa)
   const byId = Object.fromEntries(services.map(s => [s.id, s]));
   let shown = [], tags = {};
   if (results) {
@@ -103,102 +107,86 @@ export default function TrangChu() {
     shown = services.filter(s => s.categoryId === cat);
   }
   const items = cart?.items || [];
+  const qtyOf = (id) => items.find(l => l.serviceId === id)?.quantity || 0;
+  // Tab danh mục (bỏ danh mục chưa có dịch vụ) + tab "Hay dùng"
+  const catTabs = [
+    { key: 'ALL', label: 'Tất cả', count: services.length },
+    ...cats.map(c => ({ key: c.id, label: c.name, count: services.filter(s => s.categoryId === c.id).length })).filter(c => c.count),
+    { key: 'REC', label: 'Hay dùng' }
+  ];
 
   return (
-    <div className="kh-page tc">
-      {/* 1. Đầu trang: chỉ ô tìm theo nghĩa (tên trang đã có trên menu) */}
-      <div className="tc-top">
-        <form className="tc-search" onSubmit={e => { e.preventDefault(); search(q); }}>
-          <SearchBox value={q} onChange={setQ} placeholder="Tả đồ cần giặt, vd: áo ố vàng" />
-          <button type="submit" className="btn btn-primary">Tìm</button>
-        </form>
+    <Flex vertical gap={20} className="tc">
+      {/* 1. Đầu trang: ô tìm theo nghĩa (tên trang đã có trên menu) */}
+      <Flex gap={8} wrap>
+        <Input.Search className="tc-search" allowClear enterButton="Tìm" loading={searching} placeholder="Tả đồ cần giặt, vd: áo ố vàng"
+          value={q} onChange={e => setQ(e.target.value)} onSearch={search} aria-label="Tìm dịch vụ" />
         {/* Khách chưa đăng nhập mới cần tra đơn bằng SĐT; đã đăng nhập thì có "Đơn của tôi" */}
-        {!me && <Link to="/tra-cuu-don" className="btn btn-secondary"><Icon name="search" size={16} />Tra cứu đơn</Link>}
+        {!me && <Button icon={<Icon name="search" size={16} />} onClick={() => navigate('/tra-cuu-don')}>Tra cứu đơn</Button>}
         {/* Máy tính đã có "Đặt lịch lấy đồ" trên menu, nút này chỉ hiện trên điện thoại */}
-        <Link to="/dat-lich" className="btn btn-primary tc-book"><Icon name="clock" size={16} />Đặt lịch lấy đồ</Link>
-      </div>
+        <Button type="primary" className="tc-book" icon={<Icon name="clock" size={16} />} onClick={() => navigate('/dat-lich')}>Đặt lịch lấy đồ</Button>
+      </Flex>
 
-      {/* 2. Danh mục + lưới dịch vụ */}
-      <section className="kh-stack" aria-label="Dịch vụ và bảng giá">
-        {results || searching ? (
-          <div className="tc-head">
-            <h2>{searching ? 'Đang tìm…' : `Kết quả cho “${q.trim()}”`}</h2>
-            {!searching && <span className="muted">{shown.length} dịch vụ</span>}
-            <button type="button" className="btn btn-sm" onClick={() => search('')}>Xóa tìm kiếm</button>
-          </div>
-        ) : (
-          <nav className="tc-cats" aria-label="Loại dịch vụ">
-            {[{ id: 'ALL', name: 'Tất cả', n: services.length }, ...cats, { id: 'REC', name: 'Hay dùng' }].map(c => {
-              const n = c.id === 'REC' ? null : (c.n ?? services.filter(s => s.categoryId === c.id).length);
-              if (n === 0) return null;
-              return (
-                <button key={c.id} type="button" className={'tab' + (cat === c.id ? ' on' : '')} aria-pressed={cat === c.id}
-                  onClick={() => setCat(c.id)}>
-                  {c.name}
-                  {n !== null && <span className="tab-count">{n}</span>}
-                </button>
-              );
-            })}
-          </nav>
-        )}
+      {/* 2. Danh mục (hoặc đầu kết quả tìm) + lưới dịch vụ */}
+      {results || searching ? (
+        <Flex align="center" gap={12} wrap>
+          <Title level={4} style={{ margin: 0 }}>{searching ? 'Đang tìm…' : `Kết quả cho “${q.trim()}”`}</Title>
+          {!searching && <Text type="secondary">{shown.length} dịch vụ</Text>}
+          <Button size="small" onClick={() => search('')}>Xóa tìm kiếm</Button>
+        </Flex>
+      ) : (
+        <div className="tc-cats"><Tabs items={catTabs} value={cat} onChange={setCat} /></div>
+      )}
 
-        {/* Tab "Hay dùng" chờ số liệu thì hiện đang tải, đừng báo "chưa có dịch vụ" */}
-        {!results && cat === 'REC' && !rec && <Loading />}
+      {/* Tab "Hay dùng" chờ số liệu thì hiện đang tải, đừng báo "chưa có dịch vụ" */}
+      {!results && cat === 'REC' && !rec && <Loading />}
+      {shown.length === 0 && !searching && (results || cat !== 'REC' || rec) && (
+        <Card><Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} /></Card>
+      )}
 
-        {shown.length === 0 && !searching && (results || cat !== 'REC' || rec) && (
-          <div className="card">
-            <Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} />
-          </div>
-        )}
-
-        <div className="tc-grid">
-          {shown.map(s => {
-            const qty = items.find(l => l.serviceId === s.id)?.quantity || 0;
-            const tag = tags[s.id];
-            return (
-              <div key={s.id} className={'tc-tile' + (qty ? ' pick' : '')}>
-                <button type="button" className="tc-tile-view" onClick={() => openDetail(s)} aria-haspopup="dialog">
-                  <img src={s.imageUrl} alt="" />
-                  <span className="b">{s.name}</span>
-                  <span className="small muted">{s.categoryName}</span>
-                  {tag && <span className="chip chip-vio">{tag}</span>}
-                </button>
-                <div className="tc-tile-foot">
-                  <span className="tc-price">{vnd(s.price)}<span className="small muted">/{unit(s.unit)}</span></span>
-                  {qty ? (
-                    <Stepper value={qty} min={0} onChange={v => changeQty(s, v - qty)} />
-                  ) : (
-                    <button type="button" className="btn btn-sm" onClick={() => changeQty(s, 1)} aria-label={'Thêm ' + s.name}>
-                      <Icon name="plus" size={14} />Thêm
-                    </button>
-                  )}
-                </div>
+      <div className="tc-grid">
+        {shown.map(s => {
+          const qty = qtyOf(s.id);
+          return (
+            <Card key={s.id} hoverable size="small" className="tc-tile" style={qty ? { borderColor: token.colorPrimary } : undefined}>
+              <div className="tc-tile-view" role="button" tabIndex={0} aria-haspopup="dialog"
+                onClick={() => openDetail(s)} onKeyDown={e => e.key === 'Enter' && openDetail(s)}>
+                <img src={s.imageUrl} alt="" />
+                <Flex vertical gap={2} align="flex-start">
+                  <Text strong>{s.name}</Text>
+                  <Text type="secondary" style={{ fontSize: 12.5 }}>{s.categoryName}</Text>
+                  {tags[s.id] && <Tag color="purple" bordered={false}>{tags[s.id]}</Tag>}
+                </Flex>
               </div>
-            );
-          })}
-        </div>
-      </section>
+              <div className="tc-tile-foot">
+                <span><b className="tc-price">{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
+                {qty ? <Stepper value={qty} min={0} onChange={v => changeQty(s, v - qty)} />
+                  : <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => changeQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
+              </div>
+            </Card>
+          );
+        })}
+      </div>
 
       {/* 3. Thanh giỏ dính dưới đáy, chỉ hiện khi giỏ có đồ */}
       {items.length > 0 && (
-        <div className="tc-cartbar" role="region" aria-label="Giỏ của bạn">
-          <span className="kh-grow">
-            <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
-            <span className="xs muted">
-              {promos[0] ? `Đơn từ ${promos[0].kg} kg giảm ${promos[0].discount}%, chọn ở bước đặt lịch` : 'Giá tạm tính, chưa gồm phí giao nhận'}
-            </span>
-          </span>
-          <Link to="/gio-hang" className="btn">Xem giỏ</Link>
-          <Link to="/dat-lich" className="btn btn-action">Chọn lịch lấy đồ</Link>
-        </div>
+        <Card size="small" className="tc-cartbar" role="region" aria-label="Giỏ của bạn">
+          <Flex align="center" gap={10}>
+            <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+              <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
+              <Text type="secondary" className="tc-hint" style={{ fontSize: 12 }}>
+                {promos[0] ? `Đơn từ ${promos[0].kg} kg giảm ${promos[0].discount}%, chọn ở bước đặt lịch` : 'Giá tạm tính, chưa gồm phí giao nhận'}
+              </Text>
+            </Flex>
+            <Button className="tc-hint" onClick={() => navigate('/gio-hang')}>Xem giỏ</Button>
+            <Button type="primary" className="btn-action" onClick={() => navigate('/dat-lich')}>Chọn lịch lấy đồ</Button>
+          </Flex>
+        </Card>
       )}
 
       {byId[openId] && (
-        <ChiTietDichVu service={byId[openId]} qty={items.find(l => l.serviceId === openId)?.quantity || 0}
-          onChange={d => changeQty(byId[openId], d)} onClose={() => setOpenId(null)} />
+        <ChiTietDichVu service={byId[openId]} qty={qtyOf(openId)} onChange={d => changeQty(byId[openId], d)} onClose={() => setOpenId(null)} />
       )}
-
-      {toast}
-    </div>
+    </Flex>
   );
 }

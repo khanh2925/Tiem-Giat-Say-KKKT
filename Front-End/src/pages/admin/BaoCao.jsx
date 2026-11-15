@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
+import { Card, Col, Flex, Progress, Row, Table, Typography } from 'antd';
 import { api } from '../../services/api';
-import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, Loading, Empty, ErrorBox, StatCard } from '../../components/common/ui';
+import StatusChip from '../../components/common/StatusChip';
 import { ORDER_STATUS } from '../../constants/status';
 import { vnd, date } from '../../utils/format';
-import './BaoCao.css';
 
 // Ngày dạng yyyy-mm-dd theo giờ máy (sv-SE in ngày đúng dạng này)
 const isoDay = (d) => d.toLocaleDateString('sv-SE');
@@ -15,30 +15,30 @@ const RANGES = [
   { key: 'd30', label: '30 ngày qua', back: 29 },
   { key: 'month', label: 'Tháng này', back: null }
 ];
+// Khung biểu đồ: kéo tới đáy màn hình, trừ hàng ô số liệu phía trên
+const CHART = { height: 'calc(100dvh - 276px)', minHeight: 260, display: 'flex', flexDirection: 'column' };
+const CHART_BODY = { body: { flex: 1, overflowY: 'auto' } };
 
-// Màn báo cáo: số liệu tổng, đơn theo trạng thái, dịch vụ doanh thu cao
+// Báo cáo: số liệu tổng, đơn theo trạng thái, dịch vụ dùng nhiều, lượt của shipper
 export default function BaoCao() {
   const [range, setRange] = useState('d7');
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
 
   // Gọi API mỗi khi đổi khoảng thời gian
-  useEffect(() => {
+  const load = () => {
     const today = new Date();
     const back = RANGES.find(r => r.key === range).back;
     const from = back === null ? new Date(today.getFullYear(), today.getMonth(), 1) : new Date(today.getTime() - back * 86400000);
-    setReport(null);
-    api.get(`/api/reports/summary?from=${isoDay(from)}&to=${isoDay(today)}`)
+    return api.get(`/api/reports/summary?from=${isoDay(from)}&to=${isoDay(today)}`)
       .then(data => { setReport(data); setError(''); })
       .catch(e => setError(e.message));
-  }, [range]);
+  };
+  useEffect(() => { setReport(null); load(); }, [range]);
 
   return (
     <div className="page">
-      <PageHeader
-        title="Báo cáo kinh doanh"
-        sub={report && `${date(report.from)} – ${date(report.to)}`}
-      >
+      <PageHeader title="Báo cáo kinh doanh" sub={report && `${date(report.from)} – ${date(report.to)}`} onRefresh={load}>
         <Tabs items={RANGES} value={range} onChange={setRange} />
       </PageHeader>
 
@@ -59,101 +59,53 @@ function ReportBody({ report }) {
   const maxService = Math.max(1, ...services.map(([, v]) => v));
   const shippers = report.shipperDeliverySummaries || [];
 
+  // Một dòng thanh ngang: nhãn bên trái, thanh tỉ lệ, số bên phải
+  const bar = (key, label, n, max, color, unit = '') => (
+    <Flex key={key} vertical gap={2}>
+      <Flex justify="space-between" align="center">{label}<Typography.Text strong>{n}{unit}</Typography.Text></Flex>
+      <Progress percent={n * 100 / max} showInfo={false} strokeColor={color} style={{ margin: 0 }} />
+    </Flex>
+  );
+
   return (
     <>
-      {/* 4 ô chỉ số sống còn (Scale & Proportion - Font số 32px đậm nét) */}
-      <section className="bc-kpis">
-        <StatCard
-          label="Tổng doanh thu"
-          figure={vnd(report.revenue)}
-          sub={`Tiền đã thu từ ${report.paidOrders} đơn`}
-          icon="card"
-          variant="primary"
-        />
-        <StatCard
-          label="Tổng số đơn giặt"
-          figure={report.totalOrders}
-          sub={`${report.completedOrders} đơn đã hoàn tất`}
-          icon="orders"
-        />
-        <StatCard
-          label="Giá trị TB / đơn"
-          figure={vnd(avgOrder)}
-          sub="Tính trên các đơn đã thu tiền"
-          icon="chart"
-        />
-        <StatCard
-          label="Khách hàng sử dụng"
-          figure={report.servedCustomers}
-          sub={`Có đơn trong khoảng · ${report.totalCustomers} tài khoản`}
-          icon="users"
-        />
-      </section>
+      {/* 4 ô chỉ số chính */}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng doanh thu" figure={vnd(report.revenue)} sub={`Tiền đã thu từ ${report.paidOrders} đơn`} icon="card" variant="primary" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng số đơn giặt" figure={report.totalOrders} sub={`${report.completedOrders} đơn đã hoàn tất`} icon="orders" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Giá trị TB / đơn" figure={vnd(avgOrder)} sub="Tính trên các đơn đã thu tiền" icon="chart" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Khách hàng sử dụng" figure={report.servedCustomers} sub={`Có đơn trong khoảng · ${report.totalCustomers} tài khoản`} icon="users" /></Col>
+      </Row>
 
-      <div className="bc-charts">
-        {/* Biểu đồ cột: số đơn theo từng trạng thái */}
-        <section className="card card-pad col bc-chart" style={{ flex: '3 1 440px' }}>
-          <div className="row">
-            <Icon name="chart" size={18} />
-            <h3 className="section-title">Phân bố đơn hàng theo trạng thái</h3>
-          </div>
+      {/* Các khung cao bằng nhau tới đáy màn hình */}
+      <Flex gap={20} wrap>
+        <Card title="Đơn theo trạng thái" style={{ ...CHART, flex: '3 1 380px' }} styles={CHART_BODY}>
           {statuses.length === 0 ? <Empty text="Chưa có đơn trong khoảng này." /> : (
-            <div role="img" aria-label="Biểu đồ số đơn theo trạng thái" className="bc-cols" style={{ gridTemplateColumns: `repeat(${statuses.length}, minmax(0, 1fr))` }}>
-              {statuses.map(([key, n]) => (
-                <div key={key} className="col bc-colwrap">
-                  <span className="xs b" style={{ color: 'var(--ink)' }}>{n}</span>
-                  <div className="bc-bar-track">
-                    <span className="bc-col" style={{ height: (n * 100 / maxStatus) + '%', background: barColor(key) }} />
-                  </div>
-                  <span className="xs bc-col-label">{ORDER_STATUS[key]?.label || key}</span>
-                </div>
-              ))}
-            </div>
+            <Flex vertical gap={12}>
+              {statuses.map(([key, n]) => bar(key, <StatusChip status={key} />, n, maxStatus, ORDER_STATUS[key] ? `var(--${ORDER_STATUS[key].cls}-ink)` : undefined))}
+            </Flex>
           )}
-        </section>
+        </Card>
 
-        {/* Dịch vụ được dùng nhiều nhất */}
-        <section className="card card-pad col bc-chart" style={{ flex: '2 1 340px' }}>
-          <div className="row">
-            <Icon name="star" size={18} />
-            <h3 className="section-title">Dịch vụ dùng nhiều nhất</h3>
-          </div>
-          {services.length === 0 && <Empty text="Chưa có số liệu." />}
-          <div className="col" style={{ gap: 14, marginTop: 4 }}>
-            {services.map(([name, value]) => (
-              <div key={name} className="col" style={{ gap: 6 }}>
-                <div className="row small bc-line">
-                  <strong className="b">{name}</strong>
-                  <strong className="small">{value} đơn</strong>
-                </div>
-                <div className="bc-track">
-                  <div className="bc-fill" style={{ width: (value * 100 / maxService) + '%' }} />
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+        <Card title="Dịch vụ dùng nhiều nhất" style={{ ...CHART, flex: '2 1 320px' }} styles={CHART_BODY}>
+          {services.length === 0 ? <Empty text="Chưa có số liệu." /> : (
+            <Flex vertical gap={12}>
+              {services.map(([name, value]) => bar(name, <Typography.Text strong ellipsis>{name}</Typography.Text>, value, maxService, undefined, ' đơn'))}
+            </Flex>
+          )}
+        </Card>
 
-      {/* Số đơn mỗi shipper đã lấy / giao trong khoảng thời gian */}
-      {shippers.length > 0 && (
-        <section className="card tbl-wrap">
-          <table className="tbl">
-            <thead><tr><th>Shipper</th><th className="num">Đơn đã lấy</th><th className="num">Đơn đã giao</th></tr></thead>
-            <tbody>
-              {shippers.map(s => (
-                <tr key={s.shipperId}><td className="b">{s.shipperName}</td><td className="num">{s.pickedUpOrders}</td><td className="num">{s.deliveredOrders}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
-      )}
+        {/* Số đơn mỗi shipper đã lấy / giao trong khoảng thời gian */}
+        {shippers.length > 0 && (
+          <Card title="Shipper" style={{ ...CHART, flex: '2 1 320px', overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
+            <Table rowKey="shipperId" size="small" pagination={false} dataSource={shippers} scroll={{ y: 'calc(100dvh - 374px)' }} columns={[
+              { title: 'Shipper', dataIndex: 'shipperName', render: (n) => <Typography.Text strong>{n}</Typography.Text> },
+              { title: 'Đã lấy', dataIndex: 'pickedUpOrders', align: 'right', width: 90 },
+              { title: 'Đã giao', dataIndex: 'deliveredOrders', align: 'right', width: 90 }
+            ]} />
+          </Card>
+        )}
+      </Flex>
     </>
   );
-}
-
-// Màu cột lấy theo màu chuẩn của hệ thống trạng thái
-function barColor(status) {
-  const cls = ORDER_STATUS[status]?.cls;
-  return cls ? `var(--${cls}-ink)` : 'var(--brand)';
 }
