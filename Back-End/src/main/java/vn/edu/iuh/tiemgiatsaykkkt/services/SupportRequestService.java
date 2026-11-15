@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.SupportRequestRequest;
@@ -21,20 +22,13 @@ import java.util.List;
 
 // Yêu cầu hỗ trợ: khách gửi, nhân viên phản hồi và đổi trạng thái
 @Service
+@RequiredArgsConstructor
 public class SupportRequestService {
 
     private final SupportRequestRepository repository;
     private final CustomerRepository customerRepository;
     private final EmployeeRepository employeeRepository;
     private final OrderRepository orderRepository;
-
-    public SupportRequestService(SupportRequestRepository repository, CustomerRepository customerRepository,
-                                 EmployeeRepository employeeRepository, OrderRepository orderRepository) {
-        this.repository = repository;
-        this.customerRepository = customerRepository;
-        this.employeeRepository = employeeRepository;
-        this.orderRepository = orderRepository;
-    }
 
     // status null -> lấy tất cả
     @Transactional(readOnly = true)

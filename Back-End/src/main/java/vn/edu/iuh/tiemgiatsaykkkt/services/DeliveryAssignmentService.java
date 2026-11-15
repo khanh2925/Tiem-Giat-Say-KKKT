@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CreateAssignmentRequest;
@@ -24,6 +25,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class DeliveryAssignmentService {
 
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
@@ -34,26 +36,6 @@ public class DeliveryAssignmentService {
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
-
-    public DeliveryAssignmentService(
-            DeliveryAssignmentRepository deliveryAssignmentRepository,
-            DeliveryImageRepository deliveryImageRepository,
-            OrderRepository orderRepository,
-            EmployeeRepository employeeRepository,
-            DeliverySessionRepository deliverySessionRepository,
-            DeliveryAreaRepository deliveryAreaRepository,
-            PaymentRepository paymentRepository,
-            PaymentMethodRepository paymentMethodRepository
-    ) {
-        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
-        this.deliveryImageRepository = deliveryImageRepository;
-        this.orderRepository = orderRepository;
-        this.employeeRepository = employeeRepository;
-        this.deliverySessionRepository = deliverySessionRepository;
-        this.deliveryAreaRepository = deliveryAreaRepository;
-        this.paymentRepository = paymentRepository;
-        this.paymentMethodRepository = paymentMethodRepository;
-    }
 
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
         List<DeliveryAssignment> list = deliveryAssignmentRepository.findTasks(staffId, date, sessionId, assignmentType, status);

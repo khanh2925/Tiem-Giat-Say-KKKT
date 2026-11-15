@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -21,15 +22,11 @@ import java.util.List;
 //   POST /api/services, PUT /api/services/{id}, PUT /api/services/{id}/toggle-active
 @RestController
 @RequestMapping("/api/services")
+@RequiredArgsConstructor
 public class ServiceController {
 
     private final ServiceRepository serviceRepository;
     private final ServiceCategoryRepository categoryRepository;
-
-    public ServiceController(ServiceRepository serviceRepository, ServiceCategoryRepository categoryRepository) {
-        this.serviceRepository = serviceRepository;
-        this.categoryRepository = categoryRepository;
-    }
 
     @GetMapping
     public List<ServiceResponse> getAll(@RequestParam(required = false) Long categoryId,
@@ -50,25 +47,17 @@ public class ServiceController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ServiceResponse> getById(@PathVariable Long id) {
-        vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = serviceRepository.findById(id).orElse(null);
-        if (s == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(toResponse(s));
+        return ResponseEntity.of(serviceRepository.findById(id).map(ServiceController::toResponse));
     }
 
     // POST /api/services : thêm dịch vụ mới
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ServiceRequest request) {
-        try {
-            vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
-            applyRequest(s, request);
-            // Không gửi isActive thì mặc định đang bán
-            s.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
-            return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(serviceRepository.save(s)));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        applyRequest(s, request);
+        // Không gửi isActive thì mặc định đang bán
+        s.setIsActive(request.getIsActive() != null ? request.getIsActive() : true);
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(serviceRepository.save(s)));
     }
 
     // PUT /api/services/1 : sửa dịch vụ
@@ -78,15 +67,11 @@ public class ServiceController {
         if (s == null) {
             return ResponseEntity.notFound().build();
         }
-        try {
-            applyRequest(s, request);
-            if (request.getIsActive() != null) {
-                s.setIsActive(request.getIsActive());
-            }
-            return ResponseEntity.ok(toResponse(serviceRepository.save(s)));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
+        applyRequest(s, request);
+        if (request.getIsActive() != null) {
+            s.setIsActive(request.getIsActive());
         }
+        return ResponseEntity.ok(toResponse(serviceRepository.save(s)));
     }
 
     // PUT /api/services/1/toggle-active : bật / tắt bán dịch vụ

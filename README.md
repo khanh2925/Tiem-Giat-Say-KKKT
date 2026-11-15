@@ -14,7 +14,7 @@ Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nh�
 4. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
 5. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
 6. Hibernate tự tạo bảng. Sau đó chạy `database/sample-data/sample_data.sql` trong HeidiSQL để có dữ liệu mẫu.
-7. Kiểm tra: mở `http://localhost:8080/api/test`.
+7. Kiểm tra: mở `http://localhost:8080/api`.
 
 ## Chạy Front-End
 
@@ -52,6 +52,12 @@ vn.edu.iuh.tiemgiatsaykkkt
 ```
 
 Mẫu để làm theo: `ServiceCategory` (CRUD đơn giản) và `Order` (có DTO, nghiệp vụ, transaction).
+
+Viết code Back-End gọn, giống nhau:
+- DTO / entity: chỉ khai báo field, thêm `@Getter @Setter` (Lombok), không viết getter/setter tay.
+- Controller / service: field `private final`, thêm `@RequiredArgsConstructor`, không viết constructor gán tay.
+- Lỗi: service `throw new IllegalArgumentException("câu tiếng Việt")` → 400; `ResourceNotFoundException` → 404. Mọi lỗi do `exceptions/GlobalExceptionHandler` xử lý, controller không `try/catch`.
+- Tìm theo id, không có thì 404: `return ResponseEntity.of(Optional.ofNullable(service.findById(id)));`
 
 ## Tài khoản mẫu
 

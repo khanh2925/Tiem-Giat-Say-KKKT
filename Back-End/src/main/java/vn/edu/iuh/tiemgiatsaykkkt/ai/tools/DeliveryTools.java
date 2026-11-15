@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.tools;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -16,15 +17,11 @@ import java.util.List;
  * Số liệu lấy thẳng từ bảng delivery_area và promotion, bot không tự đoán phí hay mã.
  */
 @Component
+@RequiredArgsConstructor
 public class DeliveryTools {
 
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PromotionRepository promotionRepository;
-
-    public DeliveryTools(DeliveryAreaRepository deliveryAreaRepository, PromotionRepository promotionRepository) {
-        this.deliveryAreaRepository = deliveryAreaRepository;
-        this.promotionRepository = promotionRepository;
-    }
 
     @Tool(description = "Tra phí giao nhận theo phường. Trả về phí mỗi lượt (lấy đồ 1 lượt, giao đồ 1 lượt) của phường khách hỏi, hoặc danh sách các phường tiệm có giao nếu không tìm thấy.")
     public String phiShip(@ToolParam(description = "Tên phường hoặc khu vực khách hỏi, ví dụ 'Phường 3' hoặc 'Gò Vấp'") String tenPhuong) {

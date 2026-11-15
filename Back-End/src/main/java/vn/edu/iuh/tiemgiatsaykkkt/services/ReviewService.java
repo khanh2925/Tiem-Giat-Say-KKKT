@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
@@ -21,18 +22,12 @@ import java.util.Set;
 
 // Đánh giá đơn hàng: khách chỉ đánh giá đơn đã hoàn thành của chính mình, mỗi đơn 1 lần
 @Service
+@RequiredArgsConstructor
 public class ReviewService {
 
     private final ReviewRepository reviewRepository;
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
-
-    public ReviewService(ReviewRepository reviewRepository, OrderRepository orderRepository,
-                         CustomerRepository customerRepository) {
-        this.reviewRepository = reviewRepository;
-        this.orderRepository = orderRepository;
-        this.customerRepository = customerRepository;
-    }
 
     @Transactional(readOnly = true)
     public List<ReviewResponse> findAll() {

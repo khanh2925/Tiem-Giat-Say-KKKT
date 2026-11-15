@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.rag;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.ApplicationArguments;
@@ -25,15 +26,11 @@ import java.util.UUID;
  * và dán vào prompt, Gemini trả lời theo đó thay vì bịa.
  */
 @Component
+@RequiredArgsConstructor
 public class RuleVectorLoader implements ApplicationRunner {
 
     private final VectorStore vectorStore;
     private final JdbcTemplate jdbcTemplate;
-
-    public RuleVectorLoader(VectorStore vectorStore, JdbcTemplate jdbcTemplate) {
-        this.vectorStore = vectorStore;
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     @Override
     public void run(ApplicationArguments args) throws Exception {

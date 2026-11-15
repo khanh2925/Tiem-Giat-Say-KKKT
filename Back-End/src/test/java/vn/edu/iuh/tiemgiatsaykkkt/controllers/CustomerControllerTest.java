@@ -3,6 +3,7 @@ package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.GlobalExceptionHandler;
 import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.services.CustomerService;
 
@@ -19,7 +20,7 @@ class CustomerControllerTest {
         when(service.addresses(999L))
                 .thenThrow(new ResourceNotFoundException("Không tìm thấy khách hàng id = 999"));
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(new CustomerController(service))
-                .setControllerAdvice(new ApiExceptionHandler())
+                .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
 
         mockMvc.perform(get("/api/customers/999/addresses"))

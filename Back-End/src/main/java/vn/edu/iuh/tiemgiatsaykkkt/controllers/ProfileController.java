@@ -1,15 +1,17 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class ProfileController {
     private final AccountService service;
-    public ProfileController(AccountService service) { this.service = service; }
 
     // GET /api/users: lấy danh sách tất cả tài khoản
     @GetMapping
@@ -18,15 +20,10 @@ public class ProfileController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> get(@PathVariable Long id) { var result = service.findById(id); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result); }
+    public ResponseEntity<?> get(@PathVariable Long id) { return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
 
     @PutMapping("/{id}/profile")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
-        try {
-            var result = service.updateProfile(id, request);
-            return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.of(Optional.ofNullable(service.updateProfile(id, request)));
     }
 }

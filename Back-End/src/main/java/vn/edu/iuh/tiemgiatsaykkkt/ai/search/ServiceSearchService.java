@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
@@ -16,15 +17,11 @@ import java.util.List;
  * trả về 5 dịch vụ gần nghĩa nhất kèm điểm giống (score 0..1).
  */
 @Service
+@RequiredArgsConstructor
 public class ServiceSearchService {
 
     private final VectorStore vectorStore;
     private final ServiceRepository serviceRepository;
-
-    public ServiceSearchService(VectorStore vectorStore, ServiceRepository serviceRepository) {
-        this.vectorStore = vectorStore;
-        this.serviceRepository = serviceRepository;
-    }
 
     public List<ServiceSearchResponse> search(String q, int topK) {
         SearchRequest request = SearchRequest.builder()

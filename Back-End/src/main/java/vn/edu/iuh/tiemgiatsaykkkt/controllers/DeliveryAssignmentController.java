@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -19,13 +20,10 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/delivery-assignments")
 @CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class DeliveryAssignmentController {
 
     private final DeliveryAssignmentService deliveryAssignmentService;
-
-    public DeliveryAssignmentController(DeliveryAssignmentService deliveryAssignmentService) {
-        this.deliveryAssignmentService = deliveryAssignmentService;
-    }
 
     /**
      * Lấy danh sách nhiệm vụ lấy/giao của shipper

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReportSummaryResponse;
@@ -27,21 +28,12 @@ import java.util.Objects;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class ReportService {
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
     private final PaymentRepository paymentRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
-
-    public ReportService(OrderRepository orderRepository,
-                         CustomerRepository customerRepository,
-                         PaymentRepository paymentRepository,
-                         DeliveryAssignmentRepository deliveryAssignmentRepository) {
-        this.orderRepository = orderRepository;
-        this.customerRepository = customerRepository;
-        this.paymentRepository = paymentRepository;
-        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
-    }
 
     @Transactional(readOnly = true)
     public ReportSummaryResponse summary(LocalDate from, LocalDate to) {

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,14 +11,12 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class ServiceCategoryService {
 
     private final ServiceCategoryRepository repository;
 
     // Spring tự truyền repository vào (Dependency Injection qua constructor)
-    public ServiceCategoryService(ServiceCategoryRepository repository) {
-        this.repository = repository;
-    }
 
     public List<ServiceCategory> findAll() {
         return repository.findAll();

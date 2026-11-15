@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -10,13 +11,10 @@ import java.util.List;
 import java.util.Objects;
 
 @Service
+@RequiredArgsConstructor
 public class PaymentMethodService {
 
     private final PaymentMethodRepository repository;
-
-    public PaymentMethodService(PaymentMethodRepository repository) {
-        this.repository = repository;
-    }
 
     public List<PaymentMethod> findAll() {
         return repository.findAll();

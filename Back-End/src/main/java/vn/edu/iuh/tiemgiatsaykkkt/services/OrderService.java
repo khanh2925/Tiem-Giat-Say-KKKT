@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderImageRequest;
@@ -32,6 +33,7 @@ import java.util.Map;
 import java.util.Set;
 
 @Service
+@RequiredArgsConstructor
 public class OrderService {
 
     private final OrderRepository orderRepository;
@@ -46,32 +48,6 @@ public class OrderService {
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final DeliverySessionRepository deliverySessionRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
-
-    public OrderService(OrderRepository orderRepository,
-                        OrderDetailRepository orderDetailRepository,
-                        OrderImageRepository orderImageRepository,
-                        PaymentRepository paymentRepository,
-                        ServiceRepository serviceRepository,
-                        CustomerRepository customerRepository,
-                        EmployeeRepository employeeRepository,
-                        DeliveryAreaRepository deliveryAreaRepository,
-                        PromotionRepository promotionRepository,
-                        DeliveryAssignmentRepository deliveryAssignmentRepository,
-                        DeliverySessionRepository deliverySessionRepository,
-                        UserEventService userEventService) {
-        this.orderRepository = orderRepository;
-        this.orderDetailRepository = orderDetailRepository;
-        this.orderImageRepository = orderImageRepository;
-        this.paymentRepository = paymentRepository;
-        this.serviceRepository = serviceRepository;
-        this.customerRepository = customerRepository;
-        this.employeeRepository = employeeRepository;
-        this.deliveryAreaRepository = deliveryAreaRepository;
-        this.promotionRepository = promotionRepository;
-        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
-        this.deliverySessionRepository = deliverySessionRepository;
-        this.userEventService = userEventService;
-    }
 
     // ===================== XEM ĐƠN =====================
     // readOnly transaction: toResponse() đọc orderDetails, images (lazy). Chatbot gọi các hàm này từ luồng riêng,
