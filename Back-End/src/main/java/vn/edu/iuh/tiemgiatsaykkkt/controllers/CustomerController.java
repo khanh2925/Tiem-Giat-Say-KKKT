@@ -8,19 +8,21 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.AddressRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CustomerRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.CustomerService;
 import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 @RestController
 @RequestMapping("/api/customers")
 @RequiredArgsConstructor
 public class CustomerController {
     private final CustomerService service;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     @GetMapping public Object getAll(@RequestParam(required = false) String keyword) { return service.findAll(keyword); }
-    @GetMapping("/{id}") public ResponseEntity<?> get(@PathVariable Long id) { return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
+    @GetMapping("/{id}") public ResponseEntity<?> get(@PathVariable Long id) { me.checkCustomer(id); return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
     @PostMapping public ResponseEntity<?> create(@RequestBody CustomerRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request)); }
     @PutMapping("/{id}") public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CustomerRequest request) { return ResponseEntity.of(Optional.ofNullable(service.update(id, request))); }
     @DeleteMapping("/{id}") public ResponseEntity<Void> delete(@PathVariable Long id) { return service.deactivate(id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
-    @GetMapping("/{id}/addresses") public Object addresses(@PathVariable Long id) { return service.addresses(id); }
-    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); }
-    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @GetMapping("/{id}/addresses") public Object addresses(@PathVariable Long id) { me.checkCustomer(id); return service.addresses(id); }
+    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { me.checkCustomer(id); return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); }
+    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { me.checkCustomer(id); return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
 }

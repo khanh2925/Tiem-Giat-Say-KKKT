@@ -8,6 +8,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.services.ReviewService;
 import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.List;
 
@@ -17,6 +18,7 @@ import java.util.List;
 public class ReviewController {
 
     private final ReviewService service;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     // GET /api/reviews : toàn bộ đánh giá, mới nhất trước (cho Admin)
     @GetMapping
@@ -27,6 +29,7 @@ public class ReviewController {
     // GET /api/reviews/customer/5 : đánh giá của 1 khách
     @GetMapping("/customer/{customerId}")
     public List<ReviewResponse> getByCustomer(@PathVariable Long customerId) {
+        me.checkCustomer(customerId);
         return service.findByCustomer(customerId);
     }
 
@@ -39,6 +42,7 @@ public class ReviewController {
     // POST /api/reviews : khách đánh giá đơn đã hoàn thành
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ReviewRequest request) {
+        me.checkCustomer(request.getCustomerId());
         ReviewResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

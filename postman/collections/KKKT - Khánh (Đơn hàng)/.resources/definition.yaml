@@ -1,5 +1,5 @@
 $kind: collection
-description: "Test API phần Khánh. Trước khi chạy: DROP DATABASE tiemgiatsaykkkt; chạy app; chạy database/sample-data/sample_data.sql. Rồi bấm Run collection, chạy đúng thứ tự KH-01 → KH-33. Cập nhật 14/11/2026 theo nghiệp vụ mới: đặt online phải có ngày + buổi, thu tiền khi giặt xong và thu xong đơn tự hoàn tất (xem mục 9 NghiepVu_ChucNang.md)."
+description: "Test API phần Khánh. Trước khi chạy: DROP DATABASE tiemgiatsaykkkt; chạy app; chạy database/sample-data/sample_data.sql. Rồi bấm Run collection, chạy đúng thứ tự KH-00 → KH-39 (KH-00 đăng nhập quản lý, các request sau dùng cookie phiên; KH-34 → KH-39 kiểm phân quyền). Cập nhật 14/11/2026 theo nghiệp vụ mới: đặt online phải có ngày + buổi, thu tiền khi giặt xong và thu xong đơn tự hoàn tất (xem mục 9 NghiepVu_ChucNang.md)."
 variables:
   baseUrl: http://localhost:8080
   paymentMethodId: "3"

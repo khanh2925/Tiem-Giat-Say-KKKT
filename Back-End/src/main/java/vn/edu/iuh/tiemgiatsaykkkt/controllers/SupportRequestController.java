@@ -9,6 +9,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.SupportRespondRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.SupportRequestResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.services.SupportRequestService;
 import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.List;
 
@@ -18,6 +19,7 @@ import java.util.List;
 public class SupportRequestController {
 
     private final SupportRequestService service;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     // GET /api/support-requests                : tất cả, mới nhất trước
     // GET /api/support-requests?status=PENDING : lọc theo trạng thái
@@ -29,18 +31,22 @@ public class SupportRequestController {
     // GET /api/support-requests/customer/5 : yêu cầu của 1 khách
     @GetMapping("/customer/{customerId}")
     public List<SupportRequestResponse> getByCustomer(@PathVariable Long customerId) {
+        me.checkCustomer(customerId);
         return service.findByCustomer(customerId);
     }
 
     // GET /api/support-requests/1 : chi tiết 1 yêu cầu
     @GetMapping("/{id}")
     public ResponseEntity<SupportRequestResponse> getById(@PathVariable Long id) {
-        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));
+        SupportRequestResponse res = service.findById(id);
+        if (res != null) me.checkCustomer(res.getCustomerId());
+        return ResponseEntity.of(Optional.ofNullable(res));
     }
 
     // POST /api/support-requests : khách gửi yêu cầu hỗ trợ
     @PostMapping
     public ResponseEntity<?> create(@RequestBody SupportRequestRequest request) {
+        me.checkCustomer(request.getCustomerId());
         SupportRequestResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

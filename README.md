@@ -59,6 +59,13 @@ Viết code Back-End gọn, giống nhau:
 - Lỗi: service `throw new IllegalArgumentException("câu tiếng Việt")` → 400; `ResourceNotFoundException` → 404. Mọi lỗi do `exceptions/GlobalExceptionHandler` xử lý, controller không `try/catch`.
 - Tìm theo id, không có thì 404: `return ResponseEntity.of(Optional.ofNullable(service.findById(id)));`
 
+Đăng nhập & phân quyền (gói `security`):
+- Đăng nhập theo phiên: `POST /api/auth/login` lưu người dùng vào session (cookie `JSESSIONID`), `POST /api/auth/logout` xoá phiên. Chưa đăng nhập gọi API riêng tư → 401, sai vai trò → 403.
+- Quyền theo đường dẫn khai báo một chỗ trong `security/SecurityConfig.java`. Thêm API mới thì thêm luật ở đó.
+- Dữ liệu của khách (giỏ, đơn, địa chỉ, đánh giá, hỗ trợ, hồ sơ): controller gọi `me.checkCustomer(customerId)` / `me.checkSelf(id)` (`CurrentUser`). Không tin id trình duyệt gửi lên.
+- Mật khẩu lưu dạng BCrypt (`User` tự băm khi lưu). DB cũ còn mật khẩu chữ thường thì bật app một lần là `PasswordMigration` băm lại.
+- Test bằng Postman: chạy request đăng nhập trước (bộ của Khánh có sẵn `KH-00`), các request sau tự dùng cookie phiên.
+
 ## Tài khoản mẫu
 
 Có sau khi chạy `sample_data.sql`, mật khẩu đều là `123456`. Trang đăng nhập nhân viên có nút điền sẵn.

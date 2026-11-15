@@ -9,6 +9,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.ServiceCategory;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceCategoryRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -27,10 +28,12 @@ public class ServiceController {
 
     private final ServiceRepository serviceRepository;
     private final ServiceCategoryRepository categoryRepository;
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     @GetMapping
     public List<ServiceResponse> getAll(@RequestParam(required = false) Long categoryId,
                                         @RequestParam(defaultValue = "false") boolean all) {
+        all = all && me.isStaff();   // khách / người lạ chỉ thấy dịch vụ đang bán
         List<ServiceResponse> result = new ArrayList<>();
         for (vn.edu.iuh.tiemgiatsaykkkt.entities.Service s : serviceRepository.findAll()) {
             boolean active = s.getIsActive() != null && s.getIsActive();

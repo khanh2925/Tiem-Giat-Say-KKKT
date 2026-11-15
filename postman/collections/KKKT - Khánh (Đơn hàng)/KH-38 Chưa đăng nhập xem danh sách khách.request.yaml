@@ -1,0 +1,12 @@
+$kind: http-request
+name: KH-38 Chưa đăng nhập xem danh sách khách
+description: KH-38 Chưa đăng nhập xem danh sách khách
+url: "{{baseUrl}}/api/customers"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 401", function () { pm.response.to.have.status(401); });
+      pm.test("Báo cần đăng nhập", function () { pm.expect(pm.response.text()).to.include("đăng nhập"); });
+    language: text/javascript
+order: 38000

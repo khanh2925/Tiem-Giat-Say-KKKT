@@ -6,6 +6,7 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderImageRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderImageResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderItemResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
@@ -74,6 +75,18 @@ public class OrderService {
         if (order == null) {
             return null;
         }
+        return toResponse(order);
+    }
+
+    // Tra cứu đơn không cần đăng nhập: đúng mã đơn VÀ đúng SĐT khách / người nhận mới trả về.
+    // Sai một trong hai đều báo cùng một câu (không để lộ là mã đơn có tồn tại)
+    @Transactional(readOnly = true)
+    public OrderResponse lookup(Long id, String phone) {
+        String p = phone == null ? "" : phone.replaceAll("\\D", "");
+        Order order = orderRepository.findById(id).orElse(null);
+        boolean ok = order != null && !p.isEmpty() && java.util.stream.Stream.of(order.getCustomerPhone(), order.getReceiverPhone())
+                .anyMatch(x -> x != null && x.replaceAll("\\D", "").equals(p));
+        if (!ok) throw new ResourceNotFoundException("Không tìm thấy đơn khớp mã và số điện thoại này.");
         return toResponse(order);
     }
 
