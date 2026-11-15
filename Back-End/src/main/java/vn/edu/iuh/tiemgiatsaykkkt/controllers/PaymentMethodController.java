@@ -1,21 +1,20 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
 import vn.edu.iuh.tiemgiatsaykkkt.services.PaymentMethodService;
+import java.util.Optional;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/payment-methods")
+@RequiredArgsConstructor
 public class PaymentMethodController {
 
     private final PaymentMethodService service;
-
-    public PaymentMethodController(PaymentMethodService service) {
-        this.service = service;
-    }
 
     // GET /api/payment-methods
     @GetMapping
@@ -26,11 +25,7 @@ public class PaymentMethodController {
     // GET /api/payment-methods/1
     @GetMapping("/{id}")
     public ResponseEntity<PaymentMethod> getById(@PathVariable Long id) {
-        PaymentMethod method = service.findById(id);
-        if (method == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(method);
+        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));
     }
 
     // POST /api/payment-methods  body: {"name":"Chuyển khoản","description":"...","isActive":true}

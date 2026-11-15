@@ -6,6 +6,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
+import java.util.Map;
+
 // Bắt lỗi chung cho mọi controller: trả câu báo tiếng Việt (chuỗi thường), không trả stack trace.
 // Service chỉ cần throw IllegalArgumentException("…") là giao diện hiện đúng câu đó.
 @RestControllerAdvice
@@ -17,7 +19,11 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(e.getMessage());
     }
 
-    // Không tìm thấy (ResourceNotFoundException) -> 404: đã có controllers/ApiExceptionHandler lo
+    // Không tìm thấy -> 404 {"message": "..."}
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<Map<String, String>> notFound(ResourceNotFoundException e) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", e.getMessage()));
+    }
 
     // Xóa bản ghi đang được chỗ khác dùng (khóa ngoại), hoặc trùng dữ liệu duy nhất -> 409
     @ExceptionHandler(DataIntegrityViolationException.class)

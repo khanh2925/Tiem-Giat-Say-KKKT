@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.tools;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.model.ToolContext;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
@@ -19,13 +20,10 @@ import java.util.List;
  * Nhờ vậy số liệu là số thật trong DB, bot không bịa.
  */
 @Component
+@RequiredArgsConstructor
 public class OrderTools {
 
     private final OrderService orderService;
-
-    public OrderTools(OrderService orderService) {
-        this.orderService = orderService;
-    }
 
     @Tool(description = "Tra cứu một đơn hàng theo mã đơn (số). Trả về trạng thái, các dịch vụ trong đơn và tổng tiền.")
     public String traCuuDon(@ToolParam(description = "Mã đơn hàng, ví dụ 3") Long maDon) {

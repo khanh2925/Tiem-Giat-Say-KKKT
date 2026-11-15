@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
@@ -16,17 +17,11 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class AccountService {
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
     private final OrderRepository orderRepository;
-
-    public AccountService(UserRepository userRepository, CustomerRepository customerRepository,
-                          OrderRepository orderRepository) {
-        this.userRepository = userRepository;
-        this.customerRepository = customerRepository;
-        this.orderRepository = orderRepository;
-    }
 
     @Transactional
     public AccountResponse register(RegisterRequest request) {

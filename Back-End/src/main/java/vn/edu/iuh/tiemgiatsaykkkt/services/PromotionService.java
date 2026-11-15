@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,13 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class PromotionService {
 
     private final PromotionRepository repository;
-
-    public PromotionService(PromotionRepository repository) {
-        this.repository = repository;
-    }
 
     public List<PromotionResponse> findAll() {
         return toResponseList(repository.findAll());

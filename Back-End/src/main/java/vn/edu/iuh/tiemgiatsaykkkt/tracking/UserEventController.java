@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.tracking;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -12,13 +13,10 @@ import java.util.Map;
 //   GET  /api/recommendations?customerId= top dịch vụ 7 ngày + câu gợi ý AI
 @RestController
 @RequestMapping("/api")
+@RequiredArgsConstructor
 public class UserEventController {
 
     private final UserEventService userEventService;
-
-    public UserEventController(UserEventService userEventService) {
-        this.userEventService = userEventService;
-    }
 
     @PostMapping("/events")
     public ResponseEntity<?> record(@RequestBody UserEventRequest request) {

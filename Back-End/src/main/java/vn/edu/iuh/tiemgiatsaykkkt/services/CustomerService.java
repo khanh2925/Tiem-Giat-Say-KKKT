@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.AddressRequest;
@@ -18,22 +19,13 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class CustomerService {
     private final CustomerRepository customerRepository;
     private final UserRepository userRepository;
     private final AddressRepository addressRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final AccountService accountService;
-
-    public CustomerService(CustomerRepository customerRepository, UserRepository userRepository,
-                           AddressRepository addressRepository, DeliveryAreaRepository deliveryAreaRepository,
-                           AccountService accountService) {
-        this.customerRepository = customerRepository;
-        this.userRepository = userRepository;
-        this.addressRepository = addressRepository;
-        this.deliveryAreaRepository = deliveryAreaRepository;
-        this.accountService = accountService;
-    }
 
     @Transactional(readOnly = true)
     public List<AccountResponse> findAll(String keyword) {

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.EmployeeRequest;
@@ -14,17 +15,12 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final AccountService accountService;
-
-    public EmployeeService(EmployeeRepository employeeRepository, UserRepository userRepository,
-                           RoleRepository roleRepository, AccountService accountService) {
-        this.employeeRepository = employeeRepository; this.userRepository = userRepository;
-        this.roleRepository = roleRepository; this.accountService = accountService;
-    }
 
     @Transactional(readOnly = true)
     public List<AccountResponse> findAll(String keyword) {

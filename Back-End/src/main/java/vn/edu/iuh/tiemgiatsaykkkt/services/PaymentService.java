@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PaymentRequest;
@@ -17,22 +18,13 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 import java.time.LocalDateTime;
 
 @Service
+@RequiredArgsConstructor
 public class PaymentService {
 
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final PaymentMethodRepository paymentMethodRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
-
-    public PaymentService(PaymentRepository paymentRepository,
-                          OrderRepository orderRepository,
-                          PaymentMethodRepository paymentMethodRepository,
-                          DeliveryAssignmentRepository deliveryAssignmentRepository) {
-        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
-        this.paymentRepository = paymentRepository;
-        this.orderRepository = orderRepository;
-        this.paymentMethodRepository = paymentMethodRepository;
-    }
 
     public PaymentResponse findByOrder(Long orderId) {
         Payment payment = paymentRepository.findByOrderId(orderId);

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,20 +19,13 @@ import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 import java.util.ArrayList;
 
 @Service
+@RequiredArgsConstructor
 public class CartService {
     private final CartRepository cartRepository;
     private final CartDetailRepository detailRepository;
     private final CustomerRepository customerRepository;
     private final ServiceRepository serviceRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
-
-    public CartService(CartRepository cartRepository, CartDetailRepository detailRepository,
-                       CustomerRepository customerRepository, ServiceRepository serviceRepository,
-                       UserEventService userEventService) {
-        this.cartRepository = cartRepository; this.detailRepository = detailRepository;
-        this.customerRepository = customerRepository; this.serviceRepository = serviceRepository;
-        this.userEventService = userEventService;
-    }
 
     @Transactional
     public CartResponse getOrCreate(Long customerId) {

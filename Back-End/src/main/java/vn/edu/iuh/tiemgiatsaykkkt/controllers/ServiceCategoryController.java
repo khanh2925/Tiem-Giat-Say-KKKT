@@ -1,21 +1,20 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.ServiceCategory;
 import vn.edu.iuh.tiemgiatsaykkkt.services.ServiceCategoryService;
+import java.util.Optional;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/service-categories")
+@RequiredArgsConstructor
 public class ServiceCategoryController {
 
     private final ServiceCategoryService service;
-
-    public ServiceCategoryController(ServiceCategoryService service) {
-        this.service = service;
-    }
 
     // GET /api/service-categories : xem danh sách
     @GetMapping
@@ -26,11 +25,7 @@ public class ServiceCategoryController {
     // GET /api/service-categories/1 : xem 1 danh mục
     @GetMapping("/{id}")
     public ResponseEntity<ServiceCategory> getById(@PathVariable Long id) {
-        ServiceCategory category = service.findById(id);
-        if (category == null) {
-            return ResponseEntity.notFound().build();     // 404
-        }
-        return ResponseEntity.ok(category);              // 200
+        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));   // không có -> 404
     }
 
     // POST /api/service-categories : thêm mới, body JSON {"name": "Giặt sấy"}

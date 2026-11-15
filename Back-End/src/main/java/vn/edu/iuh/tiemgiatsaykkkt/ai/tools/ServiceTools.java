@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.tools;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
 import org.springframework.stereotype.Component;
@@ -13,13 +14,10 @@ import java.util.List;
  * ("áo vest dính mực", "chăn lông") để lấy đúng tên dịch vụ và giá trong DB.
  */
 @Component
+@RequiredArgsConstructor
 public class ServiceTools {
 
     private final ServiceSearchService serviceSearchService;
-
-    public ServiceTools(ServiceSearchService serviceSearchService) {
-        this.serviceSearchService = serviceSearchService;
-    }
 
     @Tool(description = "Tìm dịch vụ giặt phù hợp với mô tả đồ của khách (ví dụ: 'áo vest dính mực', 'chăn lông', 'giày thể thao'). Trả về tên dịch vụ, giá và đơn vị tính.")
     public String timDichVu(@ToolParam(description = "Mô tả đồ cần giặt hoặc tên dịch vụ khách hỏi") String moTa) {
