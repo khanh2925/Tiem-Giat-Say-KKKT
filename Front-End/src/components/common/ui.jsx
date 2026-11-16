@@ -23,8 +23,9 @@ export function NameAvatar({ name, size, style }) {
 }
 
 // Ô nhập tiền: số có dấu chấm ngăn cách, đuôi "đ" (dùng trong Form.Item như InputNumber)
+// Không đặt min: gõ số âm thì quy tắc của Form báo lỗi, không lặng lẽ đổi thành 0
 export function MoneyInput(props) {
-  return <InputNumber style={{ width: '100%' }} min={0} step={1000} suffix="đ" {...props}
+  return <InputNumber style={{ width: '100%' }} step={1000} suffix="đ" {...props}
     formatter={v => `${v}`.replace(/\B(?=(\d{3})+(?!\d))/g, '.')} parser={v => v.replace(/\./g, '')} />;
 }
 
@@ -113,15 +114,20 @@ export function Modal({ title, onClose, children, footer, className = '', width 
 }
 
 // Ô − số + : value là số lượng; onChange(giá trị mới). typing = cho gõ thẳng số (màn tạo đơn)
+// typing="blur": gõ xong (rời ô / Enter) mới gọi onChange 1 lần, cho chỗ lưu thẳng lên server như giỏ hàng
 // size="large": nút cao 44px+ cho ngón tay (màn hay mở bằng điện thoại); showStep: nút ghi rõ bước, vd "−0,1"
 export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng', size, showStep }) {
   const stepText = showStep ? String(step).replace('.', ',') : '';
   const set = (v) => onChange(Math.max(0, Math.round((Number(v) || 0) * 10) / 10));
+  const [blurs, setBlurs] = useState(0);   // typing="blur": đổi key sau mỗi lần gõ để ô hiện lại đúng số đã lưu (vd gõ 0 bị bỏ qua)
   return (
     <Space.Compact>
       <Button size={size} aria-label="Giảm" disabled={value - step < min} onClick={() => set(value - step)}>−{stepText}</Button>
       {typing
-        ? <InputNumber size={size} value={value} min={0} step={step} controls={false} aria-label={label} onChange={set} style={{ width: 64, textAlign: 'center' }} suffix={u} />
+        ? <InputNumber size={size} min={0} step={step} controls={false} aria-label={label} style={{ width: 64, textAlign: 'center' }} suffix={u}
+            {...(typing === 'blur'
+              ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
+              : { value, onChange: set })} />
         : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{value}{u ? ' ' + u : ''}</Button>}
       <Button size={size} aria-label="Tăng" onClick={() => set(value + step)}>+{stepText}</Button>
     </Space.Compact>

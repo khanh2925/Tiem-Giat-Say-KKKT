@@ -40,7 +40,7 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | R2 | **Số điện thoại là duy nhất.** Khách đã gửi đồ tại quầy, sau đó đăng ký bằng đúng số đó thì thấy luôn các đơn cũ. |
 | R3 | Chỉ giao nhận trong các **phường** Quản lý khai báo. Hệ thống làm theo phường, không đo bán kính. Khách ngoài khu vực chỉ chọn được "tự mang tới quầy". |
 | R4 | Phí ship **tính theo lượt**: lấy đồ là 1 lượt, giao đồ là 1 lượt. Mặc định đồng giá mọi phường, Quản lý sửa được. Sửa phí thì đơn mới tính giá mới, đơn cũ giữ giá cũ. Khách **bỏ một chiều tận nhà** (tự mang đồ tới thay vì chờ ship lấy, hoặc tự tới quầy lấy thay vì chờ ship giao) thì đơn **trừ phí chiều đó** (thay đổi 14/11, xem mục 9). |
-| R5 | Khách chọn **ngày và buổi** (sáng, chiều, tối), không chọn giờ chính xác. Buổi giao phải cách buổi lấy **ít nhất 2 buổi** (Quản lý sửa được con số này). |
+| R5 | Khách chọn **ngày và buổi** (sáng, chiều, tối), không chọn giờ chính xác. Buổi giao phải cách buổi lấy **ít nhất 2 buổi** (Quản lý sửa được con số này); đếm cả buổi đang tắt, vd tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày. |
 | R6 | Buổi giao khách chọn chỉ là **dự kiến**. Tiệm không kịp thì nhân viên gọi khách hẹn lại và sửa buổi giao. |
 | R7 | **Giá lúc đặt là tạm tính.** Giá chính thức có sau khi tiệm cân, kiểm đồ. |
 | R8 | Thêm hoặc bỏ dịch vụ khi tiếp nhận đồ **chỉ làm sau khi đã gọi điện xác nhận với khách**. Mỗi lần thay đổi, hệ thống ghi một dòng lịch sử vào ghi chú đơn. |

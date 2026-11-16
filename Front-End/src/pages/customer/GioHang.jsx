@@ -25,9 +25,10 @@ export default function GioHang() {
     api.get('/api/services').then(list => setImages(Object.fromEntries(list.map(s => [s.id, s.imageUrl])))).catch(() => {});
   }, [base]);
 
-  // Đổi số lượng 1 dòng (PUT), số lượng tối thiểu là 1
+  // Đổi số lượng 1 dòng (PUT), số lượng tối thiểu là 1; món tính theo cái thì làm tròn số nguyên
   async function setQty(line, quantity) {
-    if (quantity < 1) return;
+    if (line.unit !== 'KG') quantity = Math.round(quantity);
+    if (quantity < 1 || quantity === line.quantity) return;
     try { setCart(await api.put(`${base}/items/${line.id}`, { serviceId: line.serviceId, quantity })); }
     catch (e) { message.error(e.message); }
   }
@@ -64,7 +65,7 @@ export default function GioHang() {
                 <Text type="secondary">{vnd(l.unitPrice)}/{unit(l.unit)}</Text>
               </Flex>
               <Flex gap={10} align="center" style={{ marginLeft: 'auto' }}>
-                <Stepper value={l.quantity} unit={unit(l.unit)} onChange={v => setQty(l, v)} />
+                <Stepper typing="blur" value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 84, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
                 <Popconfirm title={`Xóa ${l.serviceName} khỏi giỏ?`} okText="Xóa" cancelText="Hủy" onConfirm={() => remove(l)}>
                   <Button danger aria-label={'Xóa ' + l.serviceName} icon={<Icon name="trash" size={16} />} />

@@ -57,7 +57,8 @@ export default function DatLich() {
   const [cart, setCart] = useState(null);
   const [addresses, setAddresses] = useState([]);
   const [areas, setAreas] = useState([]);
-  const [sessions, setSessions] = useState([]);
+  const [sessions, setSessions] = useState([]);   // buổi đang bật (để chọn)
+  const [allSes, setAllSes] = useState([]);       // mọi buổi kể cả đang tắt (để đếm khoảng cách)
   const [promos, setPromos] = useState([]);
   const [error, setError] = useState('');
 
@@ -72,12 +73,13 @@ export default function DatLich() {
   const [saving, setSaving] = useState(false);
   const [done, setDone] = useState(null);          // đơn vừa tạo
 
-  // Buổi xếp theo giờ: số thứ tự liên tục để đếm khoảng cách giữa buổi lấy và buổi giao
-  const slot = (day, sessionId) => day * sessions.length + sessions.findIndex(s => s.id === sessionId);
+  // Buổi xếp theo giờ: số thứ tự liên tục để đếm khoảng cách giữa buổi lấy và buổi giao.
+  // Đếm cả buổi đang tắt: tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày
+  const slot = (day, sessionId, all = allSes) => day * all.length + all.findIndex(s => s.id === sessionId);
   const tooSoon = (day, s, f = from) => slot(day, s.id) - slot(f.day, f.sessionId) < MIN_GAP;
   // Buổi giao sớm nhất hợp lệ sau buổi lấy f
-  const firstBack = (f, list = sessions) => {
-    for (let d = f.day; d < f.day + 4; d++) for (const s of list) if (d * list.length + list.indexOf(s) - (f.day * list.length + list.findIndex(x => x.id === f.sessionId)) >= MIN_GAP) return { day: d, sessionId: s.id };
+  const firstBack = (f, list = sessions, all = allSes) => {
+    for (let d = f.day; d < f.day + 4; d++) for (const s of list) if (slot(d, s.id, all) - slot(f.day, f.sessionId, all) >= MIN_GAP) return { day: d, sessionId: s.id };
     return { day: f.day + 1, sessionId: list[0]?.id };
   };
 
@@ -87,11 +89,12 @@ export default function DatLich() {
       api.get(`/api/carts/${user.id}`),
       api.get(`/api/customers/${user.id}/addresses`),
       api.get('/api/delivery-areas?activeOnly=true'),
-      api.get('/api/delivery-sessions?activeOnly=true'),
+      api.get('/api/delivery-sessions'),
       api.get('/api/promotions/active')
     ]).then(([c, a, ar, se, p]) => {
-      se = [...se].sort((x, y) => x.startTime.localeCompare(y.startTime));
-      setCart(c); setAddresses(a); setAreas(ar); setSessions(se); setPromos(p);
+      const all = [...se].sort((x, y) => x.startTime.localeCompare(y.startTime));
+      se = all.filter(x => x.isActive);
+      setCart(c); setAddresses(a); setAreas(ar); setSessions(se); setAllSes(all); setPromos(p);
       const served = a.filter(x => ar.some(z => z.id === x.deliveryAreaId));
       const def = served.find(x => x.isDefault) || served[0];
       setAddrId(def?.id ?? null);
@@ -99,7 +102,7 @@ export default function DatLich() {
       const today = se.find(x => !passed(x, 0));
       const f = { day: today ? 0 : 1, sessionId: (today || se[0])?.id ?? null };
       setFrom(f);
-      setBack(firstBack(f, se));
+      setBack(firstBack(f, se, all));
     }).catch(e => setError(e.message));
   }, [user.id]);
 
