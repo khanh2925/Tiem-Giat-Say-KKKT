@@ -77,15 +77,16 @@ export default function TrangChu() {
   }
 
   // Thêm/bớt 1 đơn vị trong giỏ. Chưa đăng nhập thì chuyển sang đăng nhập
-  async function changeQty(s, delta) {
+  // Đặt số lượng 1 dịch vụ trong giỏ: 0 = bỏ khỏi giỏ, chưa có thì thêm; món tính theo cái làm tròn số nguyên
+  async function setQty(s, q) {
     if (!me) return navigate('/khach/dang-nhap');
     const line = cart?.items.find(i => i.serviceId === s.id);
     const base = `/api/carts/${me.id}/items`;
+    if (s.unit !== 'KG') q = Math.round(q);
     try {
-      if (delta > 0) setCart(await api.post(base, { serviceId: s.id, quantity: 1 }));
-      else if (line.quantity <= 1) { await api.del(`${base}/${line.id}`); setCart(await api.get(`/api/carts/${me.id}`)); }
-      else setCart(await api.put(`${base}/${line.id}`, { serviceId: s.id, quantity: line.quantity - 1 }));
-      if (delta > 0 && !line) message.success('Đã thêm ' + s.name + ' vào giỏ');
+      if (q <= 0) { if (line) { await api.del(`${base}/${line.id}`); setCart(await api.get(`/api/carts/${me.id}`)); } }
+      else if (!line) { setCart(await api.post(base, { serviceId: s.id, quantity: q })); message.success('Đã thêm ' + s.name + ' vào giỏ'); }
+      else if (q !== line.quantity) setCart(await api.put(`${base}/${line.id}`, { serviceId: s.id, quantity: q }));
     } catch (e) {
       message.error(e.message);
     }
@@ -160,8 +161,8 @@ export default function TrangChu() {
               </div>
               <div className="tc-tile-foot">
                 <span><b className="tc-price">{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
-                {qty ? <Stepper value={qty} min={0} onChange={v => changeQty(s, v - qty)} />
-                  : <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => changeQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
+                {qty ? <Stepper typing="blur" value={qty} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
+                  : <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
               </div>
             </Card>
           );
@@ -185,7 +186,7 @@ export default function TrangChu() {
       )}
 
       {byId[openId] && (
-        <ChiTietDichVu service={byId[openId]} qty={qtyOf(openId)} onChange={d => changeQty(byId[openId], d)} onClose={() => setOpenId(null)} />
+        <ChiTietDichVu service={byId[openId]} qty={qtyOf(openId)} onChange={q => setQty(byId[openId], q)} onClose={() => setOpenId(null)} />
       )}
     </Flex>
   );
