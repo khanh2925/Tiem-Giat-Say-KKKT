@@ -53,15 +53,13 @@ public class Order {
 
     // Bỏ 1 chiều tận nhà vì khách tự làm (pickupLeg = true: tự mang đồ tới; false: tự tới quầy lấy):
     // trừ phí chiều đó khỏi đơn và ghi 1 dòng nhật ký
-    public void dropLeg(boolean pickupLeg, String what) {
+    public double dropLeg(boolean pickupLeg) {
         boolean delivery = homeDelivery();
         int turns = (Boolean.TRUE.equals(isPickup) ? 1 : 0) + (delivery ? 1 : 0);
         double leg = turns > 0 ? shippingFee / turns : 0;
         if (pickupLeg) { isPickup = false; isDelivery = delivery; } else { isDelivery = false; }
         shippingFee -= leg;
         if (totalPrice != null) totalPrice -= leg;
-        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM HH:mm")) + "] "
-                + what + ", trừ phí chiều này " + String.format("%,.0f", leg).replace(',', '.') + " đ";
-        note = note == null || note.isBlank() ? line : note + "\n" + line;
+        return leg;   // service ghi nhật ký (MongoDB) kèm số tiền đã trừ
     }
 }

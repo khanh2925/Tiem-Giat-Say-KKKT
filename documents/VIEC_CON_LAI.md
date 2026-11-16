@@ -10,7 +10,7 @@ Cách làm: tạo nhánh từ `frontend-react` → làm → tự test theo cột
 |---|---|---|---|
 | K3 | Tạo đơn tại quầy có lựa chọn **giao tận nhà** (địa chỉ + phường + ngày/buổi giao). Backend đã nhận `isDelivery`, `returnDate`, `returnSessionId` cho đơn quầy | `TaoDon.jsx` (đang gửi cứng `isPickup:false`, chưa gửi `isDelivery`) | Đơn tạo ở quầy có thể giao về nhà, hiện ở "Chưa phân công" của màn Giao nhận |
 | K4 | Khách mới tại quầy được **tạo hồ sơ** theo SĐT (chưa có mật khẩu) (C2). SĐT đã có tài khoản thì đơn tự gắn vào tài khoản đó (đã làm) | `OrderService.buildOrder`, `User.password` cho phép null | Khách lẻ ở quầy rồi đăng ký bằng SĐT đó thấy đơn cũ |
-| K5 | Theo dõi đơn hiện **ngày đặt** và **lịch sử giao nhận** của đơn | `KhachChung.jsx` (OrderSummary), API lịch sử theo đơn | Khách thấy các lượt lấy/giao, lần hụt, ngày giờ |
+| K5 | ~~Lịch sử giao nhận của đơn~~ **Đã làm 16/11**: nhật ký đơn lưu ở MongoDB, hiện dòng thời gian ở Chi tiết đơn và trang khách. Còn: hiện **ngày đặt** (cần cột `createdAt`, xem K6) | | |
 | K6 | Thêm cột **`createdAt`** cho Order (ngày đặt). Báo cáo đang tạm lấy mốc ngày nhận → ngày thu → ngày trả, đơn chưa có mốc nào bị tính vào hôm nay | `Order`, `OrderService` (set lúc tạo), `ReportService` | Báo cáo lọc đơn theo ngày đặt |
 
 ## Kha — Giao nhận, Lấy hàng, Giao hàng, Khuyến mãi

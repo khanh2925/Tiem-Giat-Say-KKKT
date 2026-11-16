@@ -21,6 +21,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class PaymentService {
 
+    private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
+
     private final PaymentRepository paymentRepository;
     private final OrderRepository orderRepository;
     private final PaymentMethodRepository paymentMethodRepository;
@@ -60,7 +62,9 @@ public class PaymentService {
         // Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu
         if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
             deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
-            order.dropLeg(false, "Khách tới quầy lấy đồ, không giao tận nhà");
+            double leg = order.dropLeg(false);
+            orderLog.log(order.getId(), "FEE", "Khách tới quầy lấy đồ, bỏ phí chiều giao " + String.format("%,.0f", leg).replace(',', '.') + " đ",
+                    java.util.Map.of("amount", leg));
         }
 
         Payment payment = new Payment();
@@ -71,6 +75,8 @@ public class PaymentService {
         payment.setPaymentDate(LocalDateTime.now());
         payment.setStatus(PaymentStatus.SUCCESS);
         payment = paymentRepository.save(payment);
+        orderLog.log(order.getId(), "PAYMENT", "Thu " + String.format("%,.0f", payment.getAmount()).replace(',', '.') + " đ – " + method.getName() + ", đơn hoàn tất",
+                java.util.Map.of("amount", payment.getAmount(), "method", method.getName()));
 
         // Thu tiền xong là khách đã nhận đồ -> hoàn tất đơn
         order.setStatus(OrderStatus.COMPLETED);

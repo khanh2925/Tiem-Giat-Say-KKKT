@@ -21,7 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * User tracking + gợi ý hot trend (phần Thanh).
  *
  * record(): ghi 1 hành vi. Front-End gọi khi khách XEM dịch vụ; CartService gọi khi THÊM GIỎ; OrderService gọi khi ĐẶT.
- * recommend(): SQL đếm 7 ngày -> cho điểm -> xếp hạng top 5 (phần này KHÔNG dùng AI),
+ * recommend(): MongoDB đếm 7 ngày -> cho điểm -> xếp hạng top 5 (phần này KHÔNG dùng AI),
  *              rồi đưa top 5 + lịch sử đơn của khách cho Gemini viết 2-3 câu gợi ý (phần này mới là AI).
  */
 @Service
@@ -59,14 +59,14 @@ public class UserEventService {
 
         UserEvent event = new UserEvent();
         event.setEventType(type);
-        event.setService(service);
+        event.setServiceId(service.getId());
+        event.setServiceName(service.getName());   // lưu kèm tên: MongoDB không join sang bảng dịch vụ của MariaDB
         event.setSessionId(sessionId);
         event.setCreatedAt(LocalDateTime.now());
-        if (customerId != null) {
-            Customer customer = customerRepository.findById(customerId).orElse(null);
-            event.setCustomer(customer);   // id sai thì coi như khách chưa đăng nhập, không chặn
+        if (customerId != null && customerRepository.existsById(customerId)) {
+            event.setCustomerId(customerId);   // id sai thì coi như khách chưa đăng nhập, không chặn
         }
-        return userEventRepository.save(event);
+        return userEventRepository.save(event);   // ghi vào MongoDB
     }
 
     // ===================== GỢI Ý =====================
@@ -74,7 +74,7 @@ public class UserEventService {
     public RecommendationResponse recommend(Long customerId) {
         RecommendationResponse response = new RecommendationResponse();
 
-        // 1. SQL đếm hành vi 7 ngày gần nhất, gom theo dịch vụ
+        // 1. MongoDB đếm hành vi 7 ngày gần nhất, gom theo dịch vụ (aggregation)
         LocalDateTime from = LocalDateTime.now().minusDays(7);
         List<ServiceEventCount> counts = userEventRepository.countByServiceSince(from);
 
@@ -136,7 +136,7 @@ public class UserEventService {
                 .append(t.getAddToCarts()).append(" lần thêm giỏ, ")
                 .append(t.getOrders()).append(" lần đặt\n");
         }
-        String prompt = "Bạn là trợ lý của Tiệm giặt sấy KKKT. Dưới đây là số liệu THẬT 7 ngày qua (đã đếm sẵn bằng SQL):\n"
+        String prompt = "Bạn là trợ lý của Tiệm giặt sấy KKKT. Dưới đây là số liệu THẬT 7 ngày qua (đã đếm sẵn bằng truy vấn CSDL):\n"
                 + data
                 + (customerName == null ? "Khách chưa đăng nhập.\n"
                    : "Khách tên " + customerName + ", từng dùng: " + String.join(", ", history) + ".\n")
@@ -152,7 +152,7 @@ public class UserEventService {
             messageCache.put(prompt, new CachedMessage(text, Instant.now()));
             return text;
         } catch (RuntimeException e) {
-            // Gemini hết quota / quá tải: số liệu trending vẫn đúng (do SQL đếm), chỉ thay lời AI bằng câu soạn sẵn
+            // Gemini hết quota / quá tải: số liệu trending vẫn đúng (do MongoDB đếm), chỉ thay lời AI bằng câu soạn sẵn
             return "Tuần này khách của tiệm chọn nhiều nhất: " + trending.get(0).getServiceName()
                     + (trending.size() > 1 ? " và " + trending.get(1).getServiceName() : "") + ".";
         }
