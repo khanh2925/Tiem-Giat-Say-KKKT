@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
@@ -60,6 +61,16 @@ public class OrderLogService {
             });
         } else {
             save(entry);
+        }
+    }
+
+    // Tiệm đóng lượt của shipper (khách tự mang tới, khách tới quầy lấy, hủy đơn): mỗi lượt một dòng UNASSIGN,
+    // data.assignmentId để màn shipper tìm đúng lý do và báo cho shipper đang giữ lượt đó.
+    public void logClosedTrips(Long orderId, List<DeliveryAssignment> closed, String reason) {
+        for (DeliveryAssignment a : closed) {
+            String who = a.getDeliveryStaff() == null ? "" : " của shipper " + a.getDeliveryStaff().getName();
+            String trip = "PICKUP".equals(a.getAssignmentType()) ? "lấy đồ" : "giao đồ";
+            log(orderId, "UNASSIGN", "Hủy lượt " + trip + who + ": " + reason, Map.of("assignmentId", a.getId()));
         }
     }
 
