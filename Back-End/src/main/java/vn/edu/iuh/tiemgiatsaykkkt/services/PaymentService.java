@@ -61,7 +61,7 @@ public class PaymentService {
 
         // Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu
         if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
-            deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
+            orderLog.logClosedTrips(order.getId(), deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN"), "khách đã tới quầy nhận đồ");
             double leg = order.dropLeg(false);
             orderLog.log(order.getId(), "FEE", "Khách tới quầy lấy đồ, bỏ phí chiều giao " + String.format("%,.0f", leg).replace(',', '.') + " đ",
                     java.util.Map.of("amount", leg));

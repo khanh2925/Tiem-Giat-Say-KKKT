@@ -21,9 +21,15 @@ const FORM_TITLE = { pickup: 'Xác nhận đã lấy đồ', deliver: 'Xác nh�
 // Việc còn phải làm = chưa xong và chưa thất bại
 const isActive = (t) => t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING';
 
+// Nhớ các lượt shipper đang giữ (trên máy này) để biết lượt nào bị tiệm hủy giữa chừng, kể cả khi tải lại trang
+const keepKey = (uid) => 'kkkt_ship_active_' + uid;
+const readKept = (uid) => { try { return JSON.parse(localStorage.getItem(keepKey(uid))) || []; } catch { return []; } };
+const writeKept = (uid, list) => { try { localStorage.setItem(keepKey(uid), JSON.stringify(list)); } catch { /* bỏ qua */ } };
+const REFRESH_MS = 30000;
+
 export default function Shipper() {
   const { user } = useAuth();
-  const { message } = App.useApp();
+  const { message, notification } = App.useApp();
   const [tasks, setTasks] = useState([]);
   const [history, setHistory] = useState([]);
   const [tab, setTab] = useState('PICKUP');
@@ -39,11 +45,38 @@ export default function Shipper() {
       api.get(`/api/delivery-assignments/my-tasks?staffId=${user.id}`),
       api.get(`/api/delivery-assignments/history?staffId=${user.id}`)
     ])
-      .then(([mine, done]) => { setTasks(mine.filter(isActive)); setHistory(done.filter((t) => !isActive(t))); })
+      .then(([mine, done]) => {
+        const active = mine.filter(isActive);
+        setTasks(active); setHistory(done.filter((t) => !isActive(t)));
+        warnClosed(active);
+      })
       .catch((e) => setError(e.message))
       .finally(() => setLoading(false));
   }
-  useEffect(() => { load(); }, [user.id]);
+
+  // Lượt đang giữ mà biến mất (không phải shipper tự bấm) = tiệm đã hủy: báo đơn nào, lý do (nhật ký UNASSIGN trong MongoDB)
+  function warnClosed(active) {
+    const gone = readKept(user.id).filter((k) => !active.some((a) => a.id === k.id));
+    writeKept(user.id, active.map((a) => ({ id: a.id, orderId: a.orderId, type: a.assignmentType })));
+    gone.forEach(async (k) => {
+      const logs = await api.get(`/api/orders/${k.orderId}/logs`).catch(() => []);
+      const why = logs.filter((l) => l.type === 'UNASSIGN' && Number(l.data?.assignmentId) === k.id).pop();
+      notification.warning({
+        key: 'closed-' + k.id, duration: 0, placement: 'top',
+        message: `${orderCode(k.orderId)} · Không cần đi ${k.type === 'PICKUP' ? 'lấy' : 'giao'} nữa`,
+        description: why ? `${why.message} (lúc ${dateTime(why.at)}).` : 'Tiệm đã thay đổi lượt này. Gọi tiệm nếu cần hỏi thêm.'
+      });
+    });
+  }
+
+  // Tải lần đầu, rồi tự làm mới mỗi 30 giây và mỗi khi quay lại màn hình (shipper ít khi tự bấm làm mới)
+  useEffect(() => {
+    load();
+    const timer = setInterval(load, REFRESH_MS);
+    const onFocus = () => document.visibilityState === 'visible' && load();
+    document.addEventListener('visibilitychange', onFocus);
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onFocus); };
+  }, [user.id]);
 
   // Gọi 1 thao tác trên lượt giao nhận rồi tải lại
   async function act(task, action, body) {
@@ -51,6 +84,7 @@ export default function Shipper() {
       const res = await api.put(`/api/delivery-assignments/${task.id}/${action}?staffId=${user.id}`, body);
       message.success(res.message || 'Đã cập nhật');
       setConfirm(null);
+      if (action !== 'start') writeKept(user.id, readKept(user.id).filter((k) => k.id !== task.id)); // tự làm xong: không báo
     } catch (e) {
       message.error(e.message);
     }

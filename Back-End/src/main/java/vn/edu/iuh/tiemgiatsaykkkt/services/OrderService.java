@@ -168,7 +168,7 @@ public class OrderService {
 
         // Tiệm nhận đồ tại quầy khi đơn còn chờ lấy: khách đã tự mang tới -> đóng lượt shipper lấy, bỏ phí chiều lấy
         if (order.getStatus() == OrderStatus.PENDING && status != OrderStatus.CANCELLED) {
-            deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP");
+            orderLog.logClosedTrips(order.getId(), deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP"), "khách đã tự mang đồ tới tiệm");
             if (Boolean.TRUE.equals(order.getIsPickup())) {
                 double leg = order.dropLeg(true);
                 orderLog.log(order.getId(), "FEE", "Khách tự mang đồ tới tiệm, bỏ phí chiều lấy " + money(leg), Map.of("amount", leg));
@@ -187,7 +187,7 @@ public class OrderService {
         }
         // Hủy đơn thì đóng các chuyến lấy/giao còn mở để shipper không đi nữa
         if (status == OrderStatus.CANCELLED) {
-            deliveryAssignmentRepository.closeOpen(order.getId(), null);
+            orderLog.logClosedTrips(order.getId(), deliveryAssignmentRepository.closeOpen(order.getId(), null), "đơn đã bị hủy");
         }
         return toResponse(orderRepository.save(order));
     }
