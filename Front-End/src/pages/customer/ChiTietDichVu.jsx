@@ -31,7 +31,7 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
       {/* Giá + thêm vào giỏ trên 1 hàng */}
       <Flex align="center" gap={12}>
         <span style={{ flex: 1 }}><b style={{ fontSize: 20 }}>{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
-        {qty ? <Stepper value={qty} unit={unit(s.unit)} min={0} onChange={v => onChange(v - qty)} />
+        {qty ? <Stepper typing="blur" value={qty} unit={unit(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={onChange} />
           : <Button type="primary" icon={<Icon name="plus" size={16} />} onClick={() => onChange(1)}>Thêm vào giỏ</Button>}
       </Flex>
 
