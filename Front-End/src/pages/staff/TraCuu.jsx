@@ -1,32 +1,38 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, Card, Flex, Select, Table, Typography } from 'antd';
+import { Avatar, Button, Card, Flex, Select, Table, Tag, Typography } from 'antd';
 import StatusChip from '../../components/common/StatusChip';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, ErrorBox, NameAvatar, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
-import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
-import { vnd, orderCode, dateTime, unit } from '../../utils/format';
+import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL } from '../../constants/status';
+import { vnd, orderCode, dateTime, date, unit } from '../../utils/format';
 
 const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
+const ADMIN_SAMPLES = ['giao', '09', 'giặt'];
 // Bỏ dấu, viết thường, bỏ khoảng trắng/gạch để "dh0004" khớp "DH-0004", "binh" khớp "Bình"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const sub = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
 
-// Tra cứu chung: đơn, khách, dịch vụ (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt)
+// Tra cứu chung (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt), mỗi vai trò tra phần việc của mình:
+// nhân viên quầy: đơn, khách, dịch vụ; quản lý: nhân viên, dịch vụ, khuyến mãi
 export default function TraCuu() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
+  const isAdmin = user?.roleName === 'ADMIN';
   const navigate = useNavigate();
-  const [data, setData] = useState(null); // { orders, customers, services }
+  const [data, setData] = useState(null); // nhân viên quầy { orders, customers, services }; quản lý { employees, services, promotions }
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [tab, setTab] = useState('orders');
+  const [tab, setTab] = useState(isAdmin ? 'employees' : 'orders');
   const [status, setStatus] = useState('ALL');
 
-  const load = () => Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services')])
-    .then(([orders, customers, services]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services }))
+  const load = () => (isAdmin
+    ? Promise.all([api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
+        .then(([employees, services, promotions]) => setData({ orders: [], customers: [], employees, services, promotions }))
+    : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services')])
+        .then(([orders, customers, services]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions: [] })))
     .catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -38,14 +44,15 @@ export default function TraCuu() {
     (status === 'ALL' || o.status === status)) : [];
   const customers = data ? data.customers.filter(c => hit(c.name + c.phoneNumber + c.email)) : [];
   const services = data ? data.services.filter(s => hit(s.name + s.categoryName)) : [];
-  const rows = { orders, customers, services };
+  const employees = data ? data.employees.filter(e => hit(e.name + e.phoneNumber + e.email + ROLE_LABEL[e.roleName])) : [];
+  const promotions = data ? data.promotions.filter(p => hit(p.name)) : [];
+  const rows = { orders, customers, services, employees, promotions };
 
   // Bấm 1 khách: chuyển sang tab đơn, lọc theo SĐT của khách đó
   const showOrdersOf = (c) => { setKeyword(c.phoneNumber); setStatus('ALL'); setTab('orders'); };
   const openOrder = (id) => navigate(`${base}/don-hang/${id}`);
-  const isAdmin = user?.roleName === 'ADMIN';
 
-  const tabs = [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ']]
+  const tabs = (isAdmin ? [['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ']])
     .map(([key, label]) => ({ key, label, count: rows[key].length }));
 
   // Cột của từng bảng
@@ -67,6 +74,22 @@ export default function TraCuu() {
       { title: 'Đơn gần nhất', width: 130, render: (c) => { const last = data.orders.find(o => o.customerId === c.id); return <span className="mono">{last ? orderCode(last.id) : '—'}</span>; } },
       { align: 'right', width: 170, render: (c) => <Button size="small" onClick={() => showOrdersOf(c)}>Xem đơn của khách</Button> }
     ],
+    employees: [
+      { title: 'Nhân viên', render: (e) => <Flex align="center" gap={10}><NameAvatar name={e.name} /><b>{e.name}</b></Flex> },
+      { title: 'Vai trò', width: 130, render: (e) => ROLE_LABEL[e.roleName] || e.roleName },
+      { title: 'SĐT', dataIndex: 'phoneNumber', width: 140 },
+      { title: 'Email', dataIndex: 'email', render: (m) => <Typography.Text type="secondary">{m}</Typography.Text> },
+      { title: 'Trạng thái', width: 130, render: (e) => e.workStatus === 'INACTIVE' ? <Tag>Đã nghỉ</Tag> : <Tag color="success">Đang làm</Tag> },
+      { align: 'right', width: 130, render: () => <Button size="small" onClick={() => navigate(base + '/nhan-vien')}>Xem nhân viên</Button> }
+    ],
+    promotions: [
+      { title: 'Khuyến mãi', render: (p) => <b>{p.name}</b> },
+      { title: 'Giảm', align: 'right', width: 90, render: (p) => p.discount + '%' },
+      { title: 'Từ kg', align: 'right', width: 90, render: (p) => p.kg || '—' },
+      { title: 'Thời gian', width: 220, render: (p) => `${date(p.startDate)} – ${date(p.endDate)}` },
+      { title: 'Trạng thái', width: 130, render: (p) => p.active ? <Tag color="success">Đang chạy</Tag> : <Tag>Tạm ngưng</Tag> },
+      { align: 'right', width: 130, render: () => <Button size="small" onClick={() => navigate(base + '/khuyen-mai')}>Xem khuyến mãi</Button> }
+    ],
     services: [
       { title: 'Dịch vụ', render: (s) => <Flex align="center" gap={10}><Avatar shape="square" size={40} src={s.imageUrl} icon={<Icon name="shirt" />} /><b>{s.name}</b></Flex> },
       { title: 'Loại', dataIndex: 'categoryName', width: 200 },
@@ -79,7 +102,7 @@ export default function TraCuu() {
   return (
     <div className="page">
       <PageHeader title="Tra cứu" onRefresh={load}>
-        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, SĐT, mã đơn (DH-0004) hoặc tên dịch vụ" style={{ width: 440 }} />
+        <SearchBox value={keyword} onChange={setKeyword} placeholder={isAdmin ? 'Tên, SĐT nhân viên, tên dịch vụ hoặc khuyến mãi' : 'Tên khách, SĐT, mã đơn (DH-0004) hoặc tên dịch vụ'} style={{ width: 440 }} />
       </PageHeader>
 
       <ErrorBox text={error} />
@@ -93,10 +116,10 @@ export default function TraCuu() {
               options={[{ value: 'ALL', label: 'Mọi trạng thái' }, ...ORDER_STATUS_KEYS.map(k => ({ value: k, label: ORDER_STATUS[k].label }))]} />
           )}
         </Flex>}
-        extra={<Flex align="center" gap={6}><Typography.Text type="secondary">Thử nhanh:</Typography.Text>{SAMPLES.map(s => <Button key={s} size="small" onClick={() => setKeyword(s)}>{s}</Button>)}</Flex>}>
+        extra={<Flex align="center" gap={6}><Typography.Text type="secondary">Thử nhanh:</Typography.Text>{(isAdmin ? ADMIN_SAMPLES : SAMPLES).map(s => <Button key={s} size="small" onClick={() => setKeyword(s)}>{s}</Button>)}</Flex>}>
         <Table key={tab} rowKey="id" size="middle" loading={!data && !error} columns={columns[tab]} dataSource={rows[tab]} pagination={false}
           scroll={{ x: 800, y: 'calc(100dvh - 255px)' }}
-          locale={{ emptyText: `Không có kết quả${keyword ? ` cho “${keyword}”` : ''}. Thử gõ ngắn hơn, tìm theo SĐT (0901…) hoặc mã đơn (DH-0004).` }}
+          locale={{ emptyText: `Không có kết quả${keyword ? ` cho “${keyword}”` : ''}. Thử gõ ngắn hơn${isAdmin ? '.' : ', tìm theo SĐT (0901…) hoặc mã đơn (DH-0004).'}` }}
           onRow={(r) => (tab === 'orders' ? { onClick: () => openOrder(r.id), style: { cursor: 'pointer' } } : {})} />
       </Card>
     </div>

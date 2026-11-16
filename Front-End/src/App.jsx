@@ -34,7 +34,7 @@ const KhachDanhGia = lazy(() => import('./pages/customer/KhachDanhGia'));
 const TaiKhoan = lazy(() => import('./pages/customer/TaiKhoan'));
 const NotFound = lazy(() => import('./pages/error/NotFound'));
 
-// Trang vận hành ở quầy: quản lý và nhân viên quầy cùng dùng (gắn dưới /admin và /employee)
+// Trang vận hành ở quầy: chỉ nhân viên quầy (/employee). Quản lý không tạo đơn, xử lý đơn, kiểm đồ hay trả lời hỗ trợ (sơ đồ use case)
 const counterPages = (
   <>
     <Route path="don-hang" element={<DonHang />} />
@@ -77,12 +77,12 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Quản lý: /admin/... (thấy mọi trang) */}
+      {/* Quản lý: /admin/... (chỉ các việc quản lý; giao nhận = khu vực, phí, buổi) */}
       <Route path="/admin" element={<RequireRole roles={['ADMIN']} />}>
         <Route index element={<Navigate to="bao-cao" replace />} />
         <Route element={<AdminLayout />}>
-          {counterPages}
-          {phonePages}
+          <Route path="giao-nhan" element={<GiaoNhan />} />
+          <Route path="tra-cuu" element={<TraCuu />} />
           <Route path="dich-vu" element={<DichVu />} />
           <Route path="khuyen-mai" element={<KhuyenMai />} />
           <Route path="thanh-toan" element={<ThanhToan />} />
@@ -100,7 +100,7 @@ export default function App() {
       </Route>
 
       {/* Shipper */}
-      <Route element={<RequireRole roles={['SHIPPER', 'ADMIN']} />}>
+      <Route element={<RequireRole roles={['SHIPPER']} />}>
         <Route element={<AdminLayout />}>
           <Route path="/shipper" element={<Shipper />} />
         </Route>

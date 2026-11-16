@@ -60,14 +60,18 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/customers").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/customers/*").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.DELETE, "/api/customers/*").hasRole("ADMIN")
-                // Quầy + quản lý
-                .requestMatchers(HttpMethod.GET, "/api/customers", "/api/orders", "/api/support-requests",
+                // Xem danh sách: quầy + quản lý (quản lý cần cho Quản lý khách hàng, Tra cứu, Giao nhận)
+                .requestMatchers(HttpMethod.GET, "/api/customers", "/api/orders",
                         "/api/payment-methods/**", "/api/employees/**").hasAnyRole("ADMIN", "STAFF")
+                // Việc của nhân viên quầy (sơ đồ use case: Tạo đơn tại quầy, Quản lý đơn hàng gồm thu tiền và phân công ship,
+                // Xử lý yêu cầu hỗ trợ). Quản lý không làm thay
+                .requestMatchers(HttpMethod.GET, "/api/support-requests").hasRole("STAFF")
                 .requestMatchers(HttpMethod.POST, "/api/orders/counter", "/api/orders/*/details", "/api/orders/*/images",
-                        "/api/payments", "/api/delivery-assignments").hasAnyRole("ADMIN", "STAFF")
+                        "/api/payments", "/api/delivery-assignments").hasRole("STAFF")
                 .requestMatchers("/api/orders/*/status", "/api/orders/*/details/*", "/api/orders/*/images/*",
-                        "/api/support-requests/*/respond").hasAnyRole("ADMIN", "STAFF")
-                // Shipper + quầy + quản lý
+                        "/api/support-requests/*/respond").hasRole("STAFF")
+                // Shipper bấm đi / lấy xong / giao xong / hụt; quầy và quản lý chỉ xem lượt
+                .requestMatchers(HttpMethod.PUT, "/api/delivery-assignments/*/*").hasRole("SHIPPER")
                 .requestMatchers("/api/delivery-assignments/**").hasAnyRole("ADMIN", "STAFF", "SHIPPER")
                 // Còn lại của /api: phải đăng nhập (controller kiểm thêm quyền sở hữu)
                 .requestMatchers("/api/**").authenticated()

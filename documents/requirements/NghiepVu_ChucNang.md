@@ -63,7 +63,7 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | Khách hàng | Người đã có tài khoản | Kế thừa mọi việc của Khách vãng lai, thêm đặt hàng, theo dõi đơn, đánh giá, gửi hỗ trợ. |
 | Nhân viên | **Nhân viên cửa hàng**: đứng quầy và xử lý đồ | Không tách quyền đứng quầy và xử lý đồ, vì tiệm thật thường một người làm cả hai. |
 | Nhân viên vận chuyển | Ship | Chỉ thấy đơn được phân cho mình. |
-| Quản lý | Chủ tiệm | Các mục quản lý, báo cáo, thiết lập giao nhận. **Làm được mọi việc của Nhân viên.** |
+| Quản lý | Chủ tiệm | Các mục quản lý, báo cáo, thiết lập giao nhận, tra cứu. **Không làm việc của Nhân viên** (tạo đơn tại quầy, xử lý đơn, phân công ship, trả lời hỗ trợ); chỉ xem danh sách đơn, khách để quản lý. |
 
 Hệ thống có 3 loại tài khoản nội bộ: Quản lý, Nhân viên cửa hàng, Nhân viên vận chuyển. Một người có thể vừa là nhân viên cửa hàng vừa là ship.
 
@@ -204,7 +204,8 @@ LẤY HÀNG (1)
 
 ### 4.5 Quản lý
 
-- Làm được mọi việc của Nhân viên (kể cả phân công ship).
+- Chỉ làm việc của Quản lý như sơ đồ use case; **không** tạo đơn tại quầy, xử lý đơn, kiểm đồ, thu tiền, phân công ship hay trả lời hỗ trợ (đó là việc của Nhân viên). Backend trả 403 nếu tài khoản quản lý gọi các API đó.
+- **Tra cứu**: nhân viên, dịch vụ, khuyến mãi (UC26 Tra cứu nhân viên mở rộng Tra cứu).
 - Quản lý danh mục: loại dịch vụ, dịch vụ, phương thức thanh toán, khuyến mãi.
 - Quản lý con người: nhân viên (tạo tài khoản, chọn loại), khách hàng.
 - Quản lý đánh giá.
@@ -460,7 +461,7 @@ Khách đặt online (PENDING)
 | C3 | **Phí ship theo lượt** | Lấy 1 lượt + giao 1 lượt | Đơn chỉ cộng 1 lần `feePerTurn` | **Đã sửa 14/11**: `isPickup` (lấy tận nhà) + `isDelivery` (giao tận nhà) riêng; phí = phí phường × số chiều tận nhà |
 | C4 | **Ngày + buổi lấy/giao** | Khách chọn lúc đặt, giao cách lấy ≥ 2 buổi | Order chưa có ngày/buổi; buổi chỉ nằm ở DeliveryAssignment | **Đã sửa 14/11**: Order có `pickupDate`, `pickupSession`, `returnDate`, `returnSession`; backend kiểm buổi giao cách buổi lấy ≥ 2 buổi |
 | C5 | **Tên trạng thái `PENDING_PAYMENT`** | — | Dùng cho "đã nhận đồ, đang tiếp nhận" | Cân nhắc đổi tên cho dễ hiểu (vd `RECEIVED`) |
-| C6 | **Phân công ship thuộc use case nào** | Nằm trong Quản lý đơn hàng (Nhân viên) | Phân công giao cho Kha cùng Quản lý giao nhận | Giữ người làm là Kha, nhưng ghi rõ trong báo cáo đây là chức năng của Quản lý đơn hàng. **Đã sửa 14/11**: nhân viên quầy có mục Giao nhận (chỉ phân công; khu vực, buổi vẫn của Quản lý) |
+| C6 | **Phân công ship thuộc use case nào** | Nằm trong Quản lý đơn hàng (Nhân viên) | Phân công giao cho Kha cùng Quản lý giao nhận | Giữ người làm là Kha, nhưng ghi rõ trong báo cáo đây là chức năng của Quản lý đơn hàng. **Đã sửa 14/11**: nhân viên quầy có mục Giao nhận (chỉ phân công; khu vực, buổi vẫn của Quản lý). **16/11**: chỉ nhân viên quầy phân công, quản lý không phân công nữa |
 | C7 | **Khuyến mãi áp vào đơn** | Chưa nói | `calculateTotal` chưa trừ khuyến mãi | **Đã sửa 14/11**: giảm % tiền dịch vụ (không giảm ship), chỉ đếm dịch vụ tính theo kg; lưu `discount_amount`, tính lại mỗi lần sửa đơn |
 | C8 | **Thứ tự chuyển trạng thái** | Không lùi trạng thái | `updateStatus` cho đổi tự do | **Đã sửa 14/11**: `updateStatus` chỉ cho đi tới bước kế; chưa thu tiền không hoàn tất; đã thu không hủy |
 | C9 | **Sơ đồ use case** | Đổi "Nhân viên" → "Nhân viên cửa hàng", đổi tên "Khách vãng lai" | Sơ đồ hiện tại vẫn dùng tên cũ | Chốt một lần rồi sửa cả sơ đồ và tài liệu |
@@ -492,6 +493,7 @@ Mỗi lần đổi quy tắc hoặc use case thì thêm 1 dòng ở đây (mới
 | 14/11/2026 | UC18, R14 | Quản lý **chỉ ẩn** đánh giá vi phạm, **không xoá** (giữ lịch sử, khách không đánh giá lại được đơn cũ). Đánh giá bị ẩn không hiện ở trang dịch vụ, không tính điểm trung bình; khách viết vẫn thấy kèm thông báo | `Review.hidden`, `PUT /api/reviews/{id}/toggle-hidden`; bỏ `DELETE /api/reviews/{id}`; `admin/DanhGia.jsx`, `customer/KhachDanhGia.jsx` |
 | 14/11/2026 | UC15 | Dịch vụ không trùng tên, đơn vị chỉ KG / ITEM; ảnh chọn từ máy | `ServiceController.applyRequest`, `ServiceRepository.findFirstByNameIgnoreCase`; `Service.imageUrl` đổi sang LONGTEXT; `admin/DichVu.jsx` |
 | 14/11/2026 | UC21, UC06 | Khách bị khoá không đặt đơn online được | `OrderService.createOnlineOrder` |
+| 16/11/2026 | 3.1, 4.5, C6 | Tách Quản lý và Nhân viên đúng sơ đồ use case: quản lý không còn tạo đơn, xử lý đơn, kiểm đồ, phân công ship, trả lời hỗ trợ (menu và API, API trả 403); Giao nhận của quản lý chỉ còn khu vực, phí, buổi; Tra cứu của quản lý: nhân viên, dịch vụ, khuyến mãi. Sơ đồ use case thêm đường Quản lý – Tra cứu | `SecurityConfig`, `App.jsx`, `AdminLayout.jsx`, `admin/GiaoNhan.jsx`, `staff/TraCuu.jsx`, `admin/KhachHang.jsx`, `documents/use-case/UseCase_KKKT.drawio` |
 | 14/11/2026 | R4, R9, UC10 | Khách tới quầy lấy đơn hẹn giao tận nhà: thôi giao, trừ phí chiều giao, đóng lượt ship giao. Khách tự mang đồ tới đơn hẹn ship lấy: trừ phí chiều lấy, đóng lượt ship lấy. Quầy không thu khi đơn đang được ship giao | `PaymentService.pay`, `OrderService.updateStatus`, `Order.dropLeg`, `DeliveryAssignmentRepository.closeOpen`; `staff/ChiTietDon.jsx`, `staff/DonHang.jsx` |
 | 14/11/2026 | UC10, UC12, UC13 | Huỷ đơn hoặc tiệm làm thay ship thì lượt ship còn mở được đóng (chưa đi thì xoá, đang đi thì đánh dấu không thành), không còn lượt "treo" | `DeliveryAssignmentRepository.closeOpen` |
 | 14/11/2026 | R10, 4.3.1, C6 | Nhân viên quầy được phân công ship; màn phân công gom đơn theo phường, tick nhiều đơn rồi phân một lần | `App.jsx`, `AdminLayout.jsx`, `admin/GiaoNhan.jsx` |

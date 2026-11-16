@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { App, Button, Card, DatePicker, Flex, Form, Input, List, Modal, Popconfirm, Space, Statistic, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../../services/api';
@@ -7,7 +6,6 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, FULL_H, TABLE_Y_TABS, NameAvatar } from '../../components/common/ui';
 import { vnd, orderCode, date } from '../../utils/format';
-import { useBase } from '../../context/AuthContext';
 
 const FULL = FULL_H;
 
@@ -103,7 +101,6 @@ export default function KhachHang() {
 
 // Chi tiết 1 khách: nút thao tác, số đơn, đã chi, đơn gần đây, địa chỉ
 function CustomerDetail({ customer, detail, onEdit, onLock }) {
-  const base = useBase();   // '/admin' hoặc '/employee'
   const orders = detail?.orders || [];
   const spent = orders.filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
   const label = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
@@ -118,7 +115,6 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
         </div>
       </Flex>
       <Space wrap>
-        <Link to={base + '/tao-don'}><Button type="primary" size="small">Tạo đơn cho khách</Button></Link>
         <Button size="small" icon={<Icon name="edit" size={14} />} onClick={onEdit}>Sửa</Button>
         <Popconfirm title={customer.active ? `Khóa tài khoản của ${customer.name}?` : `Mở khóa tài khoản của ${customer.name}?`} onConfirm={onLock}>
           <Button size="small" danger={customer.active}>{customer.active ? 'Khóa' : 'Mở khóa'}</Button>
@@ -138,14 +134,14 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
           <List size="small" locale={{ emptyText: 'Khách chưa có đơn nào.' }}
             dataSource={[...orders].sort((a, b) => b.id - a.id).slice(0, 3)} renderItem={o => (
               <List.Item>
-                <Link to={base + '/don-hang/' + o.id} style={{ color: 'inherit', width: '100%' }}>
+                <div style={{ width: '100%' }}>
                   <Flex align="center" gap={8}>
                     <span className="mono" style={{ fontSize: 12 }}>{orderCode(o.id)}</span>
                     <Typography.Text ellipsis style={{ flex: 1 }}>{o.items?.map(i => i.serviceName).join(', ')}</Typography.Text>
                     <StatusChip status={o.status} />
                   </Flex>
                   <Typography.Text strong>{vnd(o.totalPrice)}</Typography.Text>
-                </Link>
+                </div>
               </List.Item>
             )} />
         </div>
