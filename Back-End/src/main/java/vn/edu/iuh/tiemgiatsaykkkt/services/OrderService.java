@@ -349,12 +349,13 @@ public class OrderService {
     }
 
     // ===================== LỊCH HẸN LẤY / GIAO (R5) =====================
-    // Mỗi buổi đang bật có 1 số thứ tự liên tục theo ngày: ngày × số buổi + vị trí buổi trong ngày.
+    // Mỗi buổi có 1 số thứ tự liên tục theo ngày: ngày × số buổi + vị trí buổi trong ngày.
+    // Đánh số theo MỌI buổi (kể cả buổi đang tắt), để tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày.
     // Buổi giao phải cách buổi lấy ít nhất MIN_GAP buổi (lấy sáng -> giao sớm nhất tối cùng ngày).
     private static final int MIN_GAP = 2;
 
     private void setSchedule(Order order, OrderRequest request) {
-        List<DeliverySession> sessions = deliverySessionRepository.findByIsActiveTrue().stream()
+        List<DeliverySession> sessions = deliverySessionRepository.findAll().stream()
                 .sorted(java.util.Comparator.comparing(DeliverySession::getStartTime)).toList();
         Long pickupIdx = null;
         if (request.getPickupDate() != null && request.getPickupSessionId() != null) {
@@ -381,7 +382,7 @@ public class OrderService {
     }
 
     private DeliverySession pickSession(List<DeliverySession> sessions, Long id) {
-        return sessions.stream().filter(s -> s.getId().equals(id)).findFirst()
+        return sessions.stream().filter(s -> s.getId().equals(id) && Boolean.TRUE.equals(s.getIsActive())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Buổi giao nhận không tồn tại hoặc đang tắt"));
     }
 

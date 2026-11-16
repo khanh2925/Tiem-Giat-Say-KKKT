@@ -308,7 +308,7 @@ function AreaModal({ area, onClose, onSaved }) {
   const [form] = Form.useForm();
 
   const save = async ({ name, feePerTurn }) => {
-    const body = { name: name.trim(), feePerTurn: Number(feePerTurn) || 0, isActive: area.id ? area.isActive : true };
+    const body = { name: name.trim(), feePerTurn, isActive: area.id ? area.isActive : true };
     try {
       if (area.id) await api.put('/api/delivery-areas/' + area.id, body);
       else await api.post('/api/delivery-areas', body);
@@ -322,7 +322,7 @@ function AreaModal({ area, onClose, onSaved }) {
         <Form.Item name="name" label="Tên khu vực" rules={[{ required: true, whitespace: true, message: 'Nhập tên khu vực' }]}>
           <Input placeholder="VD Phường 5, Gò Vấp" />
         </Form.Item>
-        <Form.Item name="feePerTurn" label="Phí mỗi lượt" extra="Tính cho mỗi chiều tận nhà (shipper lấy hoặc shipper giao). Đơn đã đặt giữ phí cũ." style={{ marginBottom: 0 }}>
+        <Form.Item name="feePerTurn" label="Phí mỗi lượt" rules={[{ required: true, type: 'number', min: 0, message: 'Phí mỗi lượt không được âm' }]} extra="Tính cho mỗi chiều tận nhà (shipper lấy hoặc shipper giao). Đơn đã đặt giữ phí cũ." style={{ marginBottom: 0 }}>
           <MoneyInput />
         </Form.Item>
       </Form>

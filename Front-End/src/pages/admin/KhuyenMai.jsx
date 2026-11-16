@@ -102,10 +102,10 @@ function PromoModal({ promo, onClose, onSaved }) {
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="discount" label="Giảm (%)" style={{ flex: 1 }} rules={[{ required: true, type: 'number', min: 1, max: 100, message: 'Mức giảm từ 1% đến 100%' }]}>
-            <InputNumber style={{ width: '100%' }} min={1} max={100} suffix="%" />
+            <InputNumber style={{ width: '100%' }} suffix="%" />
           </Form.Item>
-          <Form.Item name="kg" label="Số kg tối thiểu" style={{ flex: 1 }}>
-            <InputNumber style={{ width: '100%' }} min={0} placeholder="Trống = không yêu cầu" suffix="kg" />
+          <Form.Item name="kg" label="Số kg tối thiểu" style={{ flex: 1 }} rules={[{ type: 'number', min: 0, message: 'Số kg không được âm' }]}>
+            <InputNumber style={{ width: '100%' }} placeholder="Trống = không yêu cầu" suffix="kg" />
           </Form.Item>
         </Flex>
         <Form.Item name="range" label="Thời gian chạy" rules={[{ validator: (_, v) => v?.[0] && v?.[1] ? Promise.resolve() : Promise.reject(new Error('Chọn đủ ngày bắt đầu và ngày kết thúc')) }]}>
