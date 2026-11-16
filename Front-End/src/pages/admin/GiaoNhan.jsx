@@ -9,7 +9,8 @@ import { useAuth } from '../../context/AuthContext';
 import { PageHeader, Tabs, Loading, MoneyInput, FULL_H, TABLE_Y, NameAvatar } from '../../components/common/ui';
 
 const TODAY = new Date().toLocaleDateString('sv-SE'); // "2026-11-13" theo giờ máy
-const TABS = [{ key: 'trips', label: 'Lượt giao nhận' }, { key: 'areas', label: 'Khu vực & phí' }, { key: 'slots', label: 'Buổi giao' }];
+// Quản lý: thiết lập khu vực, phí, buổi giao. Nhân viên quầy: phân công lượt lấy / giao cho shipper (một phần của Quản lý đơn hàng)
+const TABS = [{ key: 'areas', label: 'Khu vực & phí' }, { key: 'slots', label: 'Buổi giao' }];
 const TYPES = [['ALL', 'Tất cả'], ['PICKUP', 'Lấy đồ'], ['RETURN', 'Giao đồ']];
 const hhmm = (t) => (t || '').slice(0, 5);
 const onOff = (on) => <Tag color={on ? 'success' : 'default'}>{on ? 'Đang dùng' : 'Tạm ngưng'}</Tag>;
@@ -22,7 +23,7 @@ const shortSession = (name) => (name || '').split(' (')[0];   // "Sáng (08:00�
 export default function GiaoNhan() {
   const { message } = App.useApp();
   const isAdmin = useAuth().user?.roleName === 'ADMIN';
-  const [tab, setTab] = useState('trips');
+  const [tab, setTab] = useState(isAdmin ? 'areas' : 'trips');
   const [tasks, setTasks] = useState([]);       // các lượt đã phân công
   const [orders, setOrders] = useState([]);
   const [shippers, setShippers] = useState([]);
