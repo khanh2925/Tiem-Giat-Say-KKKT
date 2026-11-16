@@ -3,18 +3,35 @@
 Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nhóm 15, môn Lập trình WWW (Java).
 
 - Front-End: React 18 + JavaScript + Vite (thư mục `Front-End`)
-- Back-End: Java 21, Spring Boot 3.5.7, Spring Data JPA, REST API (thư mục `Back-End`)
-- Database: MariaDB
+- Back-End: Java 21, Spring Boot 3.5.7, Spring Data JPA + Spring Data MongoDB, REST API (thư mục `Back-End`)
+- Database: **MariaDB** (CSDL quan hệ) + **MongoDB** (NoSQL), xem mục [Hai cơ sở dữ liệu](#hai-cơ-sở-dữ-liệu)
 
 ## Chạy Back-End
 
-1. Cài JDK 21 và MariaDB.
+1. Cài JDK 21, MariaDB (11.7 trở lên) và MongoDB. MongoDB trên macOS:
+   ```bash
+   brew tap mongodb/brew && brew trust mongodb/brew
+   brew install mongodb-community
+   brew services start mongodb-community
+   ```
+   Windows: cài MongoDB Community Server (chọn "Install as a Service"). Xem dữ liệu bằng **MongoDB Compass**, kết nối `mongodb://localhost:27017`.
 2. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
 3. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Database `tiemgiatsaykkkt` sẽ tự tạo khi chạy.
 4. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
 5. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
 6. Hibernate tự tạo bảng. Sau đó chạy `database/sample-data/sample_data.sql` trong HeidiSQL để có dữ liệu mẫu.
 7. Kiểm tra: mở `http://localhost:8080/api`.
+
+## Hai cơ sở dữ liệu
+
+| CSDL | Lưu gì | Vì sao chọn |
+|---|---|---|
+| **MariaDB** (`tiemgiatsaykkkt`) | Nghiệp vụ: đơn, khách, dịch vụ, thanh toán, giao nhận… + bảng `vector_store` cho tìm kiếm AI | Dữ liệu có quan hệ chặt, cần khóa ngoại và giao dịch; MariaDB 11.7 lưu được vector ngay trong bảng |
+| **MongoDB** (`tiemgiatsaykkkt`) | `user_events`: hành vi khách (xem dịch vụ, thêm giỏ, đặt) cho gợi ý "Hay dùng"<br>`order_logs`: nhật ký đơn (đổi trạng thái, cân lại, thu tiền, shipper lấy/giao/hụt…) | Rất nhiều bản ghi nhỏ, chỉ ghi thêm, mỗi loại sự kiện có trường riêng; đọc theo dòng thời gian hoặc đếm bằng aggregation |
+
+- Code MongoDB nằm ở `tracking/` (UserEvent) và `orderlog/` (OrderLog): `@Document` + `MongoRepository`, viết giống JPA.
+- Hai CSDL không chung giao dịch: nhật ký đơn chỉ ghi sang MongoDB **sau khi** MariaDB lưu đơn thành công (`OrderLogService`). MongoDB tắt thì đơn vẫn chạy, chỉ thiếu nhật ký.
+- MongoDB không cần dữ liệu mẫu: dùng web một lúc là có tracking và nhật ký.
 
 ## Chạy Front-End
 

@@ -5,6 +5,7 @@ import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
+import OrderTimeline from '../../components/common/OrderTimeline';
 import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
 import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
@@ -115,9 +116,15 @@ function OrderDetail({ order, payment, canReview, onBack }) {
             </Card>
           )}
         </Flex>
-        <Card size="small" title="Giao nhận & thanh toán">
-          <Descriptions column={1} size="small" items={info} />
-        </Card>
+        <Flex vertical gap={16}>
+          <Card size="small" title="Giao nhận & thanh toán">
+            <Descriptions column={1} size="small" items={info} />
+          </Card>
+          {/* Lịch sử đơn (nhật ký đọc từ MongoDB): khách chỉ thấy vai trò người làm, không thấy tên nhân viên */}
+          <Card size="small" title="Lịch sử đơn" styles={{ body: { maxHeight: 220, overflowY: 'auto', paddingBlock: 4 } }}>
+            <OrderTimeline orderId={order.id} reloadKey={order} showName={false} />
+          </Card>
+        </Flex>
       </div>
     </Card>
   );

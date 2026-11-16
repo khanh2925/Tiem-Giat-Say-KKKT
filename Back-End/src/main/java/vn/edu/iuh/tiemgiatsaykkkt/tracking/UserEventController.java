@@ -31,7 +31,7 @@ public class UserEventController {
         Map<String, Object> body = new HashMap<>();   // không trả entity để khỏi lặp JSON
         body.put("id", saved.getId());
         body.put("eventType", saved.getEventType());
-        body.put("serviceId", saved.getService().getId());
+        body.put("serviceId", saved.getServiceId());
         body.put("createdAt", saved.getCreatedAt());
         return ResponseEntity.status(HttpStatus.CREATED).body(body);
     }

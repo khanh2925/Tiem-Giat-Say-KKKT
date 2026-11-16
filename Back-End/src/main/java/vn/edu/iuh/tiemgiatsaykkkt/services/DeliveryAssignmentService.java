@@ -36,6 +36,7 @@ public class DeliveryAssignmentService {
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
         List<DeliveryAssignment> list = deliveryAssignmentRepository.findTasks(staffId, date, sessionId, assignmentType, status);
@@ -71,6 +72,7 @@ public class DeliveryAssignmentService {
         }
 
         a.setDeliveryStatus(DeliveryStatus.DELIVERING);
+        orderLog.log(order.getId(), "TRIP", "Shipper" + shipperName(a) + (isReturn(a) ? " bắt đầu đi giao" : " bắt đầu đi lấy đồ"));
         return done(a, "Bắt đầu chuyến thành công");
     }
 
@@ -85,10 +87,9 @@ public class DeliveryAssignmentService {
         // Đồ về tiệm -> PENDING_PAYMENT (chờ tiệm cân, kiểm đồ, chốt giá - mục 6.1, 6.2)
         order.setReceivedDate(LocalDateTime.now());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
-        String line = "[Lấy hàng thành công lúc " + now() + "]";
-        if (request != null && request.getBagCount() != null) line += " - Số túi: " + request.getBagCount();
-        if (request != null) line += noteOf(request.getNote());
-        addNote(order, line);
+        String line = "Shipper lấy đồ thành công, đồ đã về tiệm";
+        if (request != null && request.getBagCount() != null) line += " (" + request.getBagCount() + " túi)";
+        orderLog.log(order.getId(), "PICKUP", line + noteOf(request), data("bagCount", request == null ? null : request.getBagCount(), request));
         orderRepository.save(order);
 
         saveImage(a, request != null ? request.getImgUrl() : null);
@@ -113,10 +114,9 @@ public class DeliveryAssignmentService {
         order.setStatus(paidBefore || paidNow ? OrderStatus.COMPLETED : OrderStatus.SHIPPED);
         order.setReturnedDate(LocalDateTime.now());
 
-        String line = "[Giao hàng thành công lúc " + now() + "]";
-        if (paidNow) line += " - Đã xác nhận khách chuyển khoản vào tài khoản tiệm";
-        if (request != null) line += noteOf(request.getNote());
-        addNote(order, line);
+        String line = "Giao hàng thành công" + (paidNow ? ", khách đã chuyển khoản, đơn hoàn tất"
+                : paidBefore ? ", đơn hoàn tất" : ", chưa thu tiền");
+        orderLog.log(order.getId(), "DELIVER", line + noteOf(request), data("paid", paidBefore || paidNow, request));
         orderRepository.save(order);
 
         saveImage(a, request != null ? request.getImgUrl() : null);
@@ -133,6 +133,7 @@ public class DeliveryAssignmentService {
         String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
                 ? request.getReason().trim() : "Khách không liên lạc được";
         String extra = request != null ? noteOf(request.getNote()) : "";
+        java.util.Map<String, Object> info = data("reason", reason, null);
 
         if (isReturn(a)) {
             requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
@@ -143,16 +144,16 @@ public class DeliveryAssignmentService {
                 order.setStatus(OrderStatus.READY_FOR_PICKUP);
                 order.setReceiverStreet(null);
                 order.setIsDelivery(false);
-                addNote(order, "[Giao hụt lần 2: " + reason + extra + " -> Thôi giao tận nhà, khách tự tới quầy lấy]");
+                orderLog.log(order.getId(), "FAIL", "Giao hụt lần 2: " + reason + extra + ". Thôi giao tận nhà, khách tự tới quầy lấy", with(info, "attempt", 2));
             } else {
                 // Hụt lần 1: mang đồ về tiệm, giữ địa chỉ để hẹn giao lại
                 order.setStatus(OrderStatus.FAILED);
-                addNote(order, "[Giao hụt lần 1: " + reason + extra + " -> Mang đồ về tiệm, chờ hẹn giao lại]");
+                orderLog.log(order.getId(), "FAIL", "Giao hụt lần 1: " + reason + extra + ". Đồ mang về tiệm, chờ hẹn giao lại", with(info, "attempt", 1));
             }
         } else {
             // Lấy đồ thất bại: đơn vẫn chờ lấy, quay lại danh sách chưa phân công
             requireOrder(order, "Đơn " + code(order) + " không còn chờ lấy đồ", OrderStatus.PENDING);
-            addNote(order, "[Lấy đồ thất bại: " + reason + extra + " -> Chờ tiệm liên hệ hẹn ca khác]");
+            orderLog.log(order.getId(), "FAIL", "Lấy đồ thất bại: " + reason + extra + ". Chờ tiệm hẹn ca khác", info);
         }
         orderRepository.save(order);
 
@@ -222,13 +223,15 @@ public class DeliveryAssignmentService {
             order.setStatus(OrderStatus.READY_FOR_PICKUP);
             orderRepository.save(order);
         }
+        orderLog.log(order.getId(), "ASSIGN", "Phân công shipper" + shipperName(a) + (type.equals("PICKUP") ? " lấy đồ" : " giao đồ")
+                + " ngày " + day.format(DateTimeFormatter.ofPattern("dd/MM")) + ", buổi " + a.getDeliverySession().getName(),
+                java.util.Map.of("type", type, "date", day.toString(), "session", a.getDeliverySession().getName()));
         return mapToResponse(deliveryAssignmentRepository.save(a));
     }
 
     // ===================== HÀM PHỤ =====================
 
     private static final List<DeliveryStatus> OPEN = List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING);
-    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy");
 
     // Lượt shipper thao tác: phải tồn tại, gắn với đơn và đúng người được phân
     private DeliveryAssignment shipperTask(Long id, Long staffId) {
@@ -322,13 +325,27 @@ public class DeliveryAssignmentService {
 
     private boolean isReturn(DeliveryAssignment a) { return "RETURN".equalsIgnoreCase(a.getAssignmentType()); }
 
-    private void addNote(Order o, String line) {
-        o.setNote(o.getNote() == null || o.getNote().isEmpty() ? line : o.getNote() + "\n" + line);
+    // Ghi chú shipper nhập kèm thao tác -> nối vào câu nhật ký
+    private String noteOf(String note) { return note == null || note.isBlank() ? "" : ". Ghi chú: " + note.trim(); }
+    private String noteOf(Object request) {
+        String n = request instanceof PickupConfirmRequest p ? p.getNote() : request instanceof DeliverConfirmRequest d ? d.getNote() : null;
+        return noteOf(n);
+    }
+    private String shipperName(DeliveryAssignment a) {
+        return a.getDeliveryStaff() == null ? "" : " " + a.getDeliveryStaff().getName();
+    }
+    // Trường riêng của dòng nhật ký (bỏ qua giá trị null vì Map.of không nhận null)
+    private java.util.Map<String, Object> data(String key, Object value, Object request) {
+        java.util.Map<String, Object> m = new java.util.HashMap<>();
+        if (value != null) m.put(key, value);
+        String n = request instanceof PickupConfirmRequest p ? p.getNote() : request instanceof DeliverConfirmRequest d ? d.getNote() : null;
+        if (n != null && !n.isBlank()) m.put("note", n.trim());
+        return m;
+    }
+    private java.util.Map<String, Object> with(java.util.Map<String, Object> m, String key, Object value) {
+        java.util.Map<String, Object> c = new java.util.HashMap<>(m); c.put(key, value); return c;
     }
 
-    private String noteOf(String note) { return note == null || note.isBlank() ? "" : " - Ghi chú: " + note.trim(); }
-
-    private String now() { return LocalDateTime.now().format(TIME); }
 
     private String code(Order o) { return String.format("DH-%04d", o.getId()); }
 

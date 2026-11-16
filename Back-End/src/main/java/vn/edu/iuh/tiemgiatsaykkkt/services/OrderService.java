@@ -24,6 +24,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
+import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -49,6 +50,7 @@ public class OrderService {
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final DeliverySessionRepository deliverySessionRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
+    private final OrderLogService orderLog;            // nhật ký đơn (MongoDB)
 
     // ===================== XEM ĐƠN =====================
     // readOnly transaction: toResponse() đọc orderDetails, images (lazy). Chatbot gọi các hàm này từ luồng riêng,
@@ -107,7 +109,9 @@ public class OrderService {
         }
         Order order = buildOrder(request);
         order.setStatus(OrderStatus.PENDING);
-        return saveOrder(order, request.getItems());
+        OrderResponse r = saveOrder(order, request.getItems());
+        orderLog.log(r.getId(), "CREATED", "Khách đặt lịch online", Map.of("total", r.getTotalPrice()));
+        return r;
     }
 
     // Nhân viên tạo tại quầy: đã tiếp nhận đồ ngay lúc tạo
@@ -124,7 +128,9 @@ public class OrderService {
         order.setReceivingStaff(staff);
         order.setReceivedDate(LocalDateTime.now());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
-        return saveOrder(order, request.getItems());
+        OrderResponse r = saveOrder(order, request.getItems());
+        orderLog.log(r.getId(), "CREATED", "Tạo đơn tại quầy, đã nhận đồ", Map.of("total", r.getTotalPrice()));
+        return r;
     }
 
     // ===================== ĐỔI TRẠNG THÁI =====================
@@ -163,10 +169,16 @@ public class OrderService {
         // Tiệm nhận đồ tại quầy khi đơn còn chờ lấy: khách đã tự mang tới -> đóng lượt shipper lấy, bỏ phí chiều lấy
         if (order.getStatus() == OrderStatus.PENDING && status != OrderStatus.CANCELLED) {
             deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP");
-            if (Boolean.TRUE.equals(order.getIsPickup())) order.dropLeg(true, "Khách tự mang đồ tới tiệm, không cần shipper lấy");
+            if (Boolean.TRUE.equals(order.getIsPickup())) {
+                double leg = order.dropLeg(true);
+                orderLog.log(order.getId(), "FEE", "Khách tự mang đồ tới tiệm, bỏ phí chiều lấy " + money(leg), Map.of("amount", leg));
+            }
         }
 
+        OrderStatus from = order.getStatus();
         order.setStatus(status);
+        orderLog.log(order.getId(), "STATUS", OrderLogService.STATUS_LABEL.get(from) + " → " + OrderLogService.STATUS_LABEL.get(status),
+                Map.of("from", from.name(), "to", status.name()));
         if ((status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) && order.getReceivedDate() == null) {
             order.setReceivedDate(LocalDateTime.now());
         }
@@ -205,7 +217,8 @@ public class OrderService {
         detail.setItemCondition(item.getItemCondition());
         orderDetailRepository.save(detail);
 
-        addLog(order, "Thêm dịch vụ " + service.getName() + " (đã xác nhận với khách)");
+        orderLog.log(order.getId(), "DETAIL", "Thêm dịch vụ " + service.getName() + " (đã xác nhận với khách)",
+                Map.of("service", service.getName(), "quantity", item.getQuantity()));
         return recalculate(order);
     }
 
@@ -222,11 +235,16 @@ public class OrderService {
         if (item.getQuantity() <= 0) {
             throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
         }
+        double old = detail.getQuantity();
         detail.setQuantity(item.getQuantity());
         if (item.getItemCondition() != null) {
             detail.setItemCondition(item.getItemCondition());
         }
         orderDetailRepository.save(detail);
+        if (old != item.getQuantity()) {
+            orderLog.log(order.getId(), "DETAIL", "Cân/đếm lại " + detail.getService().getName() + ": " + num(old) + " → " + num(item.getQuantity()),
+                    Map.of("service", detail.getService().getName(), "from", old, "to", item.getQuantity()));
+        }
         return recalculate(order);
     }
 
@@ -246,7 +264,7 @@ public class OrderService {
         String serviceName = detail.getService().getName();
         orderDetailRepository.delete(detail);
 
-        addLog(order, "Bỏ dịch vụ " + serviceName + " (đã xác nhận với khách)");
+        orderLog.log(order.getId(), "DETAIL", "Bỏ dịch vụ " + serviceName + " (đã xác nhận với khách)", Map.of("service", serviceName));
         return recalculate(order);
     }
 
@@ -266,6 +284,7 @@ public class OrderService {
         image.setNote(request.getNote());
         image.setCreatedAt(LocalDateTime.now());
         orderImageRepository.save(image);
+        orderLog.log(order.getId(), "IMAGE", "Chụp ảnh đồ" + (request.getNote() == null || request.getNote().isBlank() ? "" : ": " + request.getNote().trim()));
         return toResponse(order);
     }
 
@@ -314,16 +333,9 @@ public class OrderService {
         return service;
     }
 
-    // Ghi thêm 1 dòng vào ghi chú của đơn, kèm thời gian, để biết ai thay đổi gì lúc nào
-    private void addLog(Order order, String content) {
-        String time = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd/MM HH:mm"));
-        String line = "[" + time + "] " + content;
-        if (order.getNote() == null || order.getNote().isBlank()) {
-            order.setNote(line);
-        } else {
-            order.setNote(order.getNote() + "\n" + line);
-        }
-    }
+    // "15000.0" -> "15.000 đ", "3.0" -> "3"
+    private static String money(double v) { return String.format("%,.0f", v).replace(',', '.') + " đ"; }
+    private static String num(double v) { return v == Math.floor(v) ? String.valueOf((long) v) : String.valueOf(v); }
 
     // Đọc lại các dòng chi tiết, tính lại tổng tiền, lưu đơn
     private OrderResponse recalculate(Order order) {

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { Alert, App, Avatar, Button, Card, Descriptions, Flex, Form, Image, Input, InputNumber, List, Modal, Popconfirm, Radio, Select, Space, Steps, Tag, Typography, Upload } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
+import OrderTimeline from '../../components/common/OrderTimeline';
 import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
@@ -93,7 +94,6 @@ export default function ChiTietDon() {
   const next = nextStep(order, !!payment);
   const goTo = (status) => run(() => api.put(`/api/orders/${id}/status?status=${status}`), `Đã chuyển: ${ORDER_STATUS[status].label}`);
   const itemsTotal = order.items.reduce((sum, i) => sum + i.subtotal, 0);
-  const logLines = (order.note || '').split('\n').filter(Boolean);
 
   // ----- Món trong đơn -----
   const changeQty = (item, quantity) => run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity, itemCondition: item.itemCondition }));
@@ -196,9 +196,9 @@ export default function ChiTietDon() {
               )}
             </Card>
 
-            {/* Nhật ký: backend ghi các thay đổi vào ghi chú đơn, mỗi dòng 1 việc; cuộn trong khung */}
-            <Card size="small" title="Ghi chú & nhật ký" style={{ flex: 'none' }} styles={{ body: { maxHeight: 96, overflowY: 'auto', paddingBlock: 4 } }}>
-              <List size="small" split dataSource={logLines} locale={{ emptyText: 'Chưa có ghi chú.' }} renderItem={line => <List.Item style={{ paddingInline: 0 }}>{line}</List.Item>} />
+            {/* Nhật ký đơn: đọc từ MongoDB, mỗi lần đơn tải lại thì tải lại; cuộn trong khung */}
+            <Card size="small" title="Nhật ký đơn" style={{ flex: 'none' }} styles={{ body: { maxHeight: 150, overflowY: 'auto', paddingBlock: 4 } }}>
+              <OrderTimeline orderId={order.id} reloadKey={order} />
             </Card>
           </Flex>
 
@@ -209,7 +209,8 @@ export default function ChiTietDon() {
               <Descriptions size="small" column={1} items={[
                 order.receiverPhone && order.receiverPhone !== order.customerPhone && { key: 'r', label: 'Người nhận', children: `${order.receiverName || ''} ${order.receiverPhone}` },
                 { key: 'a', label: 'Địa chỉ', children: order.receiverStreet ? `${order.receiverStreet}, ${order.deliveryAreaName || ''}` : 'Gửi và nhận đồ tại quầy' },
-                order.receivingStaffName && { key: 's', label: 'NV nhận', children: order.receivingStaffName }
+                order.receivingStaffName && { key: 's', label: 'NV nhận', children: order.receivingStaffName },
+                order.note && { key: 'n', label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> }
               ].filter(Boolean)} />
             </Card>
 
