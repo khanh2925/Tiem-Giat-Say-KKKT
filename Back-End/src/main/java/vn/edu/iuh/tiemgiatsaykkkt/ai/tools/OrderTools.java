@@ -25,18 +25,33 @@ public class OrderTools {
 
     private final OrderService orderService;
 
-    @Tool(description = "Tra cứu một đơn hàng theo mã đơn (số). Trả về trạng thái, các dịch vụ trong đơn và tổng tiền.")
-    public String traCuuDon(@ToolParam(description = "Mã đơn hàng, ví dụ 3") Long maDon) {
+    @Tool(description = "Tra cứu một đơn hàng theo mã đơn (số). Khách đã đăng nhập chỉ cần mã đơn; khách chưa đăng nhập phải cho thêm số điện thoại đặt đơn. Trả về trạng thái, các dịch vụ trong đơn và tổng tiền.")
+    public String traCuuDon(@ToolParam(description = "Mã đơn hàng, ví dụ 3") Long maDon,
+                            @ToolParam(description = "Số điện thoại đặt đơn, chỉ cần khi khách chưa đăng nhập", required = false) String soDienThoai,
+                            ToolContext toolContext) {
         OrderResponse order = orderService.findById(maDon);
-        if (order == null) {
-            return "Không có đơn hàng số " + maDon + ".";
+        // Chỉ trả đơn khi đúng chủ: đơn của khách đang đăng nhập, hoặc người hỏi biết đúng số điện thoại đặt đơn.
+        // Đơn không có và đơn của người khác trả cùng một câu để không dò ra số đơn nào có thật.
+        if (order == null || !(laDonCuaKhach(order, toolContext) || dungSoDienThoai(order, soDienThoai))) {
+            return "Không tìm thấy đơn số " + maDon + " của khách. Nếu chưa đăng nhập, hãy hỏi số điện thoại đã dùng khi đặt đơn.";
         }
         return moTaDon(order);
     }
 
+    private boolean laDonCuaKhach(OrderResponse order, ToolContext toolContext) {
+        Object id = toolContext.getContext().get("customerId");
+        return id != null && order.getCustomerId() != null && order.getCustomerId().equals(Long.parseLong(String.valueOf(id)));
+    }
+
+    private boolean dungSoDienThoai(OrderResponse order, String soDienThoai) {
+        String nhap = soDienThoai == null ? "" : soDienThoai.replaceAll("\\D", "");
+        String that = order.getCustomerPhone() == null ? "" : order.getCustomerPhone().replaceAll("\\D", "");
+        return nhap.length() >= 9 && nhap.equals(that);
+    }
+
     @Tool(description = "Lấy danh sách đơn hàng của chính khách đang trò chuyện. Dùng khi khách hỏi 'đơn của tôi', 'đồ của tôi tới đâu rồi'.")
     public String donCuaToi(ToolContext toolContext) {
-        // customerId do server đặt vào toolContext lúc gọi chat, khách không tự khai được -> không xem được đơn người khác
+        // customerId do server đặt vào toolContext lúc gọi chat (ChatService), khách không tự khai được
         Object id = toolContext.getContext().get("customerId");
         if (id == null || Long.parseLong(String.valueOf(id)) <= 0) {
             return "Khách chưa đăng nhập nên chưa xem được đơn. Hãy mời khách đăng nhập hoặc cho mã đơn cụ thể.";
