@@ -26,6 +26,9 @@ public class OrderResponse {
     private String returnSessionName;
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
+    private LocalDateTime readyDate;
+    private Integer waitingDays;           // số ngày đồ giặt xong nằm ở tiệm chờ khách (null nếu không chờ)
+    private boolean overdue;               // quá hạn giữ đồ (R15)
     private Long customerId;
     private String customerName;
     private String customerPhone;

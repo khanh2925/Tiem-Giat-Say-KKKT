@@ -31,6 +31,7 @@ public class Order {
     @ManyToOne private DeliverySession returnSession;
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
+    private LocalDateTime readyDate;   // lúc giặt xong, bắt đầu tính ngày giữ đồ ở tiệm (R15)
     private String customerName;       // hỗ trợ khách vãng lai
     private String customerPhone;      // hỗ trợ khách vãng lai
     private String receiverName;

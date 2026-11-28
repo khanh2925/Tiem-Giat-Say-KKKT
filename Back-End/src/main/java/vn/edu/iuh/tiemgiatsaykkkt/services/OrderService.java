@@ -141,16 +141,24 @@ public class OrderService {
     private static final Map<OrderStatus, Set<OrderStatus>> NEXT = Map.of(
             OrderStatus.PENDING, Set.of(OrderStatus.PENDING_PAYMENT, OrderStatus.PROCESSING, OrderStatus.CANCELLED),
             OrderStatus.PENDING_PAYMENT, Set.of(OrderStatus.PROCESSING, OrderStatus.CANCELLED),
-            OrderStatus.PROCESSING, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED),
-            OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.COMPLETED, OrderStatus.CANCELLED),
+            OrderStatus.PROCESSING, Set.of(OrderStatus.READY_FOR_PICKUP),
+            OrderStatus.READY_FOR_PICKUP, Set.of(OrderStatus.COMPLETED),
             OrderStatus.SHIPPED, Set.of(OrderStatus.COMPLETED),
-            OrderStatus.FAILED, Set.of(OrderStatus.READY_FOR_PICKUP, OrderStatus.CANCELLED));
+            OrderStatus.FAILED, Set.of(OrderStatus.READY_FOR_PICKUP));
+
+    // R15: đồ giặt xong tiệm giữ tối đa 30 ngày; quá hạn thì nhân viên gọi khách tới lấy
+    public static final int HOLD_DAYS = 30;
 
     @Transactional
     public OrderResponse updateStatus(Long id, OrderStatus status) {
         Order order = orderRepository.findById(id).orElse(null);
         if (order == null) {
             return null;
+        }
+        // R17: đã bắt đầu giặt thì không hủy được, khách nhận lại đồ và trả tiền dịch vụ đã làm
+        if (status == OrderStatus.CANCELLED && order.getStatus() != OrderStatus.PENDING && order.getStatus() != OrderStatus.PENDING_PAYMENT
+                && order.getStatus() != OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đồ đã giặt, không hủy được đơn. Khách nhận lại đồ và thanh toán.");
         }
         if (!NEXT.getOrDefault(order.getStatus(), Set.of()).contains(status)) {
             throw new IllegalArgumentException("Đơn không chuyển sang bước này được: đơn đi từng bước theo quy trình. Tải lại trang để xem trạng thái mới nhất.");
@@ -184,6 +192,9 @@ public class OrderService {
         }
         if (status == OrderStatus.COMPLETED && order.getReturnedDate() == null) {
             order.setReturnedDate(LocalDateTime.now());
+        }
+        if (status == OrderStatus.READY_FOR_PICKUP && order.getReadyDate() == null) {
+            order.setReadyDate(LocalDateTime.now());   // R15: bắt đầu tính ngày giữ đồ
         }
         // Hủy đơn thì đóng các chuyến lấy/giao còn mở để shipper không đi nữa
         if (status == OrderStatus.CANCELLED) {
@@ -567,6 +578,16 @@ public class OrderService {
         if (order.getReturnSession() != null) r.setReturnSessionId(order.getReturnSession().getId());
         r.setReceivedDate(order.getReceivedDate());
         r.setReturnedDate(order.getReturnedDate());
+        r.setReadyDate(order.getReadyDate());
+        // R15: đồ giặt xong đang nằm ở tiệm -> đếm số ngày chờ khách (đơn cũ chưa có readyDate thì tính từ lúc nhận đồ)
+        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) {
+            LocalDateTime from = order.getReadyDate() != null ? order.getReadyDate() : order.getReceivedDate();
+            if (from != null) {
+                int days = (int) java.time.temporal.ChronoUnit.DAYS.between(from.toLocalDate(), java.time.LocalDate.now());
+                r.setWaitingDays(days);
+                r.setOverdue(days > HOLD_DAYS);
+            }
+        }
         r.setCustomerName(order.getCustomerName());
         r.setCustomerPhone(order.getCustomerPhone());
         r.setReceiverName(order.getReceiverName());
