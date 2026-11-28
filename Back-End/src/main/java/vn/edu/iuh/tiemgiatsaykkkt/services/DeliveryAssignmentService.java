@@ -153,7 +153,13 @@ public class DeliveryAssignmentService {
         } else {
             // Lấy đồ thất bại: đơn vẫn chờ lấy, quay lại danh sách chưa phân công
             requireOrder(order, "Đơn " + code(order) + " không còn chờ lấy đồ", OrderStatus.PENDING);
-            orderLog.log(order.getId(), "FAIL", "Lấy đồ thất bại: " + reason + extra + ". Chờ tiệm hẹn ca khác", info);
+            if (failedPickups(order) + 1 >= 2) {
+                // R16: lấy hụt lần 2 -> tiệm hủy đơn (đồ vẫn ở nhà khách, chưa thu tiền), khách đặt lại khi tiện
+                order.setStatus(OrderStatus.CANCELLED);
+                orderLog.log(order.getId(), "FAIL", "Lấy đồ hụt lần 2: " + reason + extra + ". Tiệm hủy đơn, khách đặt lại khi tiện", with(info, "attempt", 2));
+            } else {
+                orderLog.log(order.getId(), "FAIL", "Lấy đồ hụt lần 1: " + reason + extra + ". Chờ tiệm hẹn ca khác", with(info, "attempt", 1));
+            }
         }
         orderRepository.save(order);
 
@@ -317,6 +323,10 @@ public class DeliveryAssignmentService {
         DeliveryAssignmentResponse res = mapToResponse(deliveryAssignmentRepository.save(a));
         res.setMessage(message);
         return res;
+    }
+
+    private long failedPickups(Order order) {
+        return deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(order.getId(), "PICKUP", DeliveryStatus.FAILED);
     }
 
     private long failedReturns(Order order) {

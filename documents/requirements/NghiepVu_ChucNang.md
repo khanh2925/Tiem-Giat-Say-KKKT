@@ -50,6 +50,9 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | R12 | Đơn lưu **giá dịch vụ tại thời điểm đặt** (đơn giá trong chi tiết đơn). Quản lý đổi giá dịch vụ không làm thay đổi đơn cũ. |
 | R13 | Hệ thống ghi lại **ai tạo đơn, ai xử lý, ai thu tiền, ai giao**. Mỗi nhân viên một tài khoản. |
 | R14 | Dịch vụ, phường, buổi, phương thức thanh toán đã được dùng thì **chỉ tạm ngưng**, không xoá. |
+| R15 | Đồ giặt xong tiệm **giữ tối đa 30 ngày**. Quá hạn, màn nhân viên gắn nhãn đỏ "Quá hạn giữ đồ" để gọi khách tới lấy; hệ thống không tự xử lý đồ. |
+| R16 | **Lấy hụt 2 lần** (ship tới nhà không gặp khách) thì tiệm huỷ đơn; đồ vẫn ở nhà khách, chưa thu tiền, khách đặt lại khi tiện. |
+| R17 | **Đã bắt đầu giặt thì không huỷ đơn**. Chỉ huỷ khi đơn còn chờ lấy đồ hoặc đang kiểm đồ; từ "Đang giặt" trở đi khách nhận lại đồ và thanh toán. |
 
 ---
 
@@ -331,7 +334,7 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 #### UC12. Lấy hàng (từ nhà khách về tiệm)
 - **Luồng chính**: bấm "Bắt đầu chuyến" → tới nhà khách → nhận đồ, đếm số túi, ghi mã đơn lên túi → bấm "Đã lấy", nhập số túi → mang về tiệm giao cho nhân viên cửa hàng cân.
 - **Luồng phụ**: khách muốn đổi dịch vụ → ship ghi chú, về tiệm nhân viên sửa đơn.
-- **Lỗi**: khách vắng/không nghe máy → "Không lấy được" + lý do → đơn quay về "chưa phân công".
+- **Lỗi**: khách vắng/không nghe máy → "Không lấy được" + lý do → đơn quay về "chưa phân công". Hụt lần 2 → tiệm huỷ đơn (R16).
 - **Quy tắc**: ship không cân, không báo giá, không thu tiền chiều lấy.
 - **Dữ liệu**: DeliveryAssignment (loại PICKUP), Order.
 
@@ -499,3 +502,4 @@ Mỗi lần đổi quy tắc hoặc use case thì thêm 1 dòng ở đây (mới
 | 14/11/2026 | R10, 4.3.1, C6 | Nhân viên quầy được phân công ship; màn phân công gom đơn theo phường, tick nhiều đơn rồi phân một lần | `App.jsx`, `AdminLayout.jsx`, `admin/GiaoNhan.jsx` |
 | 14/11/2026 | R4, R5, UC06 (C3, C4) | Đặt hàng chọn riêng cách gửi đồ và cách nhận lại, lưu ngày + buổi lấy / giao, phí theo số chiều tận nhà | `Order` (`isDelivery`, `pickupDate/Session`, `returnDate/Session`), `OrderService`, `customer/DatLich.jsx` |
 | 14/11/2026 | R9, C1, C7, C8 | Thu tiền khi nhận lại đồ; khuyến mãi trừ vào đơn; trạng thái đi từng bước | `PaymentService`, `OrderService` (xem mục 7) |
+| 28/11/2026 | R15, R16, R17, UC10, UC12 | Giữ đồ tối đa 30 ngày (nhãn "Quá hạn giữ đồ" ở màn nhân viên); lấy hụt 2 lần thì huỷ đơn; từ "Đang giặt" trở đi không huỷ đơn | `Order.readyDate`, `OrderService.updateStatus` (`HOLD_DAYS`), `DeliveryAssignmentService.reportFailure`; `staff/DonHang.jsx`, `staff/ChiTietDon.jsx` |

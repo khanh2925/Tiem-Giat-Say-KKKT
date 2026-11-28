@@ -25,13 +25,16 @@ Khi kiểm đồ, nếu cần thêm dịch vụ (ví dụ tẩy vết bẩn) ho�
 Khách trả tiền một lần, khi nhận lại đồ. Tại quầy nhận tiền mặt hoặc chuyển khoản. Giao tận nhà thì khách chuyển khoản lúc nhận đồ, nhân viên giao hàng không nhận tiền mặt. Tiệm không có cổng thanh toán online. Mỗi đơn chỉ thanh toán một lần, số tiền lấy đúng tổng tiền của đơn. Đã thanh toán thì không sửa dịch vụ, không huỷ đơn.
 
 ## Giao không thành công
-Nếu giao hụt (khách không có nhà, không liên lạc được), tiệm hẹn lại và giao lần hai. Giao hụt 2 lần thì tiệm không giao nữa, đồ để tại tiệm và khách tự tới quầy lấy.
+Nếu giao hụt (khách không có nhà, không liên lạc được), tiệm hẹn lại và giao lần hai. Giao hụt 2 lần thì tiệm không giao nữa, đồ để tại tiệm và khách tự tới quầy lấy. Tiệm tới lấy đồ mà hụt 2 lần thì tiệm huỷ đơn, khách đặt lại khi tiện.
+
+## Thời hạn giữ đồ
+Đồ giặt xong tiệm giữ tối đa 30 ngày. Quá hạn, nhân viên sẽ gọi điện nhắc khách tới lấy.
 
 ## Khách hàng và số điện thoại
 Ai gửi đồ cũng phải có tên và số điện thoại. Số điện thoại là duy nhất. Khách gửi đồ tại quầy rồi sau đó đăng ký tài khoản bằng đúng số điện thoại đó sẽ thấy luôn các đơn cũ của mình.
 
 ## Trạng thái đơn hàng
-Chờ tiệm tiếp nhận đồ (khách vừa đặt online); đã nhận đồ, đang cân kiểm và chốt giá; đang giặt; đã xong, sẵn sàng trả hoặc chờ giao; đang giao; hoàn thành (khách đã nhận đồ và trả tiền); giao không thành công; đã huỷ. Huỷ đơn chỉ được khi chưa thanh toán.
+Chờ tiệm tiếp nhận đồ (khách vừa đặt online); đã nhận đồ, đang cân kiểm và chốt giá; đang giặt; đã xong, sẵn sàng trả hoặc chờ giao; đang giao; hoàn thành (khách đã nhận đồ và trả tiền); giao không thành công; đã huỷ. Huỷ đơn chỉ được khi chưa thanh toán và tiệm chưa bắt đầu giặt (đơn còn chờ lấy đồ hoặc đang kiểm đồ).
 
 ## Khuyến mãi
 Tiệm có các chương trình khuyến mãi theo thời gian, ví dụ giặt từ một số kg trở lên được giảm theo phần trăm. Mã nào đang chạy và điều kiện cụ thể thì tra bằng công cụ khuyến mãi. Mỗi đơn áp dụng tối đa một khuyến mãi.

@@ -27,6 +27,8 @@ const SIDE_COLUMNS = ['SHIPPED', 'FAILED'];   // cột phụ (đã giao chưa th
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity}`).join(', ');
 // Nhãn cách gửi / nhận đồ của đơn
+// R15: đồ giặt xong nằm ở tiệm quá 30 ngày -> nhắc nhân viên gọi khách tới lấy
+const holdTag = (o) => o.overdue && <Tag color="error" bordered={false} style={{ marginTop: 4 }}>Quá hạn giữ đồ · {o.waitingDays} ngày</Tag>;
 const shipTag = (o) => <Tag bordered={false} icon={<Icon name={o.isPickup || o.isDelivery ? 'truck' : 'store'} size={12} />} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>{shipText(o)}</Tag>;
 
 export default function DonHang() {
@@ -69,7 +71,7 @@ export default function DonHang() {
     { title: 'Mã đơn', width: 190, render: (o) => <><Typography.Text strong className="mono">{orderCode(o.id)}</Typography.Text><br />{shipTag(o)}</> },
     { title: 'Khách hàng', width: 190, render: (o) => <><Typography.Text strong>{o.customerName}</Typography.Text><br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{o.customerPhone}</Typography.Text></> },
     { title: 'Đồ gửi', render: (o) => <Typography.Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: 0 }}>{itemsText(o)}</Typography.Paragraph> },
-    { title: 'Trạng thái', width: 190, render: (o) => <><StatusChip status={o.status} /><br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{o.receivedDate ? 'Nhận ' + dateTime(o.receivedDate) : 'Chưa nhận đồ'}</Typography.Text></> },
+    { title: 'Trạng thái', width: 190, render: (o) => <><StatusChip status={o.status} />{holdTag(o)}<br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{o.receivedDate ? 'Nhận ' + dateTime(o.receivedDate) : 'Chưa nhận đồ'}</Typography.Text></> },
     { title: 'Tổng tiền', align: 'right', width: 120, render: (o) => <b>{vnd(o.totalPrice)}</b> },
     { align: 'right', width: 160, render: (o) => {
       // Đơn giặt xong mà hẹn giao tận nhà: chờ shipper, không phải trả tại quầy
@@ -116,7 +118,7 @@ export default function DonHang() {
                       <Typography.Text strong className="mono">{orderCode(o.id)}</Typography.Text>
                       <div><Typography.Text strong>{o.customerName}</Typography.Text></div>
                       <Typography.Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: 0, fontSize: 12.5 }}>{itemsText(o)}</Typography.Paragraph>
-                      {shipTag(o)}
+                      {shipTag(o)} {holdTag(o)}
                       <Flex justify="space-between" align="baseline" style={{ marginTop: 6 }}>
                         <Typography.Text type="secondary" style={{ fontSize: 12 }}>{dateTime(o.receivedDate)}</Typography.Text><b>{vnd(o.totalPrice)}</b>
                       </Flex>
