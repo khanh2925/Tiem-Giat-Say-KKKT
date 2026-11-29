@@ -1,0 +1,74 @@
+@startuml seq_quan_ly_loai_dich_vu
+!include _header.puml
+actor "Quản lý" as U
+boundary "DichVu_GUI" as GUI
+control "ServiceCategoryController" as CTRL
+control "ServiceCategoryService" as SVC
+entity "ServiceCategoryRepository" as CR
+database "MariaDB" as DB
+
+== 1. Xem loại dịch vụ ==
+U -> GUI ++ : 1: Chọn "Dịch vụ"
+GUI -> CTRL ++ : 1.1: GET /api/service-categories
+CTRL -> SVC ++ : 1.1.1: findAll()
+SVC -> CR ++ : 1.1.2: findAll()
+CR -> DB ++ : 1.1.3: SELECT service_category
+DB --> CR -- : 1.1.4: các bản ghi
+CR --> SVC -- : 1.1.5: List<ServiceCategory>
+SVC --> CTRL -- : 1.1.6: List<ServiceCategory>
+CTRL --> GUI -- : 1.2: danh sách loại dịch vụ
+GUI --> U -- : 1.3: Hiển thị khung "Danh mục"
+
+U -> GUI ++ : 2: Bấm "Sửa danh mục"
+GUI --> U -- : 2.1: Mở hộp thoại "Danh mục dịch vụ"\nkèm số dịch vụ mỗi loại
+
+== 3. Thêm / đổi tên loại dịch vụ ==
+U -> GUI ++ : 3: Nhập tên bấm "Thêm"\nhoặc sửa tên một loại
+GUI -> CTRL ++ : 3.1: POST /api/service-categories\nhoặc PUT /api/service-categories/{id}
+CTRL -> SVC ++ : 3.1.1: save(category)
+SVC -> CR ++ : 3.1.2: findAll()
+CR -> DB ++ : 3.1.3: SELECT service_category
+DB --> CR -- : 3.1.4: các bản ghi
+CR --> SVC -- : 3.1.5: List<ServiceCategory>
+alt Tên trống / trùng loại khác
+  SVC --> CTRL : 3.1.6: IllegalArgumentException
+  CTRL --> GUI : 3.2: 400 "Loại dịch vụ '...' đã tồn tại"
+  GUI --> U : 3.3: Hiển thị lỗi
+else Hợp lệ
+  SVC -> CR ++ : 3.1.6: save(category)
+  CR -> DB ++ : 3.1.7: INSERT / UPDATE service_category
+  DB --> CR -- : 3.1.8: OK
+  CR --> SVC -- : 3.1.9: ServiceCategory
+  SVC --> CTRL : 3.1.10: ServiceCategory
+  CTRL --> GUI : 3.2: 200 ServiceCategory
+  GUI --> U : 3.3: Báo "Đã thêm" / "Đã đổi tên",\ntải lại danh mục
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+
+== 4. Xóa loại dịch vụ ==
+U -> GUI ++ : 4: Bấm "Xóa", xác nhận
+GUI -> CTRL ++ : 4.1: DELETE /api/service-categories/{id}
+CTRL -> SVC ++ : 4.1.1: delete(id)
+SVC -> CR ++ : 4.1.2: deleteById(id), flush()
+CR -> DB ++ : 4.1.3: DELETE service_category
+alt Loại còn dịch vụ (vướng khoá ngoại)
+  DB --> CR : 4.1.4: lỗi ràng buộc
+  CR --> SVC : 4.1.5: DataIntegrityViolationException
+  SVC --> CTRL : 4.1.6: IllegalArgumentException
+  CTRL --> GUI : 4.2: 400 "Loại dịch vụ này còn dịch vụ bên trong,\nkhông xoá được..."
+  GUI --> U : 4.3: Hiển thị lỗi
+else Xóa được
+  DB --> CR : 4.1.4: OK
+  CR --> SVC : 4.1.5: xong
+  SVC --> CTRL : 4.1.6: xong
+  CTRL --> GUI : 4.2: 204 No Content
+  GUI --> U : 4.3: Báo "Đã xóa", tải lại danh mục
+end
+deactivate DB
+deactivate CR
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

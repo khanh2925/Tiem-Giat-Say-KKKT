@@ -1,0 +1,65 @@
+{
+  "code": "UC019",
+  "name": "Quản lý đánh giá",
+  "owner": "Khôi",
+  "moTa": "Cho phép quản lý xem toàn bộ đánh giá của khách (mới nhất trước) cùng điểm trung bình và phân bố số sao, lọc theo số sao, tìm theo tên khách, mã đơn, nội dung; ẩn đánh giá vi phạm hoặc hiện lại. Đánh giá không bị xóa để giữ lịch sử.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Quản lý đã đăng nhập vào hệ thống với vai trò Quản lý (ADMIN).",
+  "hauDieuKien": "Cờ ẩn (hidden) của đánh giá được đổi và lưu. Đánh giá đã ẩn không còn hiện ở trang chi tiết dịch vụ của khách, không tính vào điểm trung bình; khách viết đánh giá thấy lời báo tiệm đã ẩn. Hiện lại thì đánh giá trở lại như cũ.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Đánh giá” trong nhóm “Khách & phản hồi” trên menu quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị khung “Điểm trung bình” (điểm trên 5, số lượt đánh giá, số đã ẩn, số đánh giá theo từng mức sao) và danh sách đánh giá gồm tên khách, số sao, mã đơn, ngày, các dịch vụ trong đơn, lời nhận xét."
+    },
+    {
+      "ben": "A",
+      "text": "3. Quản lý bấm một mức sao để lọc, hoặc gõ vào ô tìm “Tên khách, mã đơn, nội dung”."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống chỉ hiện các đánh giá khớp; không có thì hiện “Chưa có đánh giá nào khớp.”"
+    },
+    {
+      "ben": "A",
+      "text": "5. Quản lý bấm “Ẩn” ở một đánh giá vi phạm và xác nhận “Ẩn đánh giá của …?” (“Khách khác sẽ không thấy đánh giá này nữa.”)."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống đổi đánh giá sang trạng thái ẩn, lưu lại và báo “Đã ẩn đánh giá”."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống hiện đánh giá đó mờ kèm nhãn “Đã ẩn”, nút đổi thành “Hiện lại” và tính lại điểm trung bình chỉ với các đánh giá đang hiện."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "A",
+      "text": "3.1. Quản lý bấm lại mức sao đang chọn hoặc chọn “Mọi số sao” để bỏ lọc."
+    },
+    {
+      "ben": "A",
+      "text": "5a. Hiện lại: quản lý bấm “Hiện lại” ở một đánh giá đã ẩn."
+    },
+    {
+      "ben": "S",
+      "text": "5a.1. Hệ thống bỏ cờ ẩn, báo “Đã hiện lại đánh giá”; đánh giá hiện lại ở trang khách và được tính vào điểm trung bình."
+    },
+    {
+      "ben": "S",
+      "text": "2.1. Tải danh sách lỗi: hệ thống hiện câu báo lỗi ngay trong khung danh sách."
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Đánh giá không còn tồn tại: hệ thống trả về không tìm thấy (404), báo lỗi và không đổi gì."
+    }
+  ],
+  "activity": "act_quan_ly_danh_gia",
+  "sequence": "seq_quan_ly_danh_gia"
+}

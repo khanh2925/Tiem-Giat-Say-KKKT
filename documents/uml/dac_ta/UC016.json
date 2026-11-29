@@ -1,0 +1,35 @@
+{
+  "code": "UC016",
+  "name": "Quản lý chương trình khuyến mãi",
+  "owner": "Kha",
+  "moTa": "Cho phép quản lý xem, tìm kiếm, lọc các chương trình khuyến mãi theo trạng thái; thêm mới, chỉnh sửa (tên, mức giảm theo %, số kg tối thiểu, thời gian chạy); tạm ngưng, chạy lại hoặc xóa chương trình khuyến mãi.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Người dùng đã đăng nhập với vai trò Quản lý (ADMIN).",
+  "hauDieuKien": "Chương trình khuyến mãi được thêm, cập nhật, đổi trạng thái hoạt động hoặc xóa trong cơ sở dữ liệu và bảng khuyến mãi hiển thị cập nhật. Chương trình đang hoạt động và còn trong thời gian chạy mới được áp cho đơn mới; đơn đã áp khuyến mãi không bị ảnh hưởng.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {"ben": "A", "text": "1. Quản lý chọn mục “Khuyến mãi” trên thanh điều hướng quản trị."},
+    {"ben": "S", "text": "2. Hệ thống hiển thị bảng chương trình khuyến mãi với các cột “Chương trình”, “Giảm”, “Điều kiện”, “Thời gian”, “Trạng thái” (“Đang chạy”, “Sắp chạy”, “Tạm ngưng”, “Hết hạn”) và các tab lọc “Tất cả”, “Đang chạy”, “Tạm ngưng”, “Hết hạn”."},
+    {"ben": "A", "text": "3. Quản lý bấm “Thêm khuyến mãi” hoặc bấm “Sửa” ở một chương trình."},
+    {"ben": "S", "text": "4. Hệ thống hiển thị hộp thoại “Thêm khuyến mãi” hoặc “Sửa khuyến mãi” với các ô “Tên chương trình”, “Giảm (%)”, “Số kg tối thiểu”, “Thời gian chạy” (ngày bắt đầu, ngày kết thúc) và công tắc “Cho chạy ngay”."},
+    {"ben": "A", "text": "5. Quản lý nhập hoặc chỉnh sửa thông tin rồi bấm “Lưu”."},
+    {"ben": "S", "text": "6. Hệ thống kiểm tra tên không trống và không trùng chương trình khác, có đủ ngày bắt đầu và ngày kết thúc, ngày kết thúc không trước ngày bắt đầu, mức giảm từ 1 đến 100%, số kg không âm."},
+    {"ben": "S", "text": "7. Hệ thống lưu chương trình vào cơ sở dữ liệu (số kg bỏ trống lưu là 0, nghĩa là không yêu cầu số kg), báo “Đã thêm khuyến mãi” hoặc “Đã lưu”, đóng hộp thoại và tải lại bảng."}
+  ],
+  "luongThayThe": [
+    {"ben": "A", "text": "3a. Tìm kiếm hoặc lọc: quản lý nhập từ khóa vào ô “Tìm tên khuyến mãi” hoặc chọn một tab trạng thái."},
+    {"ben": "S", "text": "3a.1. Hệ thống lọc và hiển thị các chương trình khớp tên và trạng thái; không có thì báo “Không có chương trình nào khớp.”"},
+    {"ben": "A", "text": "3b. Tạm ngưng hoặc chạy lại: quản lý bấm “Tạm ngưng” (hoặc “Chạy lại”) ở một chương trình chưa hết hạn."},
+    {"ben": "S", "text": "3b.1. Hệ thống hỏi lại “Tạm ngưng \"<tên>\"?” kèm lưu ý “Đơn mới sẽ không áp được khuyến mãi này.” (hoặc “Chạy lại \"<tên>\"?”)."},
+    {"ben": "A", "text": "3b.2. Quản lý xác nhận."},
+    {"ben": "S", "text": "3b.3. Hệ thống đảo trạng thái hoạt động của chương trình, lưu và tải lại bảng."},
+    {"ben": "A", "text": "3c. Xóa: quản lý bấm “Xóa” ở một chương trình và xác nhận câu hỏi “Xóa khuyến mãi \"<tên>\"?”."},
+    {"ben": "S", "text": "3c.1. Hệ thống xóa chương trình, báo “Đã xóa” và tải lại bảng."},
+    {"ben": "S", "text": "3c.2. Chương trình đã được áp cho đơn hàng: hệ thống báo “Không thể xoá khuyến mãi này vì đã có đơn hàng áp dụng. Vui lòng chuyển trạng thái sang tạm ngưng.” và không xóa."},
+    {"ben": "S", "text": "5.1. Bỏ trống tên, mức giảm ngoài 1–100, số kg âm hoặc chưa chọn đủ ngày: hệ thống giữ hộp thoại và báo dưới ô nhập (“Nhập tên chương trình”, “Mức giảm từ 1% đến 100%”, “Số kg không được âm”, “Chọn đủ ngày bắt đầu và ngày kết thúc”); quản lý sửa rồi quay lại bước 5."},
+    {"ben": "S", "text": "6.1. Tên trùng chương trình khác: hệ thống báo “Tên chương trình khuyến mãi '<tên>' đã tồn tại” (khi thêm) hoặc “Tên chương trình khuyến mãi '<tên>' đã được sử dụng” (khi sửa), không lưu; quản lý sửa rồi quay lại bước 5."}
+  ],
+  "activity": "act_quan_ly_khuyen_mai",
+  "sequence": "seq_quan_ly_khuyen_mai"
+}

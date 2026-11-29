@@ -1,0 +1,57 @@
+{
+  "code": "UC014",
+  "name": "Báo cáo và thống kê",
+  "owner": "Thanh",
+  "moTa": "Cho phép quản lý xem báo cáo kinh doanh theo khoảng thời gian (Hôm nay, 7 ngày qua, 30 ngày qua, Tháng này): tổng doanh thu, tổng số đơn, giá trị trung bình mỗi đơn, số khách hàng sử dụng, số đơn theo trạng thái, dịch vụ dùng nhiều nhất và số lượt lấy, giao xong của từng shipper.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Người dùng đã đăng nhập với vai trò Quản lý (ADMIN).",
+  "hauDieuKien": "Không thay đổi dữ liệu. Báo cáo hiển thị đúng số liệu của khoảng thời gian đã chọn.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Báo cáo” trên thanh điều hướng quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống chọn sẵn khoảng “7 ngày qua”, tính ngày bắt đầu, ngày kết thúc và gửi yêu cầu báo cáo."
+    },
+    {
+      "ben": "S",
+      "text": "3. Hệ thống lấy các đơn có mốc ngày trong khoảng (ngày nhận đồ, nếu chưa có thì ngày thu tiền, ngày trả hoặc ngày hẹn lấy/giao sớm nhất), đếm tổng số đơn, số đơn hoàn tất và số đơn theo từng trạng thái."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống tính doanh thu từ các khoản thanh toán thành công có ngày thu trong khoảng, số khách có đơn (khách vãng lai tính theo SĐT, bỏ đơn huỷ), số đơn có dùng từng dịch vụ và số lượt lấy, giao đã xong của từng shipper."
+    },
+    {
+      "ben": "S",
+      "text": "5. Hệ thống hiển thị trang “Báo cáo kinh doanh” kèm khoảng ngày: bốn ô “Tổng doanh thu”, “Tổng số đơn giặt”, “Giá trị TB / đơn”, “Khách hàng sử dụng”; các khung “Đơn theo trạng thái”, “Dịch vụ dùng nhiều nhất” (6 dịch vụ đầu) và “Shipper” (Đã lấy, Đã giao)."
+    },
+    {
+      "ben": "A",
+      "text": "6. Quản lý chọn khoảng khác: “Hôm nay”, “30 ngày qua” hoặc “Tháng này” (hoặc bấm làm mới)."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống tính lại theo khoảng mới (như bước 3–4) và hiển thị báo cáo."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "S",
+      "text": "2.1. Ngày kết thúc trước ngày bắt đầu: hệ thống báo “Ngày kết thúc phải sau hoặc bằng ngày bắt đầu” (giao diện chỉ gửi các khoảng hợp lệ nên chủ yếu chặn khi gọi API trực tiếp)."
+    },
+    {
+      "ben": "S",
+      "text": "2.2. Tài khoản không phải quản lý gọi báo cáo: hệ thống từ chối với “Tài khoản của bạn không có quyền làm việc này.”."
+    },
+    {
+      "ben": "S",
+      "text": "5.1. Không có đơn trong khoảng: khung “Đơn theo trạng thái” hiện “Chưa có đơn trong khoảng này.”, khung “Dịch vụ dùng nhiều nhất” hiện “Chưa có số liệu.”; không có shipper giao xong lượt nào thì ẩn khung “Shipper”."
+    }
+  ],
+  "activity": "act_bao_cao_thong_ke",
+  "sequence": "seq_bao_cao_thong_ke"
+}

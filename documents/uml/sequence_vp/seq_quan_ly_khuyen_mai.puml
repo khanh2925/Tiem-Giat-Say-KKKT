@@ -1,0 +1,92 @@
+@startuml seq_quan_ly_khuyen_mai
+!include _header.puml
+actor "Quản lý" as U
+boundary "KhuyenMai_GUI" as GUI
+control "PromotionController" as CTRL
+control "PromotionService" as SVC
+entity "PromotionRepository" as PR
+database "MariaDB" as DB
+
+== 1. Xem chương trình khuyến mãi ==
+U -> GUI ++ : 1: Chọn "Khuyến mãi"
+GUI -> CTRL ++ : 1.1: GET /api/promotions
+CTRL -> SVC ++ : 1.1.1: findAll()
+SVC -> PR ++ : 1.1.2: findAll()
+PR -> DB ++ : 1.1.3: SELECT promotion
+DB --> PR -- : 1.1.4: các bản ghi
+PR --> SVC -- : 1.1.5: List<Promotion>
+SVC --> CTRL -- : 1.1.6: List<PromotionResponse>
+CTRL --> GUI -- : 1.2: danh sách khuyến mãi
+GUI --> U -- : 1.3: Bảng theo tab "Tất cả", "Đang chạy",\n"Tạm ngưng", "Hết hạn"
+
+== 2. Thêm / sửa khuyến mãi ==
+U -> GUI ++ : 2: Nhập tên, mức giảm, số kg,\nthời gian chạy, bấm "Lưu"
+alt Thiếu tên / giảm ngoài 1-100% / kg âm / thiếu ngày
+  GUI --> U : 2.1: Báo lỗi dưới ô nhập, vd "Mức giảm từ 1% đến 100%"
+else Hợp lệ
+  GUI -> CTRL ++ : 2.1: POST /api/promotions\nhoặc PUT /api/promotions/{id}
+  CTRL -> SVC ++ : 2.1.1: create(request) / update(id, request)
+  SVC -> SVC : 2.1.2: validateRequest(request, id)
+  SVC -> PR ++ : 2.1.3: existsByNameIgnoreCase(name)\n/ existsByNameIgnoreCaseAndIdNot(name, id)
+  PR -> DB ++ : 2.1.4: SELECT promotion
+  DB --> PR -- : 2.1.5: có / không
+  PR --> SVC -- : 2.1.6: boolean
+  alt Trùng tên / ngày kết thúc trước ngày bắt đầu
+    SVC --> CTRL : 2.1.7: IllegalArgumentException
+    CTRL --> GUI : 2.2: 400 "Tên chương trình khuyến mãi '...' đã tồn tại"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    SVC -> PR ++ : 2.1.7: save(promotion)
+    PR -> DB ++ : 2.1.8: INSERT / UPDATE promotion
+    DB --> PR -- : 2.1.9: OK
+    PR --> SVC -- : 2.1.10: Promotion
+    SVC --> CTRL : 2.1.11: PromotionResponse
+    CTRL --> GUI : 2.2: 201 / 200 PromotionResponse
+    GUI --> U : 2.3: "Đã thêm khuyến mãi" / "Đã lưu", tải lại bảng
+  end
+  deactivate SVC
+  deactivate CTRL
+end
+deactivate GUI
+
+== 3. Tạm ngưng / chạy lại ==
+U -> GUI ++ : 3: Bấm "Tạm ngưng" / "Chạy lại", xác nhận
+GUI -> CTRL ++ : 3.1: PUT /api/promotions/{id}/toggle-active
+CTRL -> SVC ++ : 3.1.1: toggleActive(id)
+SVC -> PR ++ : 3.1.2: findById(id)
+PR -> DB ++ : 3.1.3: SELECT promotion
+DB --> PR -- : 3.1.4: bản ghi
+PR --> SVC -- : 3.1.5: Optional<Promotion>
+SVC -> PR ++ : 3.1.6: save(promotion) - active đảo ngược
+PR -> DB ++ : 3.1.7: UPDATE promotion
+DB --> PR -- : 3.1.8: OK
+PR --> SVC -- : 3.1.9: Promotion
+SVC --> CTRL -- : 3.1.10: PromotionResponse
+CTRL --> GUI -- : 3.2: 200 OK
+GUI --> U -- : 3.3: Tải lại bảng
+
+== 4. Xóa khuyến mãi ==
+U -> GUI ++ : 4: Bấm "Xóa", xác nhận
+GUI -> CTRL ++ : 4.1: DELETE /api/promotions/{id}
+CTRL -> SVC ++ : 4.1.1: delete(id)
+SVC -> PR ++ : 4.1.2: deleteById(id), flush()
+PR -> DB ++ : 4.1.3: DELETE promotion
+alt Đã có đơn hàng áp dụng
+  DB --> PR : 4.1.4: lỗi khóa ngoại
+  PR --> SVC : 4.1.5: DataIntegrityViolationException
+  SVC --> CTRL : 4.1.6: IllegalArgumentException
+  CTRL --> GUI : 4.2: 400 "Không thể xoá khuyến mãi này vì đã có\nđơn hàng áp dụng. Vui lòng chuyển trạng thái sang tạm ngưng."
+  GUI --> U : 4.3: Hiển thị lỗi
+else Chưa có đơn áp dụng
+  DB --> PR : 4.1.4: OK
+  PR --> SVC : 4.1.5: void
+  SVC --> CTRL : 4.1.6: void
+  CTRL --> GUI : 4.2: 204 No Content
+  GUI --> U : 4.3: "Đã xóa", tải lại bảng
+end
+deactivate DB
+deactivate PR
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

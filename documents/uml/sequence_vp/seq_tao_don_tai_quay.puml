@@ -4,9 +4,12 @@ actor "Nhân viên" as U
 boundary "TaoDon_GUI" as GUI
 control "ServiceController" as SC
 control "CustomerController" as CC
+control "CustomerService" as CS
 control "OrderController" as OC
 control "OrderService" as OS
+entity "ServiceRepository" as SR
 entity "CustomerRepository" as CR
+entity "AddressRepository" as AR
 entity "OrderRepository" as OR
 entity "OrderDetailRepository" as ODR
 database "MariaDB" as DB
@@ -14,18 +17,23 @@ database "MariaDB" as DB
 == 1. Mở màn tạo đơn ==
 U -> GUI ++ : 1: Chọn "Tạo đơn tại quầy"
 GUI -> SC ++ : 1.1: GET /api/services
-SC -> DB ++ : 1.1.1: SELECT dịch vụ đang bán
-DB --> SC -- : 1.1.2: danh sách dịch vụ
-SC --> GUI -- : 1.2: List<ServiceResponse>
-GUI --> U -- : 1.3: Hiển thị giao diện tạo đơn
+SC -> SR ++ : 1.1.1: findAll()
+SR -> DB ++ : 1.1.2: SELECT service
+DB --> SR -- : 1.1.3: bản ghi
+SR --> SC -- : 1.1.4: List<Service>
+SC --> GUI -- : 1.2: dịch vụ đang bán (isActive)
+GUI -> GUI : 1.3: tải thêm khuyến mãi, phường, buổi giao
+GUI --> U -- : 1.4: Hiển thị dịch vụ và khung "Đơn đang tạo"
 
 == 2. Tìm khách theo SĐT / tên ==
 U -> GUI ++ : 2: Nhập SĐT, bấm "Tìm"
 GUI -> CC ++ : 2.1: GET /api/customers?keyword=...
-CC -> CR ++ : 2.1.1: tìm theo tên / SĐT
-CR -> DB ++ : 2.1.2: SELECT customer
-DB --> CR -- : 2.1.3: bản ghi
-CR --> CC -- : 2.1.4: List<Customer>
+CC -> CS ++ : 2.1.1: findAll(keyword)
+CS -> CR ++ : 2.1.2: tìm theo tên / email / SĐT
+CR -> DB ++ : 2.1.3: SELECT customer
+DB --> CR -- : 2.1.4: bản ghi
+CR --> CS -- : 2.1.5: List<Customer>
+CS --> CC -- : 2.1.6: List<AccountResponse>
 CC --> GUI -- : 2.2: danh sách khách
 alt Tìm thấy
   GUI --> U : 2.3: Hiển thị khách để chọn
@@ -34,25 +42,47 @@ else Không thấy
 end
 deactivate GUI
 
-== 3. Tạo đơn ==
-U -> GUI ++ : 3: Chọn dịch vụ, nhập số lượng, bấm "Tạo đơn"
-alt Chưa chọn dịch vụ / thiếu tên, SĐT
-  GUI --> U : 3.1: Báo "Chưa chọn dịch vụ nào."
-else Hợp lệ
-  GUI -> OC ++ : 3.1: POST /api/orders/counter
-  OC -> OS ++ : 3.1.1: createCounterOrder(request)
-  OS -> OR ++ : 3.1.2: save(order) - PENDING_PAYMENT
-  OR -> DB ++ : 3.1.3: INSERT orders
-  DB --> OR -- : 3.1.4: id đơn
-  OR --> OS -- : 3.1.5: Order
-  OS -> ODR ++ : 3.1.6: save(chi tiết đơn)
-  ODR -> DB ++ : 3.1.7: INSERT order_detail
-  DB --> ODR -- : 3.1.8: OK
-  ODR --> OS -- : 3.1.9: OrderDetail
-  OS -> OS : 3.1.10: tính tiền, trừ khuyến mãi,\nghi nhật ký đơn
-  OS --> OC -- : 3.1.11: OrderResponse
-  OC --> GUI -- : 3.2: 201 Created
-  GUI --> U : 3.3: Hiển thị "Đã tiếp nhận đơn", in phiếu
+== 3. Chọn "Giao tận nhà" ==
+U -> GUI ++ : 3: Chọn khách, chọn "Giao tận nhà"
+GUI -> CC ++ : 3.1: GET /api/customers/{id}/addresses
+CC -> CS ++ : 3.1.1: addresses(id)
+CS -> AR ++ : 3.1.2: findByCustomerId(id)
+AR -> DB ++ : 3.1.3: SELECT address
+DB --> AR -- : 3.1.4: bản ghi
+AR --> CS -- : 3.1.5: List<Address>
+CS --> CC -- : 3.1.6: List<AddressResponse>
+CC --> GUI -- : 3.2: các địa chỉ
+GUI -> GUI : 3.3: điền địa chỉ mặc định, phường;\nchọn giờ giao cách ít nhất 2 buổi;\ncộng phí 1 lượt
+GUI --> U -- : 3.4: Hiển thị địa chỉ, phường, giờ giao, tạm tính
+
+== 4. Tạo đơn ==
+U -> GUI ++ : 4: Ghi chú, chọn khuyến mãi, bấm "Tạo đơn"
+alt Chưa chọn dịch vụ / thiếu khách / thiếu địa chỉ, phường, giờ giao
+  GUI --> U : 4.1: Báo "Chưa chọn dịch vụ nào." ...
+else Đủ dữ liệu
+  GUI -> OC ++ : 4.1: POST /api/orders/counter
+  OC -> OS ++ : 4.1.1: createCounterOrder(request)
+  OS -> OS : 4.1.2: buildOrder: khách, phường, phí 1 lượt,\nsetSchedule (buổi giao), khuyến mãi
+  alt Không hợp lệ
+    OS --> OC : 4.1.3: IllegalArgumentException
+    OC --> GUI : 4.2: 400 "Buổi giao phải cách buổi lấy ít nhất 2 buổi"
+    GUI --> U : 4.3: Hiển thị lỗi dưới khung đơn
+  else Hợp lệ
+    OS -> OR ++ : 4.1.3: save(order) - PENDING_PAYMENT
+    OR -> DB ++ : 4.1.4: INSERT orders
+    DB --> OR -- : 4.1.5: id đơn
+    OR --> OS -- : 4.1.6: Order
+    OS -> ODR ++ : 4.1.7: save(chi tiết đơn)
+    ODR -> DB ++ : 4.1.8: INSERT order_detail
+    DB --> ODR -- : 4.1.9: OK
+    ODR --> OS -- : 4.1.10: OrderDetail
+    OS -> OS : 4.1.11: tính tiền, trừ khuyến mãi,\nghi nhật ký đơn
+    OS --> OC : 4.1.12: OrderResponse
+    OC --> GUI : 4.2: 201 Created
+    GUI --> U : 4.3: Hiển thị "Đã tiếp nhận đơn", in phiếu
+  end
+  deactivate OS
+  deactivate OC
 end
 deactivate GUI
 @enduml

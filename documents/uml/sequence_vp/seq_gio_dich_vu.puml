@@ -1,0 +1,82 @@
+@startuml seq_gio_dich_vu
+!include _header.puml
+actor "Khách hàng" as U
+boundary "TrangChu_GUI" as TC
+boundary "GioHang_GUI" as GH
+control "CartController" as CTRL
+control "CartService" as SVC
+entity "CartRepository" as CR
+entity "ServiceRepository" as SR
+entity "CartDetailRepository" as DR
+database "MariaDB" as DB
+
+== 1. Xem dịch vụ và giỏ ==
+U -> TC ++ : 1: Mở "Dịch vụ & bảng giá"
+TC -> CTRL ++ : 1.1: GET /api/carts/{customerId}
+CTRL -> SVC ++ : 1.1.1: getOrCreate(customerId)
+SVC -> CR ++ : 1.1.2: findByCustomerId(customerId)
+CR -> DB ++ : 1.1.3: SELECT cart (chưa có thì INSERT)
+DB --> CR -- : 1.1.4: bản ghi
+CR --> SVC -- : 1.1.5: Cart
+SVC --> CTRL -- : 1.1.6: CartResponse (items, total)
+CTRL --> TC -- : 1.2: giỏ hiện tại
+TC --> U -- : 1.3: Hiển thị dịch vụ theo danh mục, thanh giỏ
+
+== 2. Thêm dịch vụ vào giỏ ==
+U -> TC ++ : 2: Bấm "Thêm" trên thẻ dịch vụ
+TC -> CTRL ++ : 2.1: POST /api/carts/{customerId}/items\n{serviceId, quantity = 1}
+CTRL -> SVC ++ : 2.1.1: addItem(customerId, request)
+SVC -> SR ++ : 2.1.2: findById(serviceId)
+SR -> DB ++ : 2.1.3: SELECT service
+DB --> SR -- : 2.1.4: bản ghi
+SR --> SVC -- : 2.1.5: Service
+alt Dịch vụ tạm ngưng
+  SVC --> CTRL : 2.1.6: IllegalArgumentException
+  CTRL --> TC : 2.2: 400 "Dịch vụ đang tạm ngưng"
+  TC --> U : 2.3: Hiển thị lỗi
+else Còn hoạt động
+  SVC -> DR ++ : 2.1.6: findByCartIdAndServiceId(cartId, serviceId)
+  DR -> DB ++ : 2.1.7: SELECT cart_detail
+  DB --> DR -- : 2.1.8: bản ghi / rỗng
+  DR --> SVC -- : 2.1.9: Optional<CartDetail>
+  SVC -> DR ++ : 2.1.10: save(detail) cộng số lượng
+  DR -> DB ++ : 2.1.11: INSERT / UPDATE cart_detail
+  DB --> DR -- : 2.1.12: OK
+  DR --> SVC -- : 2.1.13: CartDetail
+  SVC -> SVC : 2.1.14: ghi sự kiện ADD_TO_CART
+  SVC --> CTRL : 2.1.15: CartResponse
+  CTRL --> TC : 2.2: 200 OK
+  TC --> U : 2.3: Báo "Đã thêm ... vào giỏ", hiện thanh giỏ
+end
+deactivate SVC
+deactivate CTRL
+deactivate TC
+
+== 3. Sửa số lượng / bỏ dịch vụ ở trang giỏ ==
+U -> GH ++ : 3: Bấm "Xem giỏ", đổi số lượng ở ô tăng giảm
+GH -> CTRL ++ : 3.1: PUT /api/carts/{customerId}/items/{detailId}\n{serviceId, quantity}
+CTRL -> SVC ++ : 3.1.1: updateItem(customerId, detailId, request)
+SVC -> DR ++ : 3.1.2: findByIdAndCartId(detailId, cartId)
+DR -> DB ++ : 3.1.3: SELECT cart_detail
+DB --> DR -- : 3.1.4: bản ghi
+DR --> SVC -- : 3.1.5: CartDetail
+SVC -> DR ++ : 3.1.6: save(detail)
+DR -> DB ++ : 3.1.7: UPDATE cart_detail
+DB --> DR -- : 3.1.8: OK
+DR --> SVC -- : 3.1.9: CartDetail
+SVC --> CTRL -- : 3.1.10: CartResponse
+CTRL --> GH -- : 3.2: 200 OK
+GH --> U : 3.3: Cập nhật thành tiền, tổng tạm tính
+U -> GH : 4: Bấm nút xóa, chọn "Xóa"
+GH -> CTRL ++ : 4.1: DELETE /api/carts/{customerId}/items/{detailId}
+CTRL -> SVC ++ : 4.1.1: removeItem(customerId, detailId)
+SVC -> DR ++ : 4.1.2: delete(detail)
+DR -> DB ++ : 4.1.3: DELETE cart_detail
+DB --> DR -- : 4.1.4: OK
+DR --> SVC -- : 4.1.5: xong
+SVC --> CTRL -- : 4.1.6: true
+CTRL --> GH -- : 4.2: 204 No Content
+GH -> CTRL ++ : 4.3: GET /api/carts/{customerId}
+CTRL --> GH -- : 4.4: CartResponse
+GH --> U -- : 4.5: Hiển thị giỏ đã cập nhật
+@enduml

@@ -1,0 +1,91 @@
+@startuml seq_tao_yeu_cau_ho_tro
+!include _header.puml
+actor "Khách hàng" as U
+boundary "KhachHoTro_GUI" as GUI
+control "SupportRequestController" as CTRL
+control "SupportRequestService" as SVC
+entity "CustomerRepository" as CR
+entity "OrderRepository" as OR
+entity "SupportRequestRepository" as SRR
+database "MariaDB" as DB
+
+== 1. Xem yêu cầu của mình ==
+U -> GUI ++ : 1: Chọn "Hỗ trợ"
+loop Mỗi 20 giây
+  GUI -> CTRL ++ : 1.1: GET /api/support-requests/customer/{customerId}
+  CTRL -> CTRL : 1.1.1: me.checkCustomer(customerId)
+  CTRL -> SVC ++ : 1.1.2: findByCustomer(customerId)
+  SVC -> SRR ++ : 1.1.3: findByCustomerIdOrderByCreatedAtDesc(customerId)
+  SRR -> DB ++ : 1.1.4: SELECT support_request
+  DB --> SRR -- : 1.1.5: các bản ghi
+  SRR --> SVC -- : 1.1.6: List<SupportRequest>
+  SVC --> CTRL -- : 1.1.7: List<SupportRequestResponse>
+  CTRL --> GUI -- : 1.2: danh sách yêu cầu
+end
+GUI --> U -- : 1.3: Hiển thị tab "Đang mở" / "Đã xong"
+
+== 2. Tạo yêu cầu ==
+U -> GUI ++ : 2: Bấm "Tạo", chọn đơn liên quan, chủ đề,\nnhập nội dung, bấm "Gửi yêu cầu"
+alt Thiếu chủ đề / nội dung
+  GUI --> U : 2.1: Báo "Chọn một chủ đề để tiệm chuyển đúng người."\nhoặc "Nhập nội dung cần hỗ trợ."
+else Đủ thông tin
+  GUI -> CTRL ++ : 2.1: POST /api/support-requests\n{customerId, orderId, title, content}
+  CTRL -> CTRL : 2.1.1: me.checkCustomer(customerId)
+  CTRL -> SVC ++ : 2.1.2: create(request)
+  SVC -> CR ++ : 2.1.3: findById(customerId)
+  CR -> DB ++ : 2.1.4: SELECT customer
+  DB --> CR -- : 2.1.5: bản ghi
+  CR --> SVC -- : 2.1.6: Customer
+  opt Có đơn liên quan
+    SVC -> OR ++ : 2.1.7: findById(orderId)
+    OR -> DB ++ : 2.1.8: SELECT orders
+    DB --> OR -- : 2.1.9: bản ghi
+    OR --> SVC -- : 2.1.10: Order
+  end
+  alt Đơn không thuộc về khách
+    SVC --> CTRL : 2.1.11: IllegalArgumentException
+    CTRL --> GUI : 2.2: 400 "Đơn hàng này không thuộc về khách hàng"
+    GUI --> U : 2.3: Hiển thị lỗi, giữ hộp thoại
+  else Hợp lệ
+    SVC -> SRR ++ : 2.1.11: save(yêu cầu PENDING)
+    SRR -> DB ++ : 2.1.12: INSERT support_request
+    DB --> SRR -- : 2.1.13: OK
+    SRR --> SVC -- : 2.1.14: SupportRequest
+    SVC --> CTRL : 2.1.15: SupportRequestResponse
+    CTRL --> GUI : 2.2: 201 Created
+    GUI --> U : 2.3: Tải lại, mở tab "Đang mở",\nchọn yêu cầu vừa gửi
+  end
+  deactivate SVC
+  deactivate CTRL
+end
+deactivate GUI
+
+== 3. Nhắn thêm ==
+U -> GUI ++ : 3: Nhập "Nhắn thêm cho tiệm…", bấm "Gửi"
+GUI -> CTRL ++ : 3.1: PUT /api/support-requests/{id}/reply {content}
+CTRL -> SVC ++ : 3.1.1: findById(id)
+SVC -> SRR ++ : 3.1.2: findById(id)
+SRR -> DB ++ : 3.1.3: SELECT support_request
+DB --> SRR -- : 3.1.4: bản ghi
+SRR --> SVC -- : 3.1.5: SupportRequest
+SVC --> CTRL -- : 3.1.6: SupportRequestResponse
+CTRL -> CTRL : 3.1.7: me.checkCustomer(customerId)
+CTRL -> SVC ++ : 3.1.8: reply(id, content)
+alt Nội dung trống
+  SVC --> CTRL : 3.1.9: IllegalArgumentException
+  CTRL --> GUI : 3.2: 400 "Nhập nội dung tin nhắn"
+  GUI --> U : 3.3: Hiển thị lỗi
+else Có nội dung
+  SVC -> SVC : 3.1.9: nối "[HH:mm dd/MM] ..." vào customerReply,\nstatus = PENDING, resolvedAt = null
+  SVC -> SRR ++ : 3.1.10: save(sr)
+  SRR -> DB ++ : 3.1.11: UPDATE support_request
+  DB --> SRR -- : 3.1.12: OK
+  SRR --> SVC -- : 3.1.13: SupportRequest
+  SVC --> CTRL : 3.1.14: SupportRequestResponse
+  CTRL --> GUI : 3.2: 200 OK
+  GUI --> U : 3.3: Tải lại, yêu cầu về tab "Đang mở"
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

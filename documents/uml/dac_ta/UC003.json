@@ -1,0 +1,77 @@
+{
+  "code": "UC003",
+  "name": "Quản lý loại dịch vụ",
+  "owner": "Khôi",
+  "moTa": "Cho phép quản lý xem các loại dịch vụ (danh mục) kèm số dịch vụ thuộc từng loại, thêm loại mới, đổi tên loại và xóa loại không còn dịch vụ nào. Việc thêm, sửa từng dịch vụ và giá thuộc UC018 Quản lý dịch vụ.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Quản lý đã đăng nhập vào hệ thống với vai trò Quản lý (ADMIN).",
+  "hauDieuKien": "Loại dịch vụ mới hoặc tên mới được lưu vào cơ sở dữ liệu (đã bỏ khoảng trắng thừa, không trùng tên loại khác); loại bị xóa được gỡ khỏi hệ thống. Khung “Danh mục” ở trang Dịch vụ, ô chọn danh mục khi thêm dịch vụ và các nhóm dịch vụ ở trang chủ của khách hiển thị theo danh sách mới.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Dịch vụ” trong nhóm “Danh mục” trên menu quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị khung “Danh mục” bên trái gồm “Tất cả” và từng loại dịch vụ kèm số dịch vụ, bên phải là bảng dịch vụ."
+    },
+    {
+      "ben": "A",
+      "text": "3. Quản lý bấm nút “Sửa danh mục”."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống mở hộp thoại “Danh mục dịch vụ” liệt kê các loại kèm số dịch vụ (vd “3 DV”), nút “Xóa” ở từng loại và ô “Tên danh mục mới”."
+    },
+    {
+      "ben": "A",
+      "text": "5. Quản lý nhập tên vào ô “Tên danh mục mới” rồi bấm “Thêm” (hoặc nhấn Enter)."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống kiểm tra tên không để trống và không trùng loại khác (không phân biệt hoa thường), rồi lưu loại dịch vụ mới."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống báo “Đã thêm”, xóa trống ô nhập và tải lại danh mục; loại mới hiện trong hộp thoại và khung “Danh mục”."
+    },
+    {
+      "ben": "A",
+      "text": "8. Quản lý bấm “Đóng” để đóng hộp thoại."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "A",
+      "text": "5a. Đổi tên: quản lý bấm biểu tượng sửa cạnh tên một loại, sửa tên rồi bấm ra ngoài hoặc nhấn Enter."
+    },
+    {
+      "ben": "S",
+      "text": "5a.1. Tên mới khác tên cũ thì hệ thống kiểm tra như bước 6, lưu tên mới, báo “Đã đổi tên” và tải lại danh mục."
+    },
+    {
+      "ben": "A",
+      "text": "5b. Xóa: quản lý bấm “Xóa” ở một loại không còn dịch vụ nào và xác nhận “Xóa danh mục \"…\"?”."
+    },
+    {
+      "ben": "S",
+      "text": "5b.1. Hệ thống xóa loại dịch vụ, báo “Đã xóa” và tải lại danh mục."
+    },
+    {
+      "ben": "S",
+      "text": "5b.2. Loại còn dịch vụ thì nút “Xóa” bị mờ (gợi ý “Còn dịch vụ, chuyển dịch vụ sang danh mục khác trước”); nếu lệnh xóa vẫn tới máy chủ, hệ thống từ chối và báo “Loại dịch vụ này còn dịch vụ bên trong, không xoá được. Hãy chuyển các dịch vụ sang loại khác trước.”"
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Tên trùng một loại khác: hệ thống báo “Loại dịch vụ '…' đã tồn tại” và không lưu; quản lý sửa tên rồi quay lại bước 5."
+    },
+    {
+      "ben": "S",
+      "text": "6.2. Ô tên để trống thì giao diện không gửi đi; máy chủ cũng chặn với câu “Tên loại dịch vụ không được để trống”."
+    }
+  ],
+  "activity": "act_quan_ly_loai_dich_vu",
+  "sequence": "seq_quan_ly_loai_dich_vu"
+}

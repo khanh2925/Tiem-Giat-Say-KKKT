@@ -1,0 +1,69 @@
+{
+  "code": "UC020",
+  "name": "Đánh giá",
+  "owner": "Khôi",
+  "moTa": "Cho phép khách hàng đã đăng nhập chấm sao (1 đến 5) và góp ý cho đơn đã hoàn tất của mình, mỗi đơn một lần. Khách vãng lai (không có tài khoản) không đánh giá được.",
+  "actorChinh": "Khách hàng",
+  "actorPhu": "Không",
+  "tienDieuKien": "Khách hàng đã đăng nhập bằng tài khoản khách và có ít nhất một đơn ở trạng thái “Hoàn tất” (COMPLETED) chưa được đánh giá.",
+  "hauDieuKien": "Đánh giá được lưu gắn với đơn và khách (số sao, lời nhận xét, giờ gửi); đơn chuyển sang tab “Đã đánh giá”. Đánh giá hiện ở trang chi tiết các dịch vụ có trong đơn (không hiện số điện thoại khách) và ở trang Đánh giá của quản lý.",
+  "cotActor": "Khách hàng",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Khách hàng chọn “Đánh giá đơn” ở menu dưới tên mình (hoặc bấm “Đánh giá” ở đơn đã hoàn tất trong “Đơn của tôi”, “Đánh giá đơn này” ở trang tra cứu đơn)."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống tải các đơn đã hoàn tất của khách cùng các đánh giá đã gửi, chia hai tab “Chờ đánh giá” và “Đã đánh giá”."
+    },
+    {
+      "ben": "A",
+      "text": "3. Khách hàng chọn một đơn trong tab “Chờ đánh giá”."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống hiển thị “Đồ đã gửi” và khung “Đơn này thế nào?” gồm “Bạn chấm mấy sao?”, góp ý nhanh “Điều bạn thấy (chọn nhiều)” (vd “Sạch thơm”, “Đúng hẹn”, “Giao trễ”) và ô “Góp ý thêm (không bắt buộc)”."
+    },
+    {
+      "ben": "A",
+      "text": "5. Khách hàng chọn số sao, tick góp ý nhanh, nhập góp ý thêm nếu muốn rồi bấm “Gửi đánh giá”."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống ghép các góp ý nhanh vào đầu lời nhận xét, kiểm tra số sao từ 1 đến 5, đơn là của chính khách, đơn đã hoàn thành và chưa được đánh giá."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống lưu đánh giá, chuyển sang tab “Đã đánh giá”, chọn đúng đơn vừa gửi và báo “Cảm ơn bạn! Đánh giá đơn DH-… đã gửi tới tiệm.”"
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "S",
+      "text": "1.1. Khách vãng lai (chưa đăng nhập) mở trang đánh giá: hệ thống chuyển tới trang đăng nhập của khách; trang tra cứu đơn không hiện nút “Đánh giá đơn này” cho người chưa đăng nhập."
+    },
+    {
+      "ben": "S",
+      "text": "2.1. Chưa có đơn hoàn tất: hệ thống hiện “Bạn chưa có đơn nào hoàn tất để đánh giá.”; đã đánh giá hết thì hiện “Bạn đã đánh giá hết các đơn đã xong.”"
+    },
+    {
+      "ben": "S",
+      "text": "3a. Khách chọn đơn ở tab “Đã đánh giá”: hệ thống hiện khung “Đánh giá của bạn” (số sao, lời nhận xét, giờ gửi); đánh giá bị tiệm ẩn thì kèm “Tiệm đã ẩn đánh giá này vì không phù hợp quy định, khách khác không thấy.”"
+    },
+    {
+      "ben": "S",
+      "text": "5.1. Chưa chọn sao mà bấm gửi: hệ thống báo “Chọn số sao trước khi gửi.” và không gửi."
+    },
+    {
+      "ben": "S",
+      "text": "5.2. Chọn 1 hoặc 2 sao: hệ thống hiện gợi ý “Đồ có vấn đề cần tiệm xử lý? Tạo yêu cầu hỗ trợ để tiệm liên hệ lại.” kèm đường dẫn sang trang Hỗ trợ (UC021)."
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Đơn đã được đánh giá, chưa hoàn thành hoặc không phải của khách: hệ thống báo “Đơn hàng này đã được đánh giá rồi”, “Chỉ được đánh giá đơn hàng đã hoàn thành” hoặc “Bạn chỉ được đánh giá đơn hàng của chính mình” và không lưu; khách quay lại bước 3."
+    }
+  ],
+  "activity": "act_danh_gia",
+  "sequence": "seq_danh_gia"
+}
