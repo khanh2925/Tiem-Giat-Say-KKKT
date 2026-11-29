@@ -56,7 +56,7 @@ export default function TraCuuDon() {
 
       {order ? (
         <Card className="kh-pane" title={<OrderTitle order={order} />}
-          extra={done && user?.roleName === 'CUSTOMER' && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia')}>Đánh giá đơn này</Button>}
+          extra={done && user?.roleName === 'CUSTOMER' && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá đơn này</Button>}
           styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
           <OrderProgress order={order} />
           <div className="kh-2col">

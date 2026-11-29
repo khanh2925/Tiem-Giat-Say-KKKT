@@ -135,7 +135,7 @@ export default function ChiTietDon() {
           <Button type="text" icon={<Icon name="back" size={18} />} aria-label="Về danh sách đơn" title="Về danh sách đơn" onClick={() => navigate(base + '/don-hang')} />
           Đơn {orderCode(order.id)}
         </Flex>}
-        sub={<><StatusChip status={order.status} />{order.overdue && <Tag color="error">Quá hạn giữ đồ · {order.waitingDays} ngày</Tag>}{payment && <Tag color="success">Đã thu tiền</Tag>}{meta}</>} onRefresh={load} />
+        sub={<><StatusChip status={order.status} />{order.failedReturns >= 2 && <Tag color="warning">Giao hụt 2 lần · gọi khách tới lấy</Tag>}{order.overdue && <Tag color="error">Quá hạn giữ đồ · {order.waitingDays} ngày</Tag>}{payment && <Tag color="success">Đã thu tiền</Tag>}{meta}</>} onRefresh={load} />
 
       <Flex vertical gap={14} style={{ height: FULL_H, minHeight: 520 }}>
         {/* Tiến trình + việc tiếp theo: làm xong bước này mới sang bước sau */}

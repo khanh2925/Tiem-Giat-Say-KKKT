@@ -25,8 +25,8 @@ public class UserEventController {
         if (request.getServiceId() == null) {
             return ResponseEntity.badRequest().body("Thiếu serviceId");
         }
-        EventType type = request.getEventType() == null ? EventType.VIEW_SERVICE : request.getEventType();
-        UserEvent saved = userEventService.record(type, request.getServiceId(), request.getCustomerId(), request.getSessionId());
+        // Trình duyệt chỉ báo được "xem dịch vụ"; thêm giỏ / đặt đơn do máy chủ tự ghi. Mã khách lấy từ phiên, không tin body
+        UserEvent saved = userEventService.record(EventType.VIEW_SERVICE, request.getServiceId(), me.customerIdOrNull(), request.getSessionId());
 
         Map<String, Object> body = new HashMap<>();   // không trả entity để khỏi lặp JSON
         body.put("id", saved.getId());

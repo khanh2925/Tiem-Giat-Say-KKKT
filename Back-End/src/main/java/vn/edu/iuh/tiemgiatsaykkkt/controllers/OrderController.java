@@ -58,13 +58,14 @@ public class OrderController {
     // POST /api/orders : khách đặt hàng online
     @PostMapping
     public ResponseEntity<?> createOnline(@RequestBody OrderRequest request) {
-        me.checkCustomer(request.getCustomerId());   // khách chỉ đặt đơn cho chính mình
+        me.checkOwner(request.getCustomerId());   // chỉ chính khách đặt đơn online cho mình
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createOnlineOrder(request));
     }
 
     // POST /api/orders/counter : nhân viên tạo đơn tại quầy
     @PostMapping("/counter")
     public ResponseEntity<?> createAtCounter(@RequestBody OrderRequest request) {
+        request.setReceivingStaffId(me.id());   // nhân viên tiếp nhận là người đang đăng nhập, không tin mã gửi lên
         return ResponseEntity.status(HttpStatus.CREATED).body(orderService.createCounterOrder(request));
     }
 

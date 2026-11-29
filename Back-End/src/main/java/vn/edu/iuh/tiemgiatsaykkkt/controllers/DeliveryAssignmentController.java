@@ -20,7 +20,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/delivery-assignments")
-@CrossOrigin(origins = "*")
 @RequiredArgsConstructor
 public class DeliveryAssignmentController {
 
@@ -50,6 +49,10 @@ public class DeliveryAssignmentController {
         DeliveryAssignmentResponse res = deliveryAssignmentService.findById(id);
         if (res == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
+        }
+        // Shipper chỉ xem được lượt của chính mình (quầy / quản lý xem mọi lượt)
+        if (me.is("SHIPPER") && !java.util.Objects.equals(res.getShipperId(), me.id())) {
+            throw new org.springframework.security.access.AccessDeniedException("Không phải lượt của bạn");
         }
         return ResponseEntity.ok(res);
     }

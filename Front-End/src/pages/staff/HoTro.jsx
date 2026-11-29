@@ -51,17 +51,16 @@ export default function HoTro() {
 
   const pick = (r) => { setSelectedId(r.id); setDraft(''); };
 
-  // Gửi phản hồi kèm trạng thái mới (PROCESSING hoặc RESOLVED)
+  // Gửi phản hồi kèm trạng thái mới (PROCESSING, RESOLVED hoặc CLOSED); người xử lý do máy chủ lấy từ phiên đăng nhập
   async function respond(newStatus) {
     try {
       const updated = await api.put(`/api/support-requests/${selected.id}/respond`, {
-        employeeId: user.id,
         response: draft.trim() || selected.response,
         status: newStatus
       });
       setRequests(requests.map(r => (r.id === updated.id ? updated : r)));
       setDraft('');
-      message.success(newStatus === 'RESOLVED' ? 'Đã đánh dấu đã xử lý' : 'Đã gửi phản hồi cho khách');
+      message.success({ RESOLVED: 'Đã đánh dấu đã xử lý', CLOSED: 'Đã đóng yêu cầu' }[newStatus] || 'Đã gửi phản hồi cho khách');
     } catch (e) { message.error(e.message); }
   }
 
@@ -136,7 +135,11 @@ export default function HoTro() {
                   {!canResolve && <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>Trả lời khách trước rồi mới đóng được</Typography.Text>}
                 </Flex>
               </Flex>
-            ) : <Alert type="success" showIcon message="Yêu cầu đã xử lý xong." style={{ flex: 'none' }} />}
+            ) : selected.status === 'RESOLVED'
+              // Đã xử lý: đóng hẳn khi khách không cần hỏi thêm (khách nhắn thêm thì yêu cầu tự mở lại)
+              ? <Alert type="success" showIcon message="Yêu cầu đã xử lý xong." style={{ flex: 'none' }}
+                  action={<Button size="small" onClick={() => respond('CLOSED')}>Đóng yêu cầu</Button>} />
+              : <Alert type="info" showIcon message="Yêu cầu đã đóng." style={{ flex: 'none' }} />}
           </Card>
         )}
       </Flex>

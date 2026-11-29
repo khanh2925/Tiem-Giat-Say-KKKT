@@ -16,7 +16,7 @@ const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const sub = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
 
 // Tra cứu chung (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt), mỗi vai trò tra phần việc của mình:
-// nhân viên quầy: đơn, khách, dịch vụ; quản lý: đơn (chỉ xem, không xử lý), nhân viên, dịch vụ, khuyến mãi
+// nhân viên quầy: đơn, khách, dịch vụ, khuyến mãi đang chạy; quản lý: đơn (chỉ xem, không xử lý), nhân viên, dịch vụ, khuyến mãi
 export default function TraCuu() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
@@ -31,8 +31,9 @@ export default function TraCuu() {
   const load = () => (isAdmin
     ? Promise.all([api.get('/api/orders'), api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
         .then(([orders, employees, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }))
-    : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services')])
-        .then(([orders, customers, services]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions: [] })))
+    // Nhân viên quầy xem khuyến mãi đang chạy (để báo khách tại quầy); danh sách đầy đủ chỉ quản lý xem
+    : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services'), api.get('/api/promotions/active')])
+        .then(([orders, customers, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions })))
     .catch(e => setError(e.message));
   useEffect(() => { load(); }, []);
 
@@ -52,7 +53,7 @@ export default function TraCuu() {
   const showOrdersOf = (c) => { setKeyword(c.phoneNumber); setStatus('ALL'); setTab('orders'); };
   const openOrder = (id) => navigate(`${base}/don-hang/${id}`);
 
-  const tabs = (isAdmin ? [['orders', 'Đơn hàng'], ['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ']])
+  const tabs = (isAdmin ? [['orders', 'Đơn hàng'], ['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']])
     .map(([key, label]) => ({ key, label, count: rows[key].length }));
 
   // Cột của từng bảng
@@ -89,8 +90,8 @@ export default function TraCuu() {
       { title: 'Từ kg', align: 'right', width: 90, render: (p) => p.kg || '—' },
       { title: 'Thời gian', width: 220, render: (p) => `${date(p.startDate)} – ${date(p.endDate)}` },
       { title: 'Trạng thái', width: 130, render: (p) => p.active ? <Tag color="success">Đang chạy</Tag> : <Tag>Tạm ngưng</Tag> },
-      { align: 'right', width: 130, render: () => <Button size="small" onClick={() => navigate(base + '/khuyen-mai')}>Xem khuyến mãi</Button> }
-    ],
+      isAdmin && { align: 'right', width: 130, render: () => <Button size="small" onClick={() => navigate(base + '/khuyen-mai')}>Xem khuyến mãi</Button> }
+    ].filter(Boolean),
     services: [
       { title: 'Dịch vụ', render: (s) => <Flex align="center" gap={10}><Avatar shape="square" size={40} src={s.imageUrl} icon={<Icon name="shirt" />} /><b>{s.name}</b></Flex> },
       { title: 'Loại', dataIndex: 'categoryName', width: 200 },

@@ -43,6 +43,11 @@ public class CurrentUser {
     }
 
     // Dữ liệu thuộc khách customerId: chỉ chính khách đó hoặc quầy / quản lý được đụng tới
+    // Thao tác GHI nhân danh khách (đặt đơn, giỏ, đánh giá, hỗ trợ, địa chỉ): chỉ đúng khách chính chủ, quầy / quản lý không làm thay
+    public void checkOwner(Long customerId) {
+        if (!is("CUSTOMER") || !Objects.equals(id(), customerId)) throw new AccessDeniedException("Chỉ chính khách hàng mới làm được việc này");
+    }
+
     public void checkCustomer(Long customerId) {
         if (isStaff()) return;
         if (!is("CUSTOMER") || !Objects.equals(id(), customerId)) throw new AccessDeniedException("Không phải dữ liệu của bạn");

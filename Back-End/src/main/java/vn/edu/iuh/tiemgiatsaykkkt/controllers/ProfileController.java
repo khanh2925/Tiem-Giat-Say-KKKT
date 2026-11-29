@@ -27,6 +27,8 @@ public class ProfileController {
     @PutMapping("/{id}/profile")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
         me.checkSelf(id);
-        return ResponseEntity.of(Optional.ofNullable(service.updateProfile(id, request)));
+        // Tự đổi mật khẩu của mình thì phải đúng mật khẩu hiện tại; quản lý đặt lại cho người khác thì không cần
+        boolean self = id.equals(me.id());
+        return ResponseEntity.of(Optional.ofNullable(service.updateProfile(id, request, self)));
     }
 }

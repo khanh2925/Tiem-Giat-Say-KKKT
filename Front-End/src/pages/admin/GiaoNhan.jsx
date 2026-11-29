@@ -51,6 +51,8 @@ export default function GiaoNhan() {
 
   // Bật / tắt khu vực hoặc buổi (Popconfirm đã hỏi lại trên nút)
   const toggle = (url) => api.put(url + '/toggle-active').then(load).catch(e => message.error(e.message));
+  // Xoá khu vực (máy chủ chặn nếu đã có đơn / lượt giao dùng khu vực này)
+  const removeArea = (a) => api.del('/api/delivery-areas/' + a.id).then(() => { message.success(`Đã xoá khu vực "${a.name}"`); load(); }).catch(e => message.error(e.message));
   const done = (msg) => { message.success(msg); setEditArea(null); setEditSlot(null); load(); };
 
   return (
@@ -63,7 +65,7 @@ export default function GiaoNhan() {
 
       {loading ? <Loading /> : <>
         {tab === 'trips' && <Trips {...{ q, tasks, orders, shippers, sessions, load }} />}
-        {tab === 'areas' && <Areas areas={areas} onEdit={setEditArea} toggle={toggle} />}
+        {tab === 'areas' && <Areas areas={areas} onEdit={setEditArea} toggle={toggle} remove={removeArea} />}
         {tab === 'slots' && <Slots sessions={sessions} tasks={tasks} onEdit={setEditSlot} toggle={toggle} />}
       </>}
 
@@ -341,16 +343,20 @@ const ListCard = ({ rows, columns, empty }) => (
 );
 
 /* ---------- Tab 2: khu vực & phí ---------- */
-function Areas({ areas, onEdit, toggle }) {
+function Areas({ areas, onEdit, toggle, remove }) {
   return <ListCard rows={areas} empty="Chưa có khu vực nào." columns={[
     { title: 'Khu vực', dataIndex: 'name', render: (n) => <Typography.Text strong>{n}</Typography.Text> },
     { title: 'Phí mỗi lượt', dataIndex: 'feePerTurn', width: 160, align: 'right', render: vnd },
     { title: 'Trạng thái', dataIndex: 'isActive', width: 140, render: onOff },
-    { align: 'right', width: 180, render: (a) => (
+    { align: 'right', width: 240, render: (a) => (
       <Space>
         <Button size="small" onClick={() => onEdit(a)}>Sửa</Button>
         <ToggleButton on={a.isActive} title={a.isActive ? `Tạm ngưng khu vực "${a.name}"?` : `Dùng lại khu vực "${a.name}"?`}
           description="Khách sẽ không chọn được khu vực này; đơn đã đặt giữ phí cũ." onConfirm={() => toggle('/api/delivery-areas/' + a.id)} />
+        {/* Xoá hẳn: chỉ được khi chưa có đơn / lượt giao nào dùng khu vực này (máy chủ báo lỗi nếu đã dùng) */}
+        <Popconfirm title={`Xoá khu vực "${a.name}"?`} description="Đã có đơn dùng khu vực này thì không xoá được, hãy tạm ngưng." okText="Xoá" okButtonProps={{ danger: true }} onConfirm={() => remove(a)}>
+          <Button size="small" danger>Xoá</Button>
+        </Popconfirm>
       </Space>
     ) }
   ]} />;

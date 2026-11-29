@@ -23,6 +23,7 @@ public class CustomerController {
     @PutMapping("/{id}") public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CustomerRequest request) { return ResponseEntity.of(Optional.ofNullable(service.update(id, request))); }
     @DeleteMapping("/{id}") public ResponseEntity<Void> delete(@PathVariable Long id) { return service.deactivate(id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
     @GetMapping("/{id}/addresses") public Object addresses(@PathVariable Long id) { me.checkCustomer(id); return service.addresses(id); }
-    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { me.checkCustomer(id); return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); }
-    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { me.checkCustomer(id); return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { me.checkOwner(id); return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); }
+    @PutMapping("/{id}/addresses/{addressId}/default") public ResponseEntity<Void> setDefault(@PathVariable Long id, @PathVariable Long addressId) { me.checkOwner(id); return service.setDefaultAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { me.checkOwner(id); return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
 }

@@ -105,8 +105,14 @@ export default function TaoDon() {
   // ----- Khách: tìm theo SĐT / tên -----
   const findCustomer = async () => {
     if (!phone.trim()) return;
-    try { setFound(await api.get('/api/customers?keyword=' + encodeURIComponent(phone.trim()))); }
-    catch (err) { setError(err.message); }
+    try {
+      const list = await api.get('/api/customers?keyword=' + encodeURIComponent(phone.trim()));
+      // Gõ đúng SĐT của 1 khách thì chọn luôn, khỏi bấm thêm
+      const digits = phone.replace(/\D/g, '');
+      const exact = list.filter(c => digits.length >= 9 && (c.phoneNumber || '').replace(/\D/g, '') === digits);
+      if (exact.length === 1) { setCustomer(exact[0]); setFound(null); }
+      else setFound(list);
+    } catch (err) { setError(err.message); }
   };
 
   // ----- Tạo đơn: POST /api/orders/counter -----
@@ -192,23 +198,30 @@ export default function TaoDon() {
             <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
               enterButton="Tìm" placeholder="SĐT hoặc tên khách…" inputMode="tel" aria-label="SĐT hoặc tên khách" />
             {customer ? (
-              <Flex align="center" gap={10} style={{ padding: '8px 10px', borderRadius: 8, background: '#EEF4FC' }}>
+              // Đã chọn: khung viền xanh đậm, dấu ✓ và chữ "Khách của đơn" để không lẫn với danh sách kết quả tìm
+              <Flex align="center" gap={10} style={{ padding: '8px 10px', borderRadius: 8, background: '#EEF4FC', border: '1.5px solid var(--brand)' }}>
                 <NameAvatar name={customer.name} />
-                <Flex vertical style={{ flex: 1 }}><b>{customer.name}</b><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{customer.phoneNumber}</Typography.Text></Flex>
-                <Button type="text" icon={<Icon name="x" size={16} />} aria-label="Bỏ chọn khách" onClick={() => setCustomer(null)} />
+                <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+                  <Typography.Text type="success" style={{ fontSize: 12 }}><Icon name="check" size={13} /> Khách của đơn</Typography.Text>
+                  <b>{customer.name}</b><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{customer.phoneNumber}</Typography.Text>
+                </Flex>
+                <Button size="small" onClick={() => setCustomer(null)}>Đổi khách</Button>
               </Flex>
             ) : (
               <>
                 {found?.length > 0 && (
-                  <List size="small" bordered dataSource={found} style={{ maxHeight: 132, overflowY: 'auto' }} renderItem={c => (
-                    <List.Item style={{ cursor: 'pointer' }} onClick={() => { setCustomer(c); setFound(null); }}>
+                  // Kết quả tìm: mỗi dòng có nút "Chọn" rõ ràng, chưa bấm thì chưa phải khách của đơn
+                  <List size="small" bordered header={<Typography.Text type="secondary">Kết quả ({found.length}), bấm "Chọn"</Typography.Text>}
+                    dataSource={found} style={{ maxHeight: 168, overflowY: 'auto' }} renderItem={c => (
+                    <List.Item className="tao-don-ket-qua" style={{ cursor: 'pointer' }} onClick={() => { setCustomer(c); setFound(null); }}
+                      actions={[<Button key="chon" size="small" type="primary" ghost>Chọn</Button>]}>
                       <span><b>{c.name}</b> <Typography.Text type="secondary">· {c.phoneNumber}</Typography.Text></span>
                     </List.Item>
                   )} />
                 )}
-                {/* Khách chưa có tài khoản: SĐT lấy ở ô tìm, chỉ nhập thêm tên */}
-                <Input aria-label="Tên khách mới" value={newName} onChange={e => setNewName(e.target.value)}
-                  placeholder={found?.length === 0 ? 'Chưa có khách này, nhập tên khách mới' : 'Tên khách mới (nếu chưa có tài khoản)'} />
+                {/* Khách chưa có tài khoản: SĐT lấy ở ô tìm, chỉ nhập thêm tên (đang có kết quả thì làm mờ cho đỡ rối) */}
+                <Input aria-label="Tên khách mới" value={newName} onChange={e => setNewName(e.target.value)} disabled={found?.length > 0}
+                  placeholder={found?.length === 0 ? 'Chưa có khách này, nhập tên khách mới' : found?.length > 0 ? 'Chọn khách ở trên, hoặc tìm SĐT khác' : 'Tên khách mới (nếu chưa có tài khoản)'} />
               </>
             )}
           </Flex>
