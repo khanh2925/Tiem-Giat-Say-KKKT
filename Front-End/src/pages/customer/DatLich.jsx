@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Alert, App, Button, Card, Flex, Input, Segmented, Select, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
-import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps } from '../../components/common/ui';
+import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd, unit } from '../../utils/format';
@@ -145,6 +145,17 @@ export default function DatLich() {
   const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
   const canSubmit = items.length > 0 && (!atHome || area) && fromSes && !passed(fromSes, from.day) && backOk && !saving;
 
+  // Đổi số lượng 1 món trong giỏ (0 = xóa món); món tính theo cái thì làm tròn
+  async function setQty(line, quantity) {
+    if (line.unit !== 'KG') quantity = Math.round(quantity);
+    if (quantity === line.quantity) return;
+    const url = `/api/carts/${user.id}/items/${line.id}`;
+    try {
+      if (quantity <= 0) { await api.del(url); setCart(await api.get(`/api/carts/${user.id}`)); }
+      else setCart(await api.put(url, { serviceId: line.serviceId, quantity }));
+    } catch (e) { message.error(e.message); }
+  }
+
   // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ + giờ hẹn), xong thì xóa giỏ
   async function submit() {
     setSaving(true);
@@ -237,12 +248,19 @@ export default function DatLich() {
       </div>
 
       {/* Tóm tắt: đồ trong giỏ, tiền, nút đặt (giờ hẹn và địa chỉ đã thấy ở cột trái) */}
-      <Card className="kh-pane" title="Tóm tắt đơn" extra={<Button size="small" onClick={() => navigate('/gio-hang')}>Sửa giỏ</Button>}
+      <Card className="kh-pane" title="Tóm tắt đơn" extra={<Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => navigate('/')}>Thêm dịch vụ</Button>}
         styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' } }}>
         {items.length === 0 && <Alert type="warning" showIcon message={<>Giỏ đang trống. <Link to="/">Chọn dịch vụ</Link> trước khi đặt lịch.</>} />}
         {items.length > 0 && (
           <Flex vertical gap={6} style={{ overflowY: 'auto', minHeight: 40, paddingBottom: 10, borderBottom: '1px solid #E2E7EE' }}>
-            {items.map(l => <SumRow key={l.id} label={`${l.serviceName} × ${l.quantity} ${unit(l.unit)}`}>{vnd(l.subtotal)}</SumRow>)}
+            {/* Sửa số lượng ngay tại đây, không phải quay lại giỏ (giảm về 0 = bỏ món) */}
+            {items.map(l => (
+              <Flex key={l.id} align="center" gap={8} wrap>
+                <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
+                <Stepper typing="blur" min={0} value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
+              </Flex>
+            ))}
           </Flex>
         )}
         <SumRow label={'Phí giao nhận' + (turns ? ` (${turns} lượt)` : '')}>{vnd(fee)}</SumRow>

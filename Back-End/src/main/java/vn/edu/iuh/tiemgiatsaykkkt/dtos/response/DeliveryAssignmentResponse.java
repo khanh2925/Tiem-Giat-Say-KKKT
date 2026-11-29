@@ -26,6 +26,7 @@ public class DeliveryAssignmentResponse {
     private String receiverPhone;
     private String receiverAddress;
     private String orderNote;
+    private List<String> items;      // đồ trong đơn, đã ghép tên × số lượng
     private Long shipperId;
     private String shipperName;
     private String shipperPhone;

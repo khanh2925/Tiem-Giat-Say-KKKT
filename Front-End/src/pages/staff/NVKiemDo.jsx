@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { Alert, App, Button, Card, Flex, Form, Image, Input, InputNumber, Modal, Popconfirm, Select, Tag, Typography, Upload } from 'antd';
+import { Alert, App, Button, Card, Flex, Form, Image, Input, InputNumber, Modal, Popconfirm, Radio, Tag, Typography, Upload } from 'antd';
 import { api } from '../../services/api';
 import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
@@ -73,7 +73,8 @@ export default function NVKiemDo() {
         await api.put(`/api/orders/${id}/details/${detailId}`, { quantity: Number(v.quantity), itemCondition: v.itemCondition });
       }
       await api.put(`/api/orders/${id}/status?status=PROCESSING`);
-      navigate(base + '/hom-nay', { state: { msg: `${orderCode(order.id)} đã chuyển sang Đang giặt` } });
+      message.success(`${orderCode(order.id)} đã chuyển sang Đang giặt`);
+      navigate(-1);   // về màn vừa mở Kiểm đồ (Kiểm đồ hôm nay, Chi tiết đơn hoặc Tạo đơn)
     } catch (e) {
       message.error(e.message);
       setBusy(false);
@@ -83,7 +84,7 @@ export default function NVKiemDo() {
   return (
     <div className="page">
       <PageHeader title={`Kiểm đồ ${orderCode(order.id)}`} sub={`${order.customerName} · SĐT ${phone}`}>
-        <Button icon={<Icon name="back" size={16} />} onClick={() => navigate(base + '/hom-nay')}>Danh sách</Button>
+        <Button icon={<Icon name="back" size={16} />} onClick={() => navigate(-1)}>Quay lại</Button>
         <Button icon={<Icon name="phone" size={16} />} href={`tel:${phone}`}>Gọi khách</Button>
       </PageHeader>
 
@@ -99,7 +100,7 @@ export default function NVKiemDo() {
                   <Typography.Text type="secondary">Khách khai {it.quantity.toLocaleString('vi-VN')} {unit(it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
                   <Flex vertical gap={4}>
                     <span className="lbl">{isKg ? 'Cân thực tế' : 'Số lượng thực tế'}</span>
-                    <Stepper size="large" showStep={isKg} typing step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)}
+                    <Stepper size="large" showStep={isKg} typing="blur" step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)}
                       label={isKg ? 'Cân thực tế' : 'Số lượng thực tế'} onChange={(q) => setEdit(it, { quantity: q })} />
                   </Flex>
                   <Flex vertical gap={6}>
@@ -202,9 +203,9 @@ function ExtraModal({ order, phone, services, onClose, onAdded }) {
       </Flex>
       <Form form={form} layout="vertical" requiredMark={false} onFinish={add} initialValues={{ quantity: 1 }}>
         <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn 1 dịch vụ' }]}>
-          <Select showSearch size="large" placeholder="Tìm dịch vụ…" optionFilterProp="name"
-            options={services.map((s) => ({ value: s.id, name: s.name, label: <Flex justify="space-between" gap={8}><span>{s.name}</span><b>{vnd(s.price)}/{unit(s.unit)}</b></Flex> }))}
-            notFoundContent={<Empty text="Không có dịch vụ phù hợp." />} />
+          {/* Danh sách bấm chọn thay ô tìm: điện thoại không phải bật bàn phím (ô tìm làm hộp bị văng trên điện thoại) */}
+          <Radio.Group className="kd-svc" style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}
+            options={services.map((s) => ({ value: s.id, label: <Flex justify="space-between" gap={8} style={{ width: '100%' }}><span>{s.name}</span><b>{vnd(s.price)}/{unit(s.unit)}</b></Flex> }))} />
         </Form.Item>
         <Form.Item name="quantity" label="Số lượng / số kg" rules={[{ required: true, type: 'number', min: 0.1, message: 'Nhập số lớn hơn 0' }]} style={{ marginBottom: 0 }}>
           <InputNumber size="large" min={0.1} step={0.1} inputMode="decimal" style={{ width: 160 }} />

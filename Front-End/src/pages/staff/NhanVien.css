@@ -29,3 +29,8 @@
   .kd-sum { display: contents; }
   .kd-bar { order: 2; position: sticky; bottom: 0; z-index: 10; box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12); }
 }
+
+/* Danh sách chọn dịch vụ phát sinh (màn Kiểm đồ): mỗi dịch vụ một dòng to, dễ bấm trên điện thoại */
+.kd-svc .ant-radio-wrapper { margin: 0; padding: 10px 12px; border: 1px solid #E2E7EE; border-radius: 8px; }
+.kd-svc .ant-radio-wrapper-checked { border-color: var(--ant-color-primary, #1F6FEB); background: #EEF4FC; }
+.kd-svc .ant-radio-wrapper > span:last-child { flex: 1; }

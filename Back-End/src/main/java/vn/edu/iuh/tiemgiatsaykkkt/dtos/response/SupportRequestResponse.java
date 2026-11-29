@@ -11,6 +11,7 @@ public class SupportRequestResponse {
     private String title;
     private String content;
     private String response;
+    private String customerReply;
     private String status;
     private LocalDateTime createdAt;
     private LocalDateTime resolvedAt;

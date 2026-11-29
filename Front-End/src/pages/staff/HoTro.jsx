@@ -37,7 +37,11 @@ export default function HoTro() {
     .then(data => { setRequests(data); setError(''); })
     .catch(e => setError(e.message))
     .finally(() => setLoading(false));
-  useEffect(() => { setLoading(true); load(); }, [status]);
+  useEffect(() => {
+    setLoading(true); load();
+    const timer = setInterval(load, 20000);   // tự làm mới 20 giây/lần: khách nhắn thêm là thấy, không phải tải lại trang
+    return () => clearInterval(timer);
+  }, [status]);
 
   // Tìm theo mã yêu cầu, mã đơn, tên khách
   const kw = keyword.trim().toLowerCase();
@@ -110,6 +114,13 @@ export default function HoTro() {
                 <div style={bubble(true)}>
                   <div style={{ fontSize: 12, opacity: 0.85 }}><b>{selected.handledByName || 'Tiệm'}</b> {selected.resolvedAt && dateTime(selected.resolvedAt)}</div>
                   {selected.response}
+                </div>
+              )}
+              {/* Khách nhắn thêm sau khi gửi (mỗi dòng có giờ) */}
+              {selected.customerReply && (
+                <div style={{ ...bubble(false), whiteSpace: 'pre-line' }}>
+                  <div style={{ fontSize: 12 }}><b>{selected.customerName} nhắn thêm</b></div>
+                  {selected.customerReply}
                 </div>
               )}
             </Flex>

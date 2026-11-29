@@ -1,0 +1,58 @@
+@startuml seq_tao_don_tai_quay
+!include _header.puml
+actor "Nhân viên" as U
+boundary "TaoDon_GUI" as GUI
+control "ServiceController" as SC
+control "CustomerController" as CC
+control "OrderController" as OC
+control "OrderService" as OS
+entity "CustomerRepository" as CR
+entity "OrderRepository" as OR
+entity "OrderDetailRepository" as ODR
+database "MariaDB" as DB
+
+== 1. Mở màn tạo đơn ==
+U -> GUI ++ : 1: Chọn "Tạo đơn tại quầy"
+GUI -> SC ++ : 1.1: GET /api/services
+SC -> DB ++ : 1.1.1: SELECT dịch vụ đang bán
+DB --> SC -- : 1.1.2: danh sách dịch vụ
+SC --> GUI -- : 1.2: List<ServiceResponse>
+GUI --> U -- : 1.3: Hiển thị giao diện tạo đơn
+
+== 2. Tìm khách theo SĐT / tên ==
+U -> GUI ++ : 2: Nhập SĐT, bấm "Tìm"
+GUI -> CC ++ : 2.1: GET /api/customers?keyword=...
+CC -> CR ++ : 2.1.1: tìm theo tên / SĐT
+CR -> DB ++ : 2.1.2: SELECT customer
+DB --> CR -- : 2.1.3: bản ghi
+CR --> CC -- : 2.1.4: List<Customer>
+CC --> GUI -- : 2.2: danh sách khách
+alt Tìm thấy
+  GUI --> U : 2.3: Hiển thị khách để chọn
+else Không thấy
+  GUI --> U : 2.3: Hiển thị ô nhập tên khách mới
+end
+deactivate GUI
+
+== 3. Tạo đơn ==
+U -> GUI ++ : 3: Chọn dịch vụ, nhập số lượng, bấm "Tạo đơn"
+alt Chưa chọn dịch vụ / thiếu tên, SĐT
+  GUI --> U : 3.1: Báo "Chưa chọn dịch vụ nào."
+else Hợp lệ
+  GUI -> OC ++ : 3.1: POST /api/orders/counter
+  OC -> OS ++ : 3.1.1: createCounterOrder(request)
+  OS -> OR ++ : 3.1.2: save(order) - PENDING_PAYMENT
+  OR -> DB ++ : 3.1.3: INSERT orders
+  DB --> OR -- : 3.1.4: id đơn
+  OR --> OS -- : 3.1.5: Order
+  OS -> ODR ++ : 3.1.6: save(chi tiết đơn)
+  ODR -> DB ++ : 3.1.7: INSERT order_detail
+  DB --> ODR -- : 3.1.8: OK
+  ODR --> OS -- : 3.1.9: OrderDetail
+  OS -> OS : 3.1.10: tính tiền, trừ khuyến mãi,\nghi nhật ký đơn
+  OS --> OC -- : 3.1.11: OrderResponse
+  OC --> GUI -- : 3.2: 201 Created
+  GUI --> U : 3.3: Hiển thị "Đã tiếp nhận đơn", in phiếu
+end
+deactivate GUI
+@enduml

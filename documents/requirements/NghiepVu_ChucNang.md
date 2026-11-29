@@ -97,7 +97,7 @@ Hệ thống có 3 loại tài khoản nội bộ: Quản lý, Nhân viên cửa
 | | Quản lý khách hàng | Quản lý | «include» Đăng nhập |
 | | Quản lý giao nhận | Quản lý | «include» Đăng nhập |
 | Tra cứu | Tra cứu | Khách vãng lai, Khách hàng, Nhân viên, NV vận chuyển | «include» Đăng nhập (trừ phần Khách vãng lai xem công khai) |
-| | Tra cứu đơn hàng | Khách hàng, Nhân viên | «extend» Tra cứu |
+| | Tra cứu đơn hàng | Khách hàng, Nhân viên, Quản lý (chỉ xem) | «extend» Tra cứu |
 | | Tra cứu khách hàng | Nhân viên | «extend» Tra cứu |
 | | Tra cứu nhân viên | Quản lý | «extend» Tra cứu |
 | | Tra cứu khuyến mãi | Mọi người | «extend» Tra cứu |
@@ -208,10 +208,10 @@ LẤY HÀNG (1)
 ### 4.5 Quản lý
 
 - Chỉ làm việc của Quản lý như sơ đồ use case; **không** tạo đơn tại quầy, xử lý đơn, kiểm đồ, thu tiền, phân công ship hay trả lời hỗ trợ (đó là việc của Nhân viên). Backend trả 403 nếu tài khoản quản lý gọi các API đó.
-- **Tra cứu**: nhân viên, dịch vụ, khuyến mãi (UC26 Tra cứu nhân viên mở rộng Tra cứu).
+- **Tra cứu**: đơn hàng (chỉ xem, không mở màn xử lý), nhân viên, dịch vụ, khuyến mãi (UC26 Tra cứu nhân viên mở rộng Tra cứu).
 - Quản lý danh mục: loại dịch vụ, dịch vụ, phương thức thanh toán, khuyến mãi.
 - Quản lý con người: nhân viên (tạo tài khoản, chọn loại), khách hàng.
-- Quản lý đánh giá.
+- Quản lý đánh giá: chỉ ẩn/hiện, không xóa.
 - **Quản lý giao nhận**: khu vực (phường), phí ship, buổi giao nhận.
 - Báo cáo và thống kê.
 

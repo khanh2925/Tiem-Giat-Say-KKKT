@@ -131,6 +131,11 @@ export default function Shipper() {
                   <a href={`tel:${phone}`} className="b">{phone}</a>
                 </div>
                 <Flex gap={8} align="flex-start"><Icon name="map" size={16} /><Typography.Text type="secondary">{t.receiverAddress || 'Chưa có địa chỉ'}</Typography.Text></Flex>
+                {/* Đồ trong đơn: biết trước mình đi lấy/giao những gì */}
+                {t.items?.length > 0 && (
+                  <Flex gap={8} align="flex-start"><Icon name="shirt" size={16} /><Typography.Text type="secondary">{t.items.join(' · ')}</Typography.Text></Flex>
+                )}
+                {t.orderNote && <Flex gap={8} align="flex-start"><Icon name="edit" size={16} /><Typography.Text type="secondary">{t.orderNote}</Typography.Text></Flex>}
                 <Flex gap={8} align="center" wrap>
                   <Icon name="clock" size={16} />
                   <Typography.Text type="secondary" style={{ flex: 1 }}>

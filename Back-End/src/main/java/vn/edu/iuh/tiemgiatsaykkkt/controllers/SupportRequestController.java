@@ -51,6 +51,15 @@ public class SupportRequestController {
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
+    // PUT /api/support-requests/1/reply : khách nhắn thêm vào yêu cầu của mình, body {"content": "..."}
+    @PutMapping("/{id}/reply")
+    public ResponseEntity<?> reply(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
+        SupportRequestResponse cur = service.findById(id);
+        if (cur == null) return ResponseEntity.notFound().build();
+        me.checkCustomer(cur.getCustomerId());
+        return ResponseEntity.ok(service.reply(id, body.get("content")));
+    }
+
     // PUT /api/support-requests/1/respond : nhân viên phản hồi + đổi trạng thái
     @PutMapping("/{id}/respond")
     public ResponseEntity<?> respond(@PathVariable Long id, @RequestBody SupportRespondRequest request) {

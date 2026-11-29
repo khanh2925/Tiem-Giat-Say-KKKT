@@ -120,6 +120,19 @@ public class SupportRequestService {
         return toResponse(repository.save(sr));
     }
 
+    // Khách nhắn thêm vào yêu cầu: nối vào cuối kèm giờ, đưa yêu cầu về Chờ xử lý để quầy thấy
+    @Transactional
+    public SupportRequestResponse reply(Long id, String text) {
+        SupportRequest sr = repository.findById(id).orElse(null);
+        if (sr == null) return null;
+        if (text == null || text.isBlank()) throw new IllegalArgumentException("Nhập nội dung tin nhắn");
+        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM")) + "] " + text.trim();
+        sr.setCustomerReply(sr.getCustomerReply() == null ? line : sr.getCustomerReply() + "\n" + line);
+        sr.setStatus(SupportStatus.PENDING);
+        sr.setResolvedAt(null);
+        return toResponse(repository.save(sr));
+    }
+
     private SupportStatus parseStatus(String status) {
         try {
             return SupportStatus.valueOf(status.trim().toUpperCase());
@@ -135,6 +148,7 @@ public class SupportRequestService {
         res.setTitle(sr.getTitle());
         res.setContent(sr.getContent());
         res.setResponse(sr.getResponse());
+        res.setCustomerReply(sr.getCustomerReply());
         res.setStatus(sr.getStatus() != null ? sr.getStatus().name() : null);
         res.setCreatedAt(sr.getCreatedAt());
         res.setResolvedAt(sr.getResolvedAt());

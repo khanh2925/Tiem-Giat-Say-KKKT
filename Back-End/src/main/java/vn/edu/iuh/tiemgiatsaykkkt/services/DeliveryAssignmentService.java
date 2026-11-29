@@ -36,6 +36,7 @@ public class DeliveryAssignmentService {
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final OrderDetailRepository orderDetailRepository;
     private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
@@ -373,6 +374,11 @@ public class DeliveryAssignmentService {
             res.setOrderStatus(o.getStatus());
             res.setTotalPrice(o.getTotalPrice());
             res.setOrderNote(o.getNote());
+            // Đồ trong đơn, vd "Giặt sấy thường × 7 KG": shipper biết trước mình đi lấy/giao những gì
+            res.setItems(orderDetailRepository.findByOrderId(o.getId()).stream()
+                    .map(d -> d.getService().getName() + " × " + new java.text.DecimalFormat("0.#").format(d.getQuantity())
+                            + ("KG".equals(d.getService().getUnit()) ? " kg" : " món"))
+                    .collect(Collectors.toList()));
             res.setReceiverName(o.getReceiverName());
             res.setReceiverPhone(o.getReceiverPhone());
 
