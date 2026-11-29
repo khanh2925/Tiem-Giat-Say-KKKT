@@ -34,10 +34,11 @@ public class OrderController {
     }
 
     // GET /api/orders/1 : chi tiết 1 đơn
-    // GET /api/orders/lookup?code=12&phone=0901000001 : tra cứu đơn không cần đăng nhập, phải đúng SĐT của đơn
+    // GET /api/orders/lookup?code=12&phone=0901000001 : tra cứu đơn không cần đăng nhập, phải đúng SĐT của đơn.
+    // Người lạ chỉ thấy bản đã che (tiến độ, dịch vụ); chủ đơn đang đăng nhập thấy đầy đủ
     @GetMapping("/lookup")
     public OrderResponse lookup(@RequestParam Long code, @RequestParam String phone) {
-        return orderService.lookup(code, phone);
+        return orderService.lookup(code, phone, me.customerIdOrNull());
     }
 
     @GetMapping("/{id}")

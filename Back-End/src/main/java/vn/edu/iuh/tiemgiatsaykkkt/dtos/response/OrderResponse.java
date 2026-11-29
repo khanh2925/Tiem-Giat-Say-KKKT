@@ -42,4 +42,5 @@ public class OrderResponse {
     private double discountAmount;
     private List<OrderItemResponse> items;
     private List<OrderImageResponse> images;   // ảnh tiếp nhận
+    private boolean masked;                    // bản tra cứu công khai: đã che tên, bỏ địa chỉ, SĐT, số tiền, ghi chú, ảnh
 }

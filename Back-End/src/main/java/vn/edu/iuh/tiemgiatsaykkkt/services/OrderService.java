@@ -83,13 +83,39 @@ public class OrderService {
     // Tra cứu đơn không cần đăng nhập: đúng mã đơn VÀ đúng SĐT khách / người nhận mới trả về.
     // Sai một trong hai đều báo cùng một câu (không để lộ là mã đơn có tồn tại)
     @Transactional(readOnly = true)
-    public OrderResponse lookup(Long id, String phone) {
+    // Tra cứu công khai bằng mã đơn + SĐT. Ai biết 2 thứ này cũng xem được, nên chỉ trả tiến độ đơn và bản đã che;
+    // chủ đơn đang đăng nhập (viewerCustomerId trùng chủ đơn) thì xem đầy đủ
+    public OrderResponse lookup(Long id, String phone, Long viewerCustomerId) {
         String p = phone == null ? "" : phone.replaceAll("\\D", "");
         Order order = orderRepository.findById(id).orElse(null);
         boolean ok = order != null && !p.isEmpty() && java.util.stream.Stream.of(order.getCustomerPhone(), order.getReceiverPhone())
                 .anyMatch(x -> x != null && x.replaceAll("\\D", "").equals(p));
         if (!ok) throw new ResourceNotFoundException("Không tìm thấy đơn khớp mã và số điện thoại này.");
-        return toResponse(order);
+        OrderResponse r = toResponse(order);
+        return viewerCustomerId != null && viewerCustomerId.equals(r.getCustomerId()) ? r : masked(r);
+    }
+
+    // Che thông tin nhạy cảm: giữ trạng thái, ngày, tên dịch vụ + số lượng, cách gửi/nhận; tên chỉ còn chữ đầu mỗi từ
+    static OrderResponse masked(OrderResponse r) {
+        r.setMasked(true);
+        r.setCustomerName(maskName(r.getCustomerName()));
+        r.setReceiverName(null); r.setCustomerPhone(null); r.setReceiverPhone(null); r.setReceiverStreet(null);
+        r.setCustomerId(null); r.setReceivingStaffName(null); r.setNote(null); r.setImages(List.of());
+        r.setTotalPrice(0); r.setShippingFee(0); r.setDiscountAmount(0); r.setPromotionId(null); r.setPromotionName(null);
+        if (r.getItems() != null) r.getItems().forEach(i -> { i.setUnitPrice(0); i.setSubtotal(0); i.setItemCondition(null); });
+        return r;
+    }
+
+    // "Nguyễn Văn An" -> "N*** V** An": giữ chữ đầu mỗi từ và nguyên tên gọi (từ cuối)
+    static String maskName(String name) {
+        if (name == null || name.isBlank()) return null;
+        String[] words = name.trim().split("\\s+");
+        StringBuilder sb = new StringBuilder();
+        for (int k = 0; k < words.length; k++) {
+            String w = words[k];
+            sb.append(k > 0 ? " " : "").append(k == words.length - 1 && words.length > 1 ? w : w.charAt(0) + "*".repeat(Math.max(1, w.length() - 1)));
+        }
+        return sb.toString();
     }
 
     // ===================== TẠO ĐƠN =====================

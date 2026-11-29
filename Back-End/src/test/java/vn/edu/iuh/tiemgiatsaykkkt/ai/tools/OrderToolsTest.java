@@ -16,6 +16,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.services.OrderService;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
@@ -65,6 +66,12 @@ class OrderToolsTest {
     @Test
     void saiSoDienThoaiKhongThayDon() {
         assertTrue(orderTools.traCuuDon(60L, "0901000002", khach(0L)).startsWith(KHONG_THAY));
+    }
+
+    @Test
+    void chuDonThayTienConTraBangSoDienThoaiThiKhong() {
+        assertTrue(orderTools.traCuuDon(60L, null, khach(1L)).contains("tổng tiền"));
+        assertFalse(orderTools.traCuuDon(60L, "0901000001", khach(0L)).contains("tổng tiền"));
     }
 
     @Test

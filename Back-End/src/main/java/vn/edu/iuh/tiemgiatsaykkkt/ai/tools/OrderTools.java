@@ -32,10 +32,13 @@ public class OrderTools {
         OrderResponse order = orderService.findById(maDon);
         // Chỉ trả đơn khi đúng chủ: đơn của khách đang đăng nhập, hoặc người hỏi biết đúng số điện thoại đặt đơn.
         // Đơn không có và đơn của người khác trả cùng một câu để không dò ra số đơn nào có thật.
-        if (order == null || !(laDonCuaKhach(order, toolContext) || dungSoDienThoai(order, soDienThoai))) {
+        boolean chuDon = order != null && laDonCuaKhach(order, toolContext);
+        if (order == null || !(chuDon || dungSoDienThoai(order, soDienThoai))) {
             return "Không tìm thấy đơn số " + maDon + " của khách. Nếu chưa đăng nhập, hãy hỏi số điện thoại đã dùng khi đặt đơn.";
         }
-        return moTaDon(order);
+        // Chỉ biết SĐT (chưa đăng nhập) thì giống trang tra cứu công khai: báo tiến độ, không báo số tiền
+        return chuDon ? moTaDon(order, true)
+                : moTaDon(order, false) + " (Số tiền chỉ báo khi khách đăng nhập tài khoản đặt đơn.)";
     }
 
     private boolean laDonCuaKhach(OrderResponse order, ToolContext toolContext) {
@@ -62,17 +65,29 @@ public class OrderTools {
         }
         StringBuilder sb = new StringBuilder("Khách có " + orders.size() + " đơn:\n");
         for (OrderResponse order : orders) {
-            sb.append("- ").append(moTaDon(order)).append("\n");
+            sb.append("- ").append(moTaDon(order, true)).append("\n");
         }
         return sb.toString();
     }
 
-    // Gom thông tin 1 đơn thành 1 dòng chữ để Gemini đọc
-    private String moTaDon(OrderResponse order) {
+    // Gom thông tin 1 đơn thành 1 dòng chữ để Gemini đọc (coTien = false: bỏ hết số tiền)
+    private String moTaDon(OrderResponse order, boolean coTien) {
         StringBuilder sb = new StringBuilder();
         sb.append("Đơn số ").append(order.getId())
-          .append(", trạng thái: ").append(tenTrangThai(order.getStatus()))
-          .append(", tổng tiền ").append(String.format("%,.0f", order.getTotalPrice())).append(" đ");
+          .append(", trạng thái: ").append(tenTrangThai(order.getStatus()));
+        if (coTien) themTien(sb, order);
+        sb.append(". Dịch vụ: ");
+        if (order.getItems() != null) for (OrderItemResponse item : order.getItems()) {
+            sb.append(item.getServiceName()).append(" x").append(item.getQuantity()).append(" ").append(item.getUnit()).append("; ");
+        }
+        if (order.getReturnedDate() != null) {
+            sb.append("Đã trả đồ ngày ").append(order.getReturnedDate().toLocalDate()).append(".");
+        }
+        return sb.toString();
+    }
+
+    private void themTien(StringBuilder sb, OrderResponse order) {
+        sb.append(", tổng tiền ").append(String.format("%,.0f", order.getTotalPrice())).append(" đ");
         if (order.getDiscountAmount() > 0) {
             sb.append(" (đã giảm ").append(String.format("%,.0f", order.getDiscountAmount())).append(" đ");
             if (order.getPromotionName() != null) {
@@ -83,14 +98,6 @@ public class OrderTools {
         if (order.getShippingFee() > 0) {
             sb.append(" (đã gồm phí giao nhận ").append(String.format("%,.0f", order.getShippingFee())).append(" đ)");
         }
-        sb.append(". Dịch vụ: ");
-        if (order.getItems() != null) for (OrderItemResponse item : order.getItems()) {
-            sb.append(item.getServiceName()).append(" x").append(item.getQuantity()).append(" ").append(item.getUnit()).append("; ");
-        }
-        if (order.getReturnedDate() != null) {
-            sb.append("Đã trả đồ ngày ").append(order.getReturnedDate().toLocalDate()).append(".");
-        }
-        return sb.toString();
     }
 
     private String tenTrangThai(OrderStatus status) {
