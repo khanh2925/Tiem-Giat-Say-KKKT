@@ -1,35 +1,61 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { App, Badge, Button, Card, Flex, Segmented, Table, Tag, Typography } from 'antd';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { App, Badge, Button, Card, Checkbox, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
-import { PageHeader, Tabs, SearchBox, Loading, ErrorBox, FULL_H } from '../../components/common/ui';
+import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { ORDER_STATUS, ORDER_STATUS_KEYS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText } from '../../utils/format';
+import { ORDER_STATUS } from '../../constants/status';
+import { vnd, orderCode, dateTime, shipText, unit } from '../../utils/format';
 import { useBase } from '../../context/AuthContext';
+import './NhanVien.css';
 
-// Nút bước tiếp theo (chỉ đi tới, không nhảy cóc): có "to" thì đổi trạng thái ngay, không thì mở chi tiết đơn
-const NEXT_ACTION = {
-  PENDING: { label: 'Kiểm đồ' },
-  PENDING_PAYMENT: { label: 'Chốt giá' },
-  PROCESSING: { label: 'Báo giặt xong', to: 'READY_FOR_PICKUP' },
-  READY_FOR_PICKUP: { label: 'Trả đồ, thu tiền' },
-  DELIVERING: { label: 'Theo dõi' },   // shipper xác nhận chuyển khoản thì đơn tự hoàn tất
-  SHIPPED: { label: 'Thu tiền' },      // đã giao nhưng chưa thu: mở chi tiết để thu
-  FAILED: { label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' }
+// 5 nhóm thay cho 10 trạng thái: nhân viên chỉ cần biết đơn đang ở khâu nào. Mở màn là "Đang xử lý"
+const GROUPS = [
+  { key: 'DOING', label: 'Đang xử lý', statuses: ['PENDING', 'PENDING_PAYMENT', 'PROCESSING'] },
+  { key: 'RETURN', label: 'Chờ trả', statuses: ['READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED', 'FAILED'] },
+  { key: 'DONE', label: 'Hoàn tất', statuses: ['COMPLETED'] },
+  { key: 'CANCELLED', label: 'Đã hủy', statuses: ['CANCELLED'] },
+  { key: 'ALL', label: 'Tất cả' }
+];
+const inGroup = (o, g) => !g.statuses || g.statuses.includes(o.status);
+
+// Sắp xếp theo ưu tiên. Ngày hẹn = ngày shipper tới lấy (đơn chờ tiếp nhận) hoặc ngày giao lại
+const appointment = (o) => String((o.status === 'PENDING' ? o.pickupDate : o.returnDate) || '9999');
+const SORTS = {
+  NEW: { label: 'Mới nhất', fn: (a, b) => b.id - a.id },
+  OLD: { label: 'Chờ lâu nhất', fn: (a, b) => (b.waitingDays ?? -1) - (a.waitingDays ?? -1) || a.id - b.id },
+  APPT: { label: 'Hẹn sớm nhất', fn: (a, b) => appointment(a).localeCompare(appointment(b)) || a.id - b.id }
 };
+
+// Việc tiếp theo của 1 đơn (dùng chung cho Danh sách và Thẻ):
+//   to: đổi trạng thái ngay · go: mở màn kiểm đồ · wait: chỉ là chữ báo đang chờ shipper · còn lại: mở chi tiết đơn
+const nextAction = (o) => {
+  switch (o.status) {
+    case 'PENDING': return o.isPickup ? { label: 'Chờ shipper lấy', wait: true } : { label: 'Kiểm đồ', go: 'kiem-do' };
+    case 'PENDING_PAYMENT': return { label: 'Kiểm đồ', go: 'kiem-do' };
+    case 'PROCESSING': return { label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
+    case 'READY_FOR_PICKUP': return o.isDelivery && o.receiverStreet ? { label: 'Chờ shipper giao', wait: true } : { label: 'Trả đồ, thu tiền' };
+    case 'DELIVERING': return { label: 'Theo dõi' };   // shipper xác nhận chuyển khoản thì đơn tự hoàn tất
+    case 'SHIPPED': return { label: 'Thu tiền' };       // đã giao nhưng chưa thu
+    case 'FAILED': return { label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' };
+    default: return null;
+  }
+};
+
 // Các cột của bảng điều phối (đơn còn đang chạy)
 const BOARD_COLUMNS = ['PENDING', 'PENDING_PAYMENT', 'PROCESSING', 'READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED', 'FAILED'];
 const SIDE_COLUMNS = ['SHIPPED', 'FAILED'];   // cột phụ (đã giao chưa thu tiền, giao thất bại): chỉ hiện khi có đơn
 
 // Bỏ dấu, viết thường để tìm "bich" ra "Bích"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
-const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity}`).join(', ');
-// Nhãn cách gửi / nhận đồ của đơn
+const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity.toLocaleString('vi-VN')} ${unit(i.unit)}`).join(', ');
 // R15: đồ giặt xong nằm ở tiệm quá 30 ngày -> nhắc nhân viên gọi khách tới lấy
 const holdTag = (o) => o.overdue && <Tag color="error" bordered={false} style={{ marginTop: 4 }}>Quá hạn giữ đồ · {o.waitingDays} ngày</Tag>;
+// Nhãn cách gửi / nhận đồ của đơn (thẻ ở bảng điều phối)
 const shipTag = (o) => <Tag bordered={false} icon={<Icon name={o.isPickup || o.isDelivery ? 'truck' : 'store'} size={12} />} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>{shipText(o)}</Tag>;
+// Cách gửi / nhận đồ dạng 1 dòng chữ có icon (cột của danh sách)
+const shipLine = (o) => <Flex align="center" gap={6} style={{ whiteSpace: 'nowrap' }}><Icon name={o.isPickup || o.isDelivery ? 'truck' : 'store'} size={15} />{shipText(o)}</Flex>;
 
 export default function DonHang() {
   const base = useBase();   // '/admin' hoặc '/employee'
@@ -39,12 +65,16 @@ export default function DonHang() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [tab, setTab] = useState('ALL');
-  const [view, setView] = useState('list'); // 'list' | 'board'
+  const [sort, setSort] = useState('NEW');
+  const [picked, setPicked] = useState([]);   // trạng thái được tích trong nhóm đang xem (rỗng = mọi trạng thái)
+  // Kiểu xem + nhóm lưu trên đường dẫn: kiểm đồ xong bấm Quay lại vẫn về đúng chỗ. Điện thoại mặc định xem dạng thẻ
+  const [params, setParams] = useSearchParams();
+  const view = params.get('view') || (window.matchMedia('(max-width: 760px)').matches ? 'cards' : 'list');
+  const tab = params.get('tab') || 'DOING';
+  const setParam = (key, value) => setParams(p => { p.set(key, value); return p; }, { replace: true });
 
-  // Tải danh sách đơn, mới nhất lên đầu
   const load = () => api.get('/api/orders')
-    .then(list => setOrders(list.sort((a, b) => b.id - a.id)))
+    .then(setOrders)
     .catch(e => setError(e.message))
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
@@ -58,49 +88,98 @@ export default function DonHang() {
     } catch (e) { message.error(e.message); }
   };
 
-  // Lọc theo ô tìm (mã / tên / SĐT), rồi theo tab trạng thái
+  // Lọc theo ô tìm (mã / tên / SĐT), theo nhóm, rồi sắp xếp theo ưu tiên
   const q = norm(keyword);
   const found = orders.filter(o => !q || norm(orderCode(o.id) + o.id + o.customerName + o.customerPhone).includes(q));
   const boardCols = BOARD_COLUMNS.filter(st => !SIDE_COLUMNS.includes(st) || found.some(o => o.status === st));
-  const rows = found.filter(o => tab === 'ALL' || o.status === tab);
-  const tabs = [{ key: 'ALL', label: 'Tất cả', count: found.length }]
-    .concat(ORDER_STATUS_KEYS.map(k => ({ key: k, label: ORDER_STATUS[k].label, count: found.filter(o => o.status === k).length })));
+  const group = GROUPS.find(g => g.key === tab);
+  const inTab = found.filter(o => inGroup(o, group));
+  const rows = inTab.filter(o => !picked.length || picked.includes(o.status)).sort(SORTS[sort].fn);
+  const changeTab = (v) => { setPicked([]); setParam('tab', v); };
+  const tabs = GROUPS.map(g => ({ key: g.key, label: g.label, count: found.filter(o => inGroup(o, g)).length }));
   const openDetail = (o) => navigate(`${base}/don-hang/${o.id}`);
+  const emptyText = keyword ? `Không có kết quả cho “${keyword}”.` : 'Không có đơn nào ở mục này.';
 
+  // Nút việc tiếp theo; size 'large' cho dạng thẻ (bấm bằng tay trên điện thoại)
+  const actionButton = (o, size = 'small') => {
+    const a = nextAction(o);
+    if (!a) return null;
+    if (a.wait) return <Typography.Text type="secondary">{a.label}</Typography.Text>;
+    const run = (e) => { e.stopPropagation(); a.to ? changeStatus(o, a.to) : a.go ? navigate(`${base}/${a.go}/${o.id}`) : openDetail(o); };
+    return <Button size={size} type={size === 'large' ? 'primary' : 'default'} block={size !== 'large'} onClick={run}>{a.label}</Button>;
+  };
+
+  // Mỗi đơn 1 dòng: SĐT, giờ nhận xem ở chi tiết đơn (ô tìm vẫn tìm được theo SĐT)
   const columns = [
-    { title: 'Mã đơn', width: 190, render: (o) => <><Typography.Text strong className="mono">{orderCode(o.id)}</Typography.Text><br />{shipTag(o)}</> },
-    { title: 'Khách hàng', width: 190, render: (o) => <><Typography.Text strong>{o.customerName}</Typography.Text><br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{o.customerPhone}</Typography.Text></> },
-    { title: 'Đồ gửi', render: (o) => <Typography.Paragraph type="secondary" ellipsis={{ rows: 2 }} style={{ margin: 0 }}>{itemsText(o)}</Typography.Paragraph> },
-    { title: 'Trạng thái', width: 190, render: (o) => <><StatusChip status={o.status} />{holdTag(o)}<br /><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{o.receivedDate ? 'Nhận ' + dateTime(o.receivedDate) : 'Chưa nhận đồ'}</Typography.Text></> },
+    { title: 'Mã đơn', width: 110, render: (o) => <Typography.Text strong className="mono">{orderCode(o.id)}</Typography.Text> },
+    { title: 'Khách hàng', width: 180, ellipsis: true, render: (o) => <Typography.Text strong>{o.customerName}</Typography.Text> },
+    { title: 'Đồ gửi', width: 280, ellipsis: true, render: (o) => itemsText(o) },
+    { title: 'Gửi / nhận', width: 230, render: shipLine },
+    { title: 'Trạng thái', width: 200, render: (o) => <><StatusChip status={o.status} />{holdTag(o)}</> },
     { title: 'Tổng tiền', align: 'right', width: 120, render: (o) => <b>{vnd(o.totalPrice)}</b> },
-    { align: 'right', width: 160, render: (o) => {
-      // Đơn giặt xong mà hẹn giao tận nhà: chờ shipper, không phải trả tại quầy
-      const action = o.status === 'READY_FOR_PICKUP' && o.isDelivery && o.receiverStreet ? { label: 'Chờ shipper giao' } : NEXT_ACTION[o.status];
-      return action && <Button size="small" onClick={e => { e.stopPropagation(); action.to ? changeStatus(o, action.to) : openDetail(o); }}>{action.label}</Button>;
-    } }
+    { title: 'Việc tiếp', width: 170, align: 'center', render: (o) => actionButton(o) }
   ];
 
   return (
     <div className="page">
       <PageHeader title="Đơn hàng" onRefresh={load}>
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Mã đơn, tên hoặc SĐT khách" />
-        <Segmented value={view} onChange={setView} options={[
-          { value: 'list', label: 'Danh sách', icon: <Icon name="orders" size={15} /> },
-          { value: 'board', label: 'Bảng điều phối', icon: <Icon name="chart" size={15} /> }
+        <Segmented value={view} onChange={v => setParam('view', v)} aria-label="Kiểu xem" options={[
+          { value: 'list', label: 'Danh sách' },
+          { value: 'cards', label: 'Thẻ' },
+          { value: 'board', label: 'Bảng điều phối' }
         ]} />
-        <Button type="primary" icon={<Icon name="plus" />} onClick={() => navigate(base + '/tao-don')}>Tạo đơn</Button>
       </PageHeader>
       <ErrorBox text={error} />
 
-      {/* Kiểu danh sách: tab trạng thái có số, bảng cuộn trong khung */}
-      {view === 'list' && <>
-        <Card title={<Tabs items={tabs} value={tab} onChange={setTab} />} style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
+      {/* Nhóm + tích lọc trạng thái + sắp xếp, dùng chung cho Danh sách và Thẻ */}
+      {view !== 'board' && (
+        <Flex wrap gap={12} justify="space-between" align="center">
+          <Tabs items={tabs} value={tab} onChange={changeTab} />
+          <Flex wrap gap={12} align="center">
+            {group.statuses?.length > 1 && (
+              <Checkbox.Group value={picked} onChange={setPicked} aria-label="Lọc theo trạng thái"
+                options={group.statuses.map(s => ({ value: s, label: `${ORDER_STATUS[s].label} (${inTab.filter(o => o.status === s).length})` }))} />
+            )}
+            <Select value={sort} onChange={setSort} style={{ width: 170 }} aria-label="Sắp xếp theo ưu tiên"
+            options={Object.entries(SORTS).map(([value, s]) => ({ value, label: s.label }))} />
+          </Flex>
+        </Flex>
+      )}
+
+      {/* Kiểu danh sách: bảng cuộn trong khung */}
+      {view === 'list' && (
+        <Card style={{ height: `calc(${FULL_H} - 56px)`, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={rows} pagination={false}
-            scroll={{ x: 1000, y: 'calc(100dvh - 300px)' }} locale={{ emptyText: keyword ? `Không có kết quả cho “${keyword}”.` : 'Chưa có đơn nào.' }}
-            onRow={(o) => ({ onClick: () => openDetail(o), style: { cursor: 'pointer' } })}
-            footer={() => <Flex justify="flex-end" gap={6}>Tổng giá trị: <b>{vnd(rows.reduce((sum, o) => sum + o.totalPrice, 0))}</b></Flex>} />
+            scroll={{ x: 1290, y: 'calc(100dvh - 300px)' }} locale={{ emptyText }}
+            onRow={(o) => ({ onClick: () => openDetail(o), style: { cursor: 'pointer' } })} />
         </Card>
-      </>}
+      )}
+
+      {/* Kiểu thẻ (trước là màn "Kiểm đồ hôm nay"): nút to, gọi khách 1 chạm, hợp với điện thoại */}
+      {view === 'cards' && (loading ? <Loading /> : (
+        <div className="kd-grid">
+          {rows.length === 0 && <Card style={{ gridColumn: '1 / -1' }}><Empty text={emptyText} /></Card>}
+          {rows.map(o => (
+            <Card key={o.id} hoverable size="small" onClick={() => openDetail(o)}
+              title={<span className="code">{orderCode(o.id)}</span>} extra={<StatusChip status={o.status} />}>
+              <div>
+                <Typography.Text strong style={{ fontSize: 16 }}>{o.customerName || o.receiverName}</Typography.Text>
+                <Typography.Paragraph type="secondary" style={{ margin: 0 }}>{itemsText(o)}</Typography.Paragraph>
+                {holdTag(o)}
+              </div>
+              <Flex gap={8} align="flex-start">
+                <Icon name={o.receiverStreet ? 'map' : 'store'} size={15} />
+                <Typography.Text type="secondary" style={{ fontSize: 13 }}>{shipText(o)}{o.receiverStreet && ` · ${o.receiverStreet}`}</Typography.Text>
+              </Flex>
+              <Flex gap={8} align="center" className="kd-actions">
+                <Button size="large" href={`tel:${o.customerPhone || o.receiverPhone}`} onClick={e => e.stopPropagation()} aria-label="Gọi khách" icon={<Icon name="phone" size={18} />} />
+                {actionButton(o, 'large')}
+              </Flex>
+            </Card>
+          ))}
+        </div>
+      ))}
 
       {/* Kiểu bảng điều phối: mỗi trạng thái 1 cột, cột cao bằng nhau, thẻ đơn cuộn trong cột */}
       {view === 'board' && loading && <Loading />}

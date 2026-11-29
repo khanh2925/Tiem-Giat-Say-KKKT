@@ -13,7 +13,6 @@ const TaoDon = lazy(() => import('./pages/staff/TaoDon'));
 const ChiTietDon = lazy(() => import('./pages/staff/ChiTietDon'));
 const TraCuu = lazy(() => import('./pages/staff/TraCuu'));
 const HoTro = lazy(() => import('./pages/staff/HoTro'));
-const NVHomNay = lazy(() => import('./pages/staff/NVHomNay'));
 const NVKiemDo = lazy(() => import('./pages/staff/NVKiemDo'));
 const Shipper = lazy(() => import('./pages/staff/Shipper'));
 const GiaoNhan = lazy(() => import('./pages/admin/GiaoNhan'));
@@ -48,7 +47,7 @@ const counterPages = (
 // Kiểm đồ lúc nhận (nhân viên hay mở bằng điện thoại, trang tự co giãn)
 const phonePages = (
   <>
-    <Route path="hom-nay" element={<NVHomNay />} />
+    <Route path="hom-nay" element={<Navigate to="../don-hang?view=cards" replace />} />
     <Route path="kiem-do/:id" element={<NVKiemDo />} />
   </>
 );
