@@ -6,12 +6,11 @@ import { orderCode, vnd, slotText } from '../../utils/format';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { useAuth } from '../../context/AuthContext';
-import { PageHeader, Tabs, Loading, MoneyInput, FULL_H, TABLE_Y, NameAvatar } from '../../components/common/ui';
+import { PageHeader, Tabs, SearchBox, Loading, MoneyInput, FULL_H, TABLE_Y, NameAvatar } from '../../components/common/ui';
 
 const TODAY = new Date().toLocaleDateString('sv-SE'); // "2026-11-13" theo giờ máy
 // Quản lý: thiết lập khu vực, phí, buổi giao. Nhân viên quầy: phân công lượt lấy / giao cho shipper (một phần của Quản lý đơn hàng)
 const TABS = [{ key: 'areas', label: 'Khu vực & phí' }, { key: 'slots', label: 'Buổi giao' }];
-const TYPES = [['ALL', 'Tất cả'], ['PICKUP', 'Lấy đồ'], ['RETURN', 'Giao đồ']];
 const hhmm = (t) => (t || '').slice(0, 5);
 const onOff = (on) => <Tag color={on ? 'success' : 'default'}>{on ? 'Đang dùng' : 'Tạm ngưng'}</Tag>;
 const FULL = FULL_H;
@@ -32,6 +31,7 @@ export default function GiaoNhan() {
   const [loading, setLoading] = useState(true);
   const [editArea, setEditArea] = useState(null); // null = đóng, {} = thêm, area = sửa
   const [editSlot, setEditSlot] = useState(null);
+  const [q, setQ] = useState('');                 // ô tìm lượt giao nhận (đặt ở tiêu đề như các trang khác)
 
   // Tải hết dữ liệu cần cho cả 3 tab
   function load() {
@@ -57,11 +57,12 @@ export default function GiaoNhan() {
     <div className="page">
       <PageHeader title="Giao nhận" onRefresh={load}>
         {isAdmin && <Tabs items={TABS} value={tab} onChange={setTab} />}
+        {tab === 'trips' && <SearchBox value={q} onChange={setQ} placeholder="Mã đơn, tên, SĐT, địa chỉ" />}
         {tab === 'areas' && <Button type="primary" icon={<Icon name="plus" />} onClick={() => setEditArea({})}>Thêm khu vực</Button>}
       </PageHeader>
 
       {loading ? <Loading /> : <>
-        {tab === 'trips' && <Trips {...{ tasks, orders, shippers, sessions, load }} />}
+        {tab === 'trips' && <Trips {...{ q, tasks, orders, shippers, sessions, load }} />}
         {tab === 'areas' && <Areas areas={areas} onEdit={setEditArea} toggle={toggle} />}
         {tab === 'slots' && <Slots sessions={sessions} tasks={tasks} onEdit={setEditSlot} toggle={toggle} />}
       </>}
@@ -72,15 +73,21 @@ export default function GiaoNhan() {
   );
 }
 
-/* ---------- Tab 1: lượt giao nhận ---------- */
-function Trips({ tasks, orders, shippers, sessions, load }) {
-  const [type, setType] = useState('ALL');
-  const [view, setView] = useState('needs');    // tab trong khung: chưa phân công / bảng điều phối
-  const [day, setDay] = useState(TODAY);        // bảng điều phối xem theo từng ngày
+/* ---------- Lượt giao nhận (nhân viên quầy) ---------- */
+const KINDS = [['PICKUP', 'Lấy đồ'], ['RETURN', 'Giao đồ']];
+const kindOf = (x) => x.assignmentType || x.kind;
+// Bỏ dấu, viết thường để tìm "nguyen van luong" ra "Nguyễn Văn Lượng"
+const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+const daysLate = (d) => Math.round((new Date(TODAY) - new Date(d)) / 86400000);
+
+function Trips({ q, tasks, orders, shippers, sessions, load }) {
+  const [view, setView] = useState('needs');   // chưa phân công / đã phân công
+  const [kinds, setKinds] = useState([]);      // ô tích Lấy đồ / Giao đồ (rỗng = cả hai)
+  const [day, setDay] = useState(TODAY);       // ngày xem ở tab Đã phân công
 
   // Đơn đã có lượt (chưa thất bại) cho loại này thì không cần phân công nữa
   const hasTask = (orderId, kind) => tasks.some(t => t.orderId === orderId && t.assignmentType === kind && t.deliveryStatus !== 'FAILED');
-
   // Việc chưa phân công: đơn hẹn lấy tại nhà đang chờ, hoặc đơn giặt xong cần giao về.
   // Chỉ đơn còn giao tận nhà (có số nhà): hụt 2 lần thì backend bỏ địa chỉ, khách tự tới quầy (R11)
   const atHome = (o) => (o.isDelivery ?? o.isPickup) && o.receiverStreet;
@@ -89,54 +96,70 @@ function Trips({ tasks, orders, shippers, sessions, load }) {
     ...orders.filter(o => atHome(o) && (o.status === 'READY_FOR_PICKUP' || o.status === 'FAILED') && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
   ];
 
-  const inDay = tasks.filter(t => t.expectedDeliveryDate === day);
-  const byType = (list, key) => list.filter(x => key === 'ALL' || (x.assignmentType || x.kind) === key);
-  const typeTabs = TYPES.map(([key, label]) => ({ key, label, count: byType(inDay, key).length + byType(needs, key).length }));
-  const viewTabs = <Tabs value={view} onChange={setView} items={[
-    { key: 'needs', label: 'Chưa phân công', count: byType(needs, type).length },
-    { key: 'board', label: 'Bảng điều phối', count: byType(inDay, type).length }
-  ]} />;
+  // Tìm theo mã đơn, tên, SĐT, địa chỉ
+  const key = norm(q);
+  const hit = (...parts) => !key || norm(parts.join(' ')).includes(key);
+  const needList = needs.filter(({ order: o }) => hit(orderCode(o.id), o.id, o.receiverName, o.customerName, o.customerPhone, o.receiverPhone, o.receiverStreet));
+  const taskList = tasks.filter(t => t.expectedDeliveryDate === day && hit(orderCode(t.orderId), t.orderId, t.receiverName, t.customerName, t.receiverPhone, t.receiverAddress));
+  const current = view === 'needs' ? needList : taskList;
+  const byKind = (list) => list.filter(x => !kinds.length || kinds.includes(kindOf(x)));
 
   return (
     <>
-      {/* Lọc loại lượt + ngày */}
       <Flex align="center" gap={12} wrap>
-        <Tabs items={typeTabs} value={type} onChange={setType} />
+        <Tabs value={view} onChange={setView} items={[
+          { key: 'needs', label: 'Chưa phân công', count: needList.length },
+          { key: 'board', label: 'Đã phân công', count: taskList.length }
+        ]} />
+        <Checkbox.Group value={kinds} onChange={setKinds} aria-label="Lọc lấy đồ / giao đồ"
+          options={KINDS.map(([value, label]) => ({ value, label: `${label} (${current.filter(x => kindOf(x) === value).length})` }))} />
         <span style={{ flex: 1 }} />
-        <DatePicker format="DD/MM/YYYY" allowClear={false} value={dayjs(day)} onChange={d => setDay(d ? d.format('YYYY-MM-DD') : TODAY)} aria-label="Ngày" />
-        {day !== TODAY && <Button onClick={() => setDay(TODAY)}>Hôm nay</Button>}
+        {view === 'board' && <>
+          <DatePicker format="DD/MM/YYYY" allowClear={false} value={dayjs(day)} onChange={d => setDay(d ? d.format('YYYY-MM-DD') : TODAY)} aria-label="Xem ngày" />
+          {day !== TODAY && <Button onClick={() => setDay(TODAY)}>Hôm nay</Button>}
+        </>}
       </Flex>
 
-      {/* Một khung, 2 tab ở tiêu đề: việc chờ phân công / lượt đã phân công trong ngày */}
       {view === 'needs'
-        ? <NeedsPanel title={viewTabs} needs={byType(needs, type)} {...{ tasks, shippers, sessions, day, load }} />
-        : <DispatchBoard title={viewTabs} tasks={byType(inDay, type)} {...{ inDay, shippers, sessions }} />}
+        ? <NeedsPanel needs={byKind(needList)} {...{ tasks, shippers, sessions, load }} />
+        : <DispatchBoard tasks={byKind(taskList)} {...{ day, shippers, sessions }} />}
     </>
   );
 }
 
-// Khối việc chưa phân công (mục 4.3.1): đơn gom theo phường, tick từng đơn hoặc cả phường, chọn shipper rồi phân công một lần
-function NeedsPanel({ title, needs, tasks, shippers, sessions, day, load }) {
-  const { message } = App.useApp();
-  const [pickSession, setPickSession] = useState({}); // buổi đã đổi cho từng lượt
-  const [picked, setPicked] = useState([]);           // các lượt đang tick
-  const [shipperId, setShipperId] = useState(null);   // null = người đang giữ ít lượt nhất
-  const activeSessions = sessions.filter(s => s.isActive);
-  const keyOf = (need) => need.kind + need.order.id;
+// Lượt chưa phân công (mục 4.3.1): gom theo phường, tick từng lượt hoặc cả phường, chọn ngày + buổi đi, chọn shipper rồi phân công một lần.
+// Đi khác lịch khách hẹn (sớm hay muộn) thì hỏi "đã xác nhận với khách chưa", backend đổi lịch hẹn của đơn theo
+function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
+  const { message, modal } = App.useApp();
+  const [plan, setPlan] = useState({});             // ngày + buổi đi đã đổi tay: { [lượt]: { date, sessionId } }
+  const [picked, setPicked] = useState([]);         // các lượt đang tick
+  const [shipperId, setShipperId] = useState(null); // null = người đang có ít lượt nhất
+  const active = sessions.filter(s => s.isActive).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const keyOf = (n) => n.kind + n.order.id;
+  const sesOf = (id) => active.find(s => s.id === id);
+  const ended = (date, id) => date === TODAY && sesOf(id) && hhmm(sesOf(id).endTime) <= nowHM();   // buổi hôm nay đã hết giờ
 
-  // Số lượt đang giữ của mỗi shipper (chưa xong): người ít nhất được chọn sẵn
+  // Số lượt chưa xong của mỗi shipper: người ít nhất được chọn sẵn
   const loadOf = (id) => tasks.filter(t => t.shipperId === id && (t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING')).length;
   const ship = Number(shipperId) || [...shippers].sort((a, b) => loadOf(a.id) - loadOf(b.id))[0]?.id;
 
-  // Buổi + ngày khách hẹn lúc đặt (lấy: buổi lấy, giao: buổi giao); buổi đã tắt hoặc ngày đã qua thì dùng mặc định
-  const wantSession = (need) => {
-    const id = need.kind === 'PICKUP' ? need.order.pickupSessionId : need.order.returnSessionId;
-    return activeSessions.some(s => s.id === id) ? id : activeSessions[0]?.id;
+  // Lịch khách hẹn lúc đặt (lấy: ngày + buổi lấy, giao: ngày + buổi giao)
+  const wantOf = ({ order: o, kind }) => kind === 'PICKUP'
+    ? { date: o.pickupDate, sessionId: o.pickupSessionId, name: shortSession(o.pickupSessionName) }
+    : { date: o.returnDate, sessionId: o.returnSessionId, name: shortSession(o.returnSessionName) };
+  // Buổi gần nhất còn đi được: hôm nay nếu còn buổi chưa hết giờ, không thì buổi đầu ngày mai
+  const nextSlot = () => {
+    const s = active.find(x => !ended(TODAY, x.id));
+    return s ? { date: TODAY, sessionId: s.id } : { date: dayjs().add(1, 'day').format('YYYY-MM-DD'), sessionId: active[0]?.id };
   };
-  const wantDate = (need) => {
-    const d = need.kind === 'PICKUP' ? need.order.pickupDate : need.order.returnDate;
-    return d && d >= TODAY ? d : (day || TODAY);
+  // Mặc định đi đúng lịch khách hẹn; lịch đã qua hoặc buổi đã tắt thì lấy buổi gần nhất
+  const planOf = (n) => {
+    if (plan[keyOf(n)]) return plan[keyOf(n)];
+    const w = wantOf(n);
+    return w.date && w.date >= TODAY && sesOf(w.sessionId) && !ended(w.date, w.sessionId) ? { date: w.date, sessionId: w.sessionId } : nextSlot();
   };
+  const setPlanOf = (n, patch) => setPlan({ ...plan, [keyOf(n)]: { ...planOf(n), ...patch } });
+  const moved = (n) => { const w = wantOf(n), p = planOf(n); return !!(w.date && w.sessionId) && (w.date !== p.date || w.sessionId !== p.sessionId); };
 
   // Gom theo phường: mỗi phường một dòng tiêu đề, tiếp theo là các lượt của phường đó
   const groups = {};
@@ -145,23 +168,60 @@ function NeedsPanel({ title, needs, tasks, shippers, sessions, day, load }) {
   const chosen = needs.filter(n => picked.includes(keyOf(n)));
   const tick = (keys, on) => setPicked(on ? [...new Set([...picked, ...keys])] : picked.filter(k => !keys.includes(k)));
 
-  // Phân công các lượt đã tick cho shipper đang chọn
-  async function assign() {
+  // Gửi các lượt đã tick cho shipper đang chọn
+  async function send(confirmed) {
     try {
-      for (const need of chosen) {
+      for (const n of chosen) {
+        const p = planOf(n);
         await api.post('/api/delivery-assignments', {
-          orderId: need.order.id,
-          assignmentType: need.kind,
-          deliveryStaffId: ship,
-          deliverySessionId: Number(pickSession[keyOf(need)] || wantSession(need)),
-          expectedDeliveryDate: wantDate(need)
+          orderId: n.order.id, assignmentType: n.kind, deliveryStaffId: ship,
+          deliverySessionId: p.sessionId, expectedDeliveryDate: p.date, confirmedWithCustomer: confirmed
         });
       }
       message.success(`Đã phân công ${chosen.length} lượt cho ${shippers.find(sp => sp.id === ship)?.name}`);
     } catch (e) { message.error(e.message); }
-    setPicked([]);
+    setPicked([]); setPlan({});
     load();
   }
+  // Có lượt đi khác lịch khách hẹn thì hỏi lại trước khi gửi
+  function assign() {
+    const list = chosen.filter(moved);
+    if (!list.length) return send(false);
+    modal.confirm({
+      title: 'Lượt đi khác lịch khách hẹn',
+      width: 480,
+      content: <Flex vertical gap={4}>
+        {list.map(n => <div key={keyOf(n)}><b className="mono">{orderCode(n.order.id)}</b>: khách hẹn {slotText(wantOf(n).date, wantOf(n).name)} → đi {slotText(planOf(n).date, sesOf(planOf(n).sessionId)?.name)}</div>)}
+        <div style={{ marginTop: 8 }}>Đã xác nhận với khách chưa? Lịch hẹn của đơn sẽ đổi theo lượt đi.</div>
+      </Flex>,
+      okText: 'Đã xác nhận, phân công',
+      cancelText: 'Chưa',
+      onOk: () => send(true)
+    });
+  }
+
+  // Lịch khách hẹn: đã qua thì tô đỏ kèm số ngày quá hẹn
+  const wantCell = (n) => {
+    const w = wantOf(n);
+    if (!w.date) return <Typography.Text type="secondary">Chưa hẹn</Typography.Text>;
+    const late = w.date < TODAY ? `quá hẹn ${daysLate(w.date)} ngày` : ended(w.date, w.sessionId) ? 'đã qua giờ' : '';
+    return late ? <Typography.Text type="danger">{slotText(w.date, w.name)} · {late}</Typography.Text> : slotText(w.date, w.name);
+  };
+  // Ngày + buổi đi: chọn lịch khác lịch khách thì ô viền cam (sẽ hỏi xác nhận khi phân công)
+  const planCell = (n) => {
+    const p = planOf(n), warn = moved(n) ? 'warning' : undefined;
+    return (
+      <Flex gap={6} onClick={e => e.stopPropagation()}>
+        <DatePicker size="small" format="DD/MM" allowClear={false} status={warn} style={{ width: 92 }} aria-label="Ngày đi"
+          value={dayjs(p.date)} disabledDate={d => d.isBefore(dayjs(TODAY), 'day')}
+          onChange={d => setPlanOf(n, { date: d.format('YYYY-MM-DD') })} />
+        <Select size="small" status={warn} style={{ flex: 1 }} aria-label="Buổi đi" value={p.sessionId} popupMatchSelectWidth={false}
+          onChange={v => setPlanOf(n, { sessionId: v })}
+          options={active.map(s => ({ value: s.id, label: s.name, disabled: ended(p.date, s.id), time: `${hhmm(s.startTime)}–${hhmm(s.endTime)}` }))}
+          optionRender={o => <Flex gap={8} justify="space-between">{o.label}<Typography.Text type="secondary">{o.data.time}</Typography.Text></Flex>} />
+      </Flex>
+    );
+  };
 
   // Dòng phường chiếm hết các cột còn lại
   const cell = (render) => ({ onCell: (r) => ({ colSpan: r.area ? 0 : 1 }), render: (r) => !r.area && render(r) });
@@ -169,46 +229,39 @@ function NeedsPanel({ title, needs, tasks, shippers, sessions, day, load }) {
     { width: 48, align: 'center', render: (r) => r.area
       ? <Checkbox aria-label={'Chọn cả ' + r.area} checked={r.keys.every(k => picked.includes(k))} indeterminate={r.keys.some(k => picked.includes(k)) && !r.keys.every(k => picked.includes(k))} onChange={e => tick(r.keys, e.target.checked)} />
       : <Checkbox aria-label={'Chọn ' + orderCode(r.order.id)} checked={picked.includes(r.key)} onChange={e => tick([r.key], e.target.checked)} /> },
-    { title: 'Việc', width: 100, onCell: (r) => ({ colSpan: r.area ? 6 : 1 }),
+    { title: 'Việc', width: 90, onCell: (r) => ({ colSpan: r.area ? 6 : 1 }),
       render: (r) => r.area ? <><b>{r.area}</b> <Typography.Text type="secondary">· {r.keys.length} lượt</Typography.Text></> : <KindChip kind={r.kind} /> },
     { title: 'Đơn', width: 100, ...cell(r => <span className="mono">{orderCode(r.order.id)}</span>) },
-    { title: 'Khách', width: 170, ...cell(r => r.order.receiverName || r.order.customerName) },
-    { title: 'Địa chỉ', ...cell(r => <Typography.Text type="secondary">{r.order.receiverStreet || 'Chưa có địa chỉ'}</Typography.Text>) },
-    { title: 'Khách hẹn', width: 120, ...cell(({ order: o, kind }) => (kind === 'PICKUP' ? o.pickupDate : o.returnDate)
-      ? (kind === 'PICKUP' ? slotText(o.pickupDate, shortSession(o.pickupSessionName)) : slotText(o.returnDate, shortSession(o.returnSessionName)))
-      : <Typography.Text type="secondary">Chưa hẹn</Typography.Text>) },
-    // Ô chọn chỉ hiện tên buổi; giờ của buổi hiện trong danh sách thả xuống
-    { title: 'Buổi đi', width: 130, ...cell(r => (
-      <Select size="small" aria-label="Buổi đi" style={{ width: '100%' }} value={pickSession[r.key] || wantSession(r)}
-        onChange={v => setPickSession({ ...pickSession, [r.key]: v })} popupMatchSelectWidth={false}
-        options={activeSessions.map(s => ({ value: s.id, label: s.name, time: `${hhmm(s.startTime)}–${hhmm(s.endTime)}` }))}
-        optionRender={o => <Flex gap={8} justify="space-between">{o.label}<Typography.Text type="secondary">{o.data.time}</Typography.Text></Flex>} />
-    )) }
+    { title: 'Khách', width: 160, ellipsis: true, ...cell(r => r.order.receiverName || r.order.customerName) },
+    { title: 'Địa chỉ', width: 260, ellipsis: true, ...cell(r => <Typography.Text type="secondary">{r.order.receiverStreet || 'Chưa có địa chỉ'}</Typography.Text>) },
+    { title: 'Khách hẹn', width: 210, ...cell(wantCell) },
+    { title: 'Ngày & buổi đi', width: 230, ...cell(planCell) }
   ];
 
   return (
-    <Card title={title} style={{ height: TRIPS, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
+    <Card style={{ height: TRIPS, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
+      title={<Typography.Text strong>Đã chọn {chosen.length}/{needs.length} lượt</Typography.Text>}
       extra={<Space>
         {shippers.length === 0 ? <Typography.Text type="danger">Chưa có nhân viên shipper.</Typography.Text> : (
-          <Select aria-label="Shipper" style={{ width: 240 }} value={ship} onChange={setShipperId}
-            options={shippers.map(sp => ({ value: sp.id, label: `${sp.name} · giữ ${loadOf(sp.id)} lượt` }))} />
+          <Select aria-label="Shipper" style={{ width: 250 }} value={ship} onChange={setShipperId}
+            options={shippers.map(sp => ({ value: sp.id, label: `${sp.name} · đang có ${loadOf(sp.id)} lượt` }))} />
         )}
         <Button type="primary" icon={<Icon name="truck" />} disabled={!chosen.length || !ship} onClick={assign}>
           Phân công{chosen.length ? ` ${chosen.length} lượt` : ''}
         </Button>
       </Space>}>
       <Table rowKey="key" size="small" columns={columns} dataSource={rows} pagination={false}
-        scroll={{ y: `calc(${TRIPS} - 96px)` }} locale={{ emptyText: 'Không còn lượt nào chờ phân công.' }}
+        scroll={{ x: 1100, y: `calc(${TRIPS} - 96px)` }} locale={{ emptyText: 'Không còn lượt nào chờ phân công.' }}
         onRow={(r) => ({ style: r.area ? { background: '#EEF4FC' } : undefined })} />
     </Card>
   );
 }
 
-// Bảng điều phối: hàng = shipper, cột = buổi
-function DispatchBoard({ title, tasks, inDay, shippers, sessions }) {
+// Lượt đã phân công trong ngày đang xem: hàng = shipper, cột = buổi
+function DispatchBoard({ tasks, day, shippers, sessions }) {
   // Lượt của 1 shipper: chưa xong xếp trước, xong rồi xuống cuối
   const mineOf = (id) => tasks.filter(t => t.shipperId === id).sort((a, b) => (a.deliveryStatus === 'DELIVERED') - (b.deliveryStatus === 'DELIVERED'));
-  const failed = inDay.filter(t => t.deliveryStatus === 'FAILED').length;
+  const failed = tasks.filter(t => t.deliveryStatus === 'FAILED').length;
 
   const columns = [
     { title: 'Shipper', width: 200, fixed: 'left', onCell: () => ({ style: { verticalAlign: 'top' } }), render: (sp) => {
@@ -237,10 +290,10 @@ function DispatchBoard({ title, tasks, inDay, shippers, sessions }) {
   ];
 
   return (
-    // Số lượt lấy / giao đã có ở hàng tab phía trên, ở đây chỉ báo lượt giao không thành
-    <Card title={title} style={{ height: TRIPS, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+    <Card style={{ height: TRIPS, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
       styles={{ body: { padding: 0, flex: 1, minHeight: 0, overflowY: 'auto' } }}
-      extra={failed > 0 && <Tag color="error">Giao không thành {failed}</Tag>}>
+      title={<Typography.Text strong>Lượt ngày {dayjs(day).format('DD/MM')}</Typography.Text>}
+      extra={failed > 0 && <Tag color="error">Lấy/giao hụt {failed}</Tag>}>
       <Table rowKey="id" size="small" columns={columns} dataSource={shippers} pagination={false}
         scroll={{ x: 200 + sessions.length * 240 }} locale={{ emptyText: 'Chưa có shipper nào.' }} />
     </Card>

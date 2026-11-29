@@ -2,7 +2,7 @@
 
 export const ORDER_STATUS = {
   PENDING: { label: 'Chờ tiếp nhận', cls: 'st-pending', icon: 'clock' },
-  PENDING_PAYMENT: { label: 'Đang kiểm đồ', cls: 'st-pending', icon: 'camera' },   // đã nhận đồ, cân/kiểm, chốt giá (tên enum cũ dễ hiểu nhầm)
+  PENDING_PAYMENT: { label: 'Đã nhận – chờ kiểm', cls: 'st-pending', icon: 'camera' },   // đã nhận đồ, cân/kiểm, chốt giá (tên enum cũ dễ hiểu nhầm)
   PROCESSING: { label: 'Đang giặt sấy', cls: 'st-process', icon: 'washer' },
   READY_FOR_PICKUP: { label: 'Đã xong – chờ nhận', cls: 'st-ready', icon: 'package' },
   DELIVERING: { label: 'Đang giao hàng', cls: 'st-ship', icon: 'truck' },

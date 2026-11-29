@@ -26,7 +26,7 @@ public class OrderLogService {
 
     // Tên trạng thái hiện trên dòng thời gian (khớp Front-End constants/status.js)
     public static final Map<OrderStatus, String> STATUS_LABEL = Map.of(
-            OrderStatus.PENDING, "Chờ tiếp nhận", OrderStatus.PENDING_PAYMENT, "Đang kiểm đồ",
+            OrderStatus.PENDING, "Chờ tiếp nhận", OrderStatus.PENDING_PAYMENT, "Đã nhận – chờ kiểm",
             OrderStatus.PROCESSING, "Đang giặt sấy", OrderStatus.READY_FOR_PICKUP, "Đã xong – chờ nhận",
             OrderStatus.DELIVERING, "Đang giao hàng", OrderStatus.SHIPPED, "Đã giao",
             OrderStatus.COMPLETED, "Hoàn tất", OrderStatus.FAILED, "Giao thất bại", OrderStatus.CANCELLED, "Đã hủy");

@@ -13,4 +13,5 @@ public class CreateAssignmentRequest {
     private Long deliveryAreaId;
     private LocalDate expectedDeliveryDate;
     private String assignmentType; // PICKUP hoặc RETURN
+    private Boolean confirmedWithCustomer; // nhân viên đã gọi xác nhận với khách khi lượt đi khác lịch khách hẹn
 }

@@ -18,8 +18,7 @@ const MENU = [
   { group: 'Vận hành', items: [
     { to: '/don-hang', icon: 'orders', label: 'Đơn hàng', staff: true },
     { to: '/giao-nhan', icon: 'truck', label: 'Giao nhận' },
-    { to: '/tra-cuu', icon: 'search', label: 'Tra cứu' },
-    { to: '/hom-nay', icon: 'camera', label: 'Kiểm đồ hôm nay', staff: true }
+    { to: '/tra-cuu', icon: 'search', label: 'Tra cứu' }
   ] },
   { group: 'Danh mục', admin: true, items: [
     { to: '/dich-vu', icon: 'shirt', label: 'Dịch vụ' },
