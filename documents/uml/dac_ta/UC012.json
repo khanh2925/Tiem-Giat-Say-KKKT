@@ -6,7 +6,7 @@
   "actorChinh": "Quản lý",
   "actorPhu": "Không",
   "tienDieuKien": "Người dùng đã đăng nhập với vai trò Quản lý (ADMIN).",
-  "hauDieuKien": "Thông tin khách được lưu vào cơ sở dữ liệu (khách mới ở trạng thái hoạt động và được gắn các đơn tại quầy cùng số điện thoại, mật khẩu băm BCrypt). Khoá thì tài khoản chuyển “Đã khóa” (active = false) và khách không đăng nhập được (“Tài khoản đã bị khoá”); mở khoá thì trở lại “Đang hoạt động”. Bảng khách được tải lại.",
+  "hauDieuKien": "Thông tin khách được lưu vào cơ sở dữ liệu (khách mới ở trạng thái hoạt động, mật khẩu băm BCrypt; đơn tại quầy cũ cùng số điện thoại không tự gắn vào khách). Khoá thì tài khoản chuyển “Đã khóa” (active = false) và khách không đăng nhập được (“Tài khoản đã bị khoá”); khách đang đăng nhập bị đăng xuất ngay ở thao tác kế tiếp; mở khoá thì trở lại “Đang hoạt động”. Bảng khách được tải lại.",
   "cotActor": "Quản lý",
   "luongChinh": [
     {
@@ -39,7 +39,7 @@
     },
     {
       "ben": "S",
-      "text": "8. Hệ thống kiểm tra họ tên, email đúng dạng và chưa dùng, mật khẩu ít nhất 6 ký tự, số điện thoại 10 số chưa dùng; lưu khách (khách mới được gắn các đơn tại quầy cùng số điện thoại)."
+      "text": "8. Hệ thống kiểm tra họ tên, email đúng dạng và chưa dùng, mật khẩu ít nhất 6 ký tự, số điện thoại 10 số chưa dùng; lưu khách."
     },
     {
       "ben": "S",

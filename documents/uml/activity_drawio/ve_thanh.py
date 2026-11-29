@@ -63,13 +63,12 @@ build('act_dang_ky', [
     ('d2', 'S', 0, 9, 'D'),
     ('s6', 'S', 1, 9, 'Báo "Email đã được sử dụng" / "Số điện thoại đã được sử dụng"'),
     ('s7', 'S', 0, 10, 'Lưu tài khoản khách hàng (mật khẩu băm BCrypt)'),
-    ('s8', 'S', 0, 11, 'Gắn các đơn tại quầy cùng SĐT vào tài khoản'),
-    ('s9', 'S', 0, 12, 'Tự đăng nhập, về trang "Dịch vụ & bảng giá"'),
-    ('en', 'S', 0, 13, 'END'),
+    ('s9', 'S', 0, 11, 'Tự đăng nhập, về trang "Dịch vụ & bảng giá"'),
+    ('en', 'S', 0, 12, 'END'),
 ], [('st', 'u1'), ('u1', 's1'), ('s1', 'u2'), ('u2', 's2'), ('s2', 'u3'), ('u3', 's3', '', UB), ('s3', 'd1'),
     ('d1', 's5', 'Hợp lệ', D), ('d1', 's4', 'Không hợp lệ', R), ('s4', 'u3', '', {'loop': 1060}),
     ('s5', 'd2'), ('d2', 's7', 'Chưa dùng', D), ('d2', 's6', 'Đã dùng', R), ('s6', 'u3', '', {'loop': 1085}),
-    ('s7', 's8'), ('s8', 's9'), ('s9', 'en')])
+    ('s7', 's9'), ('s9', 'en')])
 
 # ---------- UC010 Quản lý thông tin cá nhân ----------
 # Riêng sơ đồ này: dời cột người dùng sang phải để chừa lề trái cho 2 nhánh đi dọc xuống
@@ -91,10 +90,10 @@ build('act_thong_tin_ca_nhan', [
     ('s6', 'S', 1, 10, 'Báo "Khu vực ... đang tạm ngưng phục vụ"'),
     ('s7', 'S', 0, 11, 'Lưu địa chỉ (mặc định thì bỏ mặc định cũ), báo "Đã thêm địa chỉ."'),
     ('x2', 'S', 1, 11, 'END'),
-    ('u4', 'U', 0, 12, 'Nhập mật khẩu mới 2 lần, bấm "Đổi mật khẩu"'),
-    ('s8', 'S', 0, 13, 'Kiểm tra ít nhất 6 ký tự, hai ô khớp nhau'),
+    ('u4', 'U', 0, 12, 'Nhập mật khẩu hiện tại, mật khẩu mới 2 lần; bấm "Đổi mật khẩu"'),
+    ('s8', 'S', 0, 13, 'Kiểm tra mật khẩu hiện tại đúng, mới ≥ 6 ký tự, hai ô khớp'),
     ('d4', 'S', 0, 14, 'D'),
-    ('s9', 'S', 1, 14, 'Báo "Hai ô mật khẩu mới chưa khớp."'),
+    ('s9', 'S', 1, 14, 'Báo lỗi, vd "Mật khẩu cũ không đúng"'),
     ('s10', 'S', 0, 15, 'Lưu mật khẩu (băm BCrypt), báo "Đã đổi mật khẩu..."'),
     ('x3', 'S', 1, 15, 'END'),
 ], [('st', 'u1'), ('u1', 's1'), ('s1', 'd1'),
@@ -152,7 +151,7 @@ build('act_quan_ly_khach_hang', [
     ('s3', 'S', 0, 7, 'Kiểm tra họ tên, email, SĐT, mật khẩu'),
     ('d2', 'S', 0, 8, 'D'),
     ('s4', 'S', 1, 8, 'Báo lỗi, vd "Email đã được sử dụng"'),
-    ('s5', 'S', 0, 9, 'Lưu khách (khách mới: gắn đơn tại quầy cùng SĐT)'),
+    ('s5', 'S', 0, 9, 'Lưu khách (mật khẩu băm BCrypt)'),
     ('s6', 'S', 0, 10, 'Báo "Đã thêm khách" / "Đã lưu thông tin khách", tải lại'),
     ('en', 'S', 0, 11, 'END'),
 ], [('st', 'u1'), ('u1', 's1'), ('s1', 'u2'), ('u2', 's2'), ('s2', 'd1', '', DOWN_L),

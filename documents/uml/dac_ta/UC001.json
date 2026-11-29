@@ -9,29 +9,92 @@
   "hauDieuKien": "Đơn và chi tiết dịch vụ được lưu với đơn giá hiện tại; đơn gắn với khách có tài khoản hoặc lưu tên, số điện thoại khách mới; ghi nhân viên tiếp nhận và giờ nhận đồ; đơn ở trạng thái “Đã nhận – chờ kiểm” (PENDING_PAYMENT); nhật ký đơn ghi “Tạo đơn tại quầy, đã nhận đồ”. Nếu chọn giao tận nhà, đơn lưu địa chỉ, phường, ngày và buổi giao, cộng phí giao 1 lượt. Khách trả tiền một lần khi nhận lại đồ.",
   "cotActor": "Nhân viên",
   "luongChinh": [
-    {"ben": "A", "text": "1. Nhân viên chọn chức năng “Tạo đơn tại quầy”."},
-    {"ben": "S", "text": "2. Hệ thống hiển thị các dịch vụ đang hoạt động theo nhóm, ô “Tìm dịch vụ…”, các nút chọn nhanh (vd “Giặt sấy 7 kg”) và khung “Đơn đang tạo”."},
-    {"ben": "A", "text": "3. Nhân viên bấm các dịch vụ khách dùng và chỉnh số kg hoặc số món."},
-    {"ben": "S", "text": "4. Hệ thống tính thành tiền từng dòng và số tiền “Tạm tính”."},
-    {"ben": "A", "text": "5. Nhân viên nhập số điện thoại hoặc tên khách rồi bấm “Tìm”."},
-    {"ben": "S", "text": "6. Hệ thống tìm và hiển thị các khách có tài khoản khớp từ khoá."},
-    {"ben": "A", "text": "7. Nhân viên chọn khách trong danh sách, rồi chọn cách nhận lại đồ “Giao tận nhà”."},
-    {"ben": "S", "text": "8. Hệ thống điền sẵn địa chỉ mặc định của khách, hiện ô chọn phường kèm phí mỗi lượt và ô “Giờ giao” chọn sẵn buổi sớm nhất cách lúc nhận đồ ít nhất 2 buổi (các buổi sớm hơn bị làm mờ); cộng “Phí giao tận nhà” 1 lượt vào tạm tính."},
-    {"ben": "A", "text": "9. Nhân viên sửa địa chỉ, phường, giờ giao nếu khách muốn, ghi chú tình trạng đồ, chọn khuyến mãi (nếu có) và bấm “Tạo đơn”."},
-    {"ben": "S", "text": "10. Hệ thống kiểm tra dữ liệu: đơn có dịch vụ, có khách, đủ địa chỉ, phường và giờ giao; phường đang giao nhận; buổi giao cách lúc nhận đồ ít nhất 2 buổi; khuyến mãi còn hiệu lực và chỉ áp khi đủ số kg tối thiểu."},
-    {"ben": "S", "text": "11. Hệ thống lưu đơn ở trạng thái “Đã nhận – chờ kiểm” cùng chi tiết đơn, nhân viên tiếp nhận, giờ nhận đồ, phí giao 1 lượt, tiền giảm; ghi nhật ký đơn “Tạo đơn tại quầy, đã nhận đồ”."},
-    {"ben": "S", "text": "12. Hệ thống hiển thị màn “Đã tiếp nhận đơn” gồm mã đơn, thông tin khách, thời gian nhận, nhân viên tiếp nhận, đồ trong đơn, phí giao, tạm tính “Thu khi trả đồ” và các bước tiếp theo (giao tận nhà: “Shipper giao đồ về, thu tiền” kèm địa chỉ và buổi giao)."},
-    {"ben": "A", "text": "13. Nhân viên bấm “In phiếu biên nhận” đưa cho khách, rồi bấm “Kiểm đồ ngay” để cân thực tế, ghi tình trạng, chụp ảnh."}
+    {
+      "ben": "A",
+      "text": "1. Nhân viên chọn chức năng “Tạo đơn tại quầy”."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị các dịch vụ đang hoạt động theo nhóm, ô “Tìm dịch vụ…”, các nút chọn nhanh (vd “Giặt sấy 7 kg”) và khung “Đơn đang tạo”."
+    },
+    {
+      "ben": "A",
+      "text": "3. Nhân viên bấm các dịch vụ khách dùng và chỉnh số kg hoặc số món."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống tính thành tiền từng dòng và số tiền “Tạm tính”."
+    },
+    {
+      "ben": "A",
+      "text": "5. Nhân viên nhập số điện thoại hoặc tên khách rồi bấm “Tìm”."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống tìm và hiển thị “Kết quả (n), bấm \"Chọn\"” gồm các khách có tài khoản khớp từ khoá; số điện thoại khớp đúng một khách thì tự chọn luôn khách đó."
+    },
+    {
+      "ben": "A",
+      "text": "7. Nhân viên bấm “Chọn” ở khách cần tạo đơn (khung khách đổi viền xanh kèm dòng “✓ Khách của đơn” và nút “Đổi khách”), rồi chọn cách nhận lại đồ “Giao tận nhà”."
+    },
+    {
+      "ben": "S",
+      "text": "8. Hệ thống điền sẵn địa chỉ mặc định của khách, hiện ô chọn phường kèm phí mỗi lượt và ô “Giờ giao” chọn sẵn buổi sớm nhất cách lúc nhận đồ ít nhất 2 buổi (các buổi sớm hơn bị làm mờ); cộng “Phí giao tận nhà” 1 lượt vào tạm tính."
+    },
+    {
+      "ben": "A",
+      "text": "9. Nhân viên sửa địa chỉ, phường, giờ giao nếu khách muốn, ghi chú tình trạng đồ, chọn khuyến mãi (nếu có) và bấm “Tạo đơn”."
+    },
+    {
+      "ben": "S",
+      "text": "10. Hệ thống kiểm tra dữ liệu: đơn có dịch vụ, có khách, đủ địa chỉ, phường và giờ giao; phường đang giao nhận; buổi giao cách lúc nhận đồ ít nhất 2 buổi; khuyến mãi còn hiệu lực và chỉ áp khi đủ số kg tối thiểu."
+    },
+    {
+      "ben": "S",
+      "text": "11. Hệ thống lưu đơn ở trạng thái “Đã nhận – chờ kiểm” cùng chi tiết đơn, nhân viên tiếp nhận, giờ nhận đồ, phí giao 1 lượt, tiền giảm; ghi nhật ký đơn “Tạo đơn tại quầy, đã nhận đồ”."
+    },
+    {
+      "ben": "S",
+      "text": "12. Hệ thống hiển thị màn “Đã tiếp nhận đơn” gồm mã đơn, thông tin khách, thời gian nhận, nhân viên tiếp nhận, đồ trong đơn, phí giao, tạm tính “Thu khi trả đồ” và các bước tiếp theo (giao tận nhà: “Shipper giao đồ về, thu tiền” kèm địa chỉ và buổi giao)."
+    },
+    {
+      "ben": "A",
+      "text": "13. Nhân viên bấm “In phiếu biên nhận” đưa cho khách, rồi bấm “Kiểm đồ ngay” để cân thực tế, ghi tình trạng, chụp ảnh."
+    }
   ],
   "luongThayThe": [
-    {"ben": "A", "text": "3.1. Nhân viên giảm số lượng về 0 hoặc bấm nút xoá thì dịch vụ được bỏ khỏi đơn."},
-    {"ben": "S", "text": "6.1. Hệ thống không tìm thấy khách có tài khoản, ô tên đổi gợi ý “Chưa có khách này, nhập tên khách mới”."},
-    {"ben": "A", "text": "6.2. Nhân viên nhập tên khách mới (số điện thoại lấy từ ô tìm) và tiếp tục bước 7 (không có địa chỉ để điền sẵn, nhân viên tự nhập “Số nhà, tên đường” và chọn phường)."},
-    {"ben": "S", "text": "6.3. Khi lưu, hệ thống chuẩn hoá số điện thoại khách mới; sai định dạng thì báo “Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0”. Số điện thoại trùng một tài khoản có sẵn thì tự gắn đơn vào khách đó."},
-    {"ben": "A", "text": "7.1. Khách tự tới tiệm lấy đồ: nhân viên giữ lựa chọn mặc định “Khách tới lấy”, bỏ qua bước 8; đơn không có phí giao, tiếp tục bước 9."},
-    {"ben": "S", "text": "10.1. Hệ thống báo “Chưa chọn dịch vụ nào.”, “Chọn khách hoặc nhập tên + số điện thoại khách mới.” hoặc “Giao tận nhà cần số nhà, tên đường, phường và giờ giao.”; nhân viên bổ sung rồi quay lại bước 9."},
-    {"ben": "S", "text": "10.2. Máy chủ từ chối lưu và hệ thống hiện câu báo dưới khung đơn, vd “Buổi giao phải cách buổi lấy ít nhất 2 buổi”, “Khu vực … hiện không giao nhận”, “Khuyến mãi \"…\" không còn hiệu lực”; nhân viên sửa rồi quay lại bước 9."},
-    {"ben": "S", "text": "10.3. Đơn chưa đủ số kg tối thiểu của khuyến mãi: hệ thống báo “Cần tối thiểu … kg (đơn hiện có … kg)” và không trừ tiền giảm."}
+    {
+      "ben": "A",
+      "text": "3.1. Nhân viên giảm số lượng về 0 hoặc bấm nút xoá thì dịch vụ được bỏ khỏi đơn."
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Hệ thống không tìm thấy khách có tài khoản, ô tên đổi gợi ý “Chưa có khách này, nhập tên khách mới”."
+    },
+    {
+      "ben": "A",
+      "text": "6.2. Nhân viên nhập tên khách mới (số điện thoại lấy từ ô tìm) và tiếp tục bước 7 (không có địa chỉ để điền sẵn, nhân viên tự nhập “Số nhà, tên đường” và chọn phường)."
+    },
+    {
+      "ben": "S",
+      "text": "6.3. Khi lưu, hệ thống chuẩn hoá số điện thoại khách mới; sai định dạng thì báo “Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0”. Đơn khách vãng lai chỉ lưu tên và số điện thoại trong đơn (để gọi khách, tra cứu kèm mã đơn), không tự gắn vào tài khoản nào (R2)."
+    },
+    {
+      "ben": "A",
+      "text": "7.1. Khách tự tới tiệm lấy đồ: nhân viên giữ lựa chọn mặc định “Khách tới lấy”, bỏ qua bước 8; đơn không có phí giao, tiếp tục bước 9."
+    },
+    {
+      "ben": "S",
+      "text": "10.1. Hệ thống báo “Chưa chọn dịch vụ nào.”, “Chọn khách hoặc nhập tên + số điện thoại khách mới.” hoặc “Giao tận nhà cần số nhà, tên đường, phường và giờ giao.”; nhân viên bổ sung rồi quay lại bước 9."
+    },
+    {
+      "ben": "S",
+      "text": "10.2. Máy chủ từ chối lưu và hệ thống hiện câu báo dưới khung đơn, vd “Buổi giao phải cách buổi lấy ít nhất 2 buổi”, “Khu vực … hiện không giao nhận”, “Khuyến mãi \"…\" không còn hiệu lực”; nhân viên sửa rồi quay lại bước 9."
+    },
+    {
+      "ben": "S",
+      "text": "10.3. Đơn chưa đủ số kg tối thiểu của khuyến mãi: hệ thống báo “Cần tối thiểu … kg (đơn hiện có … kg)” và không trừ tiền giảm."
+    }
   ],
   "activity": "act_tao_don_tai_quay",
   "sequence": "seq_tao_don_tai_quay"

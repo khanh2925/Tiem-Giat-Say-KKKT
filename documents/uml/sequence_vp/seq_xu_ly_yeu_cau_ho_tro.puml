@@ -25,10 +25,10 @@ GUI --> U -- : 1.3: Hiển thị danh sách yêu cầu
 U -> GUI ++ : 2: Tìm, bấm vào một yêu cầu
 GUI --> U -- : 2.1: Hiển thị nội dung, phản hồi cũ,\ntin khách nhắn thêm
 
-== 3. Trả lời / đánh dấu đã xử lý ==
-U -> GUI ++ : 3: Nhập trả lời, bấm "Gửi phản hồi"\nhoặc "Đánh dấu đã xử lý"
-GUI -> CTRL ++ : 3.1: PUT /api/support-requests/{id}/respond\n{employeeId, response, status}
-CTRL -> SVC ++ : 3.1.1: respond(id, request)
+== 3. Trả lời / đánh dấu đã xử lý / đóng ==
+U -> GUI ++ : 3: Nhập trả lời, bấm "Gửi phản hồi",\n"Đánh dấu đã xử lý" hoặc "Đóng yêu cầu"
+GUI -> CTRL ++ : 3.1: PUT /api/support-requests/{id}/respond\n{response, status}
+CTRL -> SVC ++ : 3.1.1: respond(id, request)\n(employeeId = nhân viên đang đăng nhập)
 SVC -> SRR ++ : 3.1.2: findById(id)
 SRR -> DB ++ : 3.1.3: SELECT support_request
 DB --> SRR -- : 3.1.4: bản ghi
@@ -42,14 +42,14 @@ alt Không có nhân viên
   CTRL --> GUI : 3.2: 400 "Không tìm thấy nhân viên id = ..."
   GUI --> U : 3.3: Hiển thị lỗi
 else Hợp lệ
-  SVC -> SVC : 3.1.10: ghi phản hồi, người xử lý, trạng thái\n(PROCESSING / RESOLVED kèm resolvedAt)
+  SVC -> SVC : 3.1.10: ghi phản hồi, người xử lý, trạng thái\n(PROCESSING / RESOLVED kèm resolvedAt / CLOSED)
   SVC -> SRR ++ : 3.1.11: save(sr)
   SRR -> DB ++ : 3.1.12: UPDATE support_request
   DB --> SRR -- : 3.1.13: OK
   SRR --> SVC -- : 3.1.14: SupportRequest
   SVC --> CTRL : 3.1.15: SupportRequestResponse
   CTRL --> GUI : 3.2: 200 OK
-  GUI --> U : 3.3: Báo "Đã gửi phản hồi cho khách"\n/ "Đã đánh dấu đã xử lý"
+  GUI --> U : 3.3: Báo "Đã gửi phản hồi cho khách"\n/ "Đã đánh dấu đã xử lý" / "Đã đóng yêu cầu"
 end
 deactivate SVC
 deactivate CTRL

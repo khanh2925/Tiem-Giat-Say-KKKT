@@ -2,35 +2,103 @@
   "code": "UC015",
   "name": "Quản lý giao nhận",
   "owner": "Kha",
-  "moTa": "Cho phép quản lý thiết lập việc giao nhận tận nhà: thêm, sửa khu vực (phường) phục vụ và phí mỗi lượt lấy hoặc giao; sửa giờ bắt đầu, giờ kết thúc của các buổi giao; tạm ngưng hoặc dùng lại khu vực, buổi giao.",
+  "moTa": "Cho phép quản lý thiết lập việc giao nhận tận nhà: thêm, sửa khu vực (phường) phục vụ và phí mỗi lượt lấy hoặc giao; sửa giờ bắt đầu, giờ kết thúc của các buổi giao; tạm ngưng hoặc dùng lại khu vực, buổi giao; xoá khu vực chưa phát sinh đơn.",
   "actorChinh": "Quản lý",
   "actorPhu": "Không",
   "tienDieuKien": "Người dùng đã đăng nhập với vai trò Quản lý (ADMIN).",
   "hauDieuKien": "Khu vực (tên, phí mỗi lượt, trạng thái) và buổi giao (giờ bắt đầu, giờ kết thúc, trạng thái) được lưu vào cơ sở dữ liệu và hiển thị cập nhật. Khu vực, buổi đang “Tạm ngưng” không hiện cho khách chọn khi đặt; đơn đã đặt giữ phí cũ, lượt đã hẹn giữ nguyên.",
   "cotActor": "Quản lý",
   "luongChinh": [
-    {"ben": "A", "text": "1. Quản lý chọn mục “Giao nhận” trên thanh điều hướng quản trị."},
-    {"ben": "S", "text": "2. Hệ thống hiển thị tab “Khu vực & phí” gồm bảng khu vực với các cột “Khu vực”, “Phí mỗi lượt”, “Trạng thái” (“Đang dùng” / “Tạm ngưng”) và nút “Sửa”, “Tạm ngưng” / “Dùng lại” ở mỗi dòng."},
-    {"ben": "A", "text": "3. Quản lý bấm “Thêm khu vực” hoặc bấm “Sửa” ở một khu vực."},
-    {"ben": "S", "text": "4. Hệ thống hiển thị hộp thoại “Thêm khu vực” hoặc “Sửa khu vực” với ô “Tên khu vực” và “Phí mỗi lượt” (tính cho mỗi chiều tận nhà)."},
-    {"ben": "A", "text": "5. Quản lý nhập tên khu vực, phí mỗi lượt rồi bấm “Lưu”."},
-    {"ben": "S", "text": "6. Hệ thống kiểm tra tên không trống, không trùng khu vực khác (không phân biệt hoa thường) và phí không âm."},
-    {"ben": "S", "text": "7. Hệ thống lưu khu vực vào cơ sở dữ liệu (khu vực mới ở trạng thái “Đang dùng”), báo “Đã thêm khu vực” hoặc “Đã lưu <tên khu vực>”, đóng hộp thoại và tải lại danh sách."},
-    {"ben": "A", "text": "8. Quản lý chọn tab “Buổi giao” và bấm “Sửa” ở một buổi."},
-    {"ben": "S", "text": "9. Hệ thống hiển thị hộp thoại “Sửa buổi <tên buổi>” với ô “Giờ bắt đầu”, “Giờ kết thúc”."},
-    {"ben": "A", "text": "10. Quản lý chọn giờ bắt đầu, giờ kết thúc rồi bấm “Lưu”."},
-    {"ben": "S", "text": "11. Hệ thống kiểm tra giờ bắt đầu không sau giờ kết thúc, lưu buổi giao, báo “Đã lưu buổi <tên buổi>” và tải lại bảng buổi giao (cột “Buổi”, “Giờ”, “Lượt hôm nay”, “Trạng thái”)."}
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Giao nhận” trên thanh điều hướng quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị tab “Khu vực & phí” gồm bảng khu vực với các cột “Khu vực”, “Phí mỗi lượt”, “Trạng thái” (“Đang dùng” / “Tạm ngưng”) và nút “Sửa”, “Tạm ngưng” / “Dùng lại”, “Xoá” ở mỗi dòng."
+    },
+    {
+      "ben": "A",
+      "text": "3. Quản lý bấm “Thêm khu vực” hoặc bấm “Sửa” ở một khu vực."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống hiển thị hộp thoại “Thêm khu vực” hoặc “Sửa khu vực” với ô “Tên khu vực” và “Phí mỗi lượt” (tính cho mỗi chiều tận nhà)."
+    },
+    {
+      "ben": "A",
+      "text": "5. Quản lý nhập tên khu vực, phí mỗi lượt rồi bấm “Lưu”."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống kiểm tra tên không trống, không trùng khu vực khác (không phân biệt hoa thường) và phí không âm."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống lưu khu vực vào cơ sở dữ liệu (khu vực mới ở trạng thái “Đang dùng”), báo “Đã thêm khu vực” hoặc “Đã lưu <tên khu vực>”, đóng hộp thoại và tải lại danh sách."
+    },
+    {
+      "ben": "A",
+      "text": "8. Quản lý chọn tab “Buổi giao” và bấm “Sửa” ở một buổi."
+    },
+    {
+      "ben": "S",
+      "text": "9. Hệ thống hiển thị hộp thoại “Sửa buổi <tên buổi>” với ô “Giờ bắt đầu”, “Giờ kết thúc”."
+    },
+    {
+      "ben": "A",
+      "text": "10. Quản lý chọn giờ bắt đầu, giờ kết thúc rồi bấm “Lưu”."
+    },
+    {
+      "ben": "S",
+      "text": "11. Hệ thống kiểm tra giờ bắt đầu không sau giờ kết thúc, lưu buổi giao, báo “Đã lưu buổi <tên buổi>” và tải lại bảng buổi giao (cột “Buổi”, “Giờ”, “Lượt hôm nay”, “Trạng thái”)."
+    }
   ],
   "luongThayThe": [
-    {"ben": "A", "text": "3a. Tạm ngưng hoặc dùng lại khu vực: quản lý bấm “Tạm ngưng” (hoặc “Dùng lại”) ở một khu vực."},
-    {"ben": "S", "text": "3a.1. Hệ thống hỏi lại “Tạm ngưng khu vực \"<tên>\"?” kèm lưu ý “Khách sẽ không chọn được khu vực này; đơn đã đặt giữ phí cũ.”"},
-    {"ben": "A", "text": "3a.2. Quản lý xác nhận."},
-    {"ben": "S", "text": "3a.3. Hệ thống đảo trạng thái “Đang dùng” / “Tạm ngưng” của khu vực, lưu và tải lại danh sách."},
-    {"ben": "S", "text": "5.1. Bỏ trống tên hoặc nhập phí âm: hệ thống giữ hộp thoại và báo “Nhập tên khu vực” hoặc “Phí mỗi lượt không được âm” dưới ô nhập; quản lý sửa rồi quay lại bước 5."},
-    {"ben": "S", "text": "6.1. Tên trùng khu vực khác: hệ thống báo “Tên khu vực '<tên>' đã tồn tại” (khi thêm) hoặc “Tên khu vực '<tên>' đã được sử dụng bởi khu vực khác” (khi sửa), không lưu; quản lý sửa rồi quay lại bước 5."},
-    {"ben": "A", "text": "8a. Tạm ngưng hoặc dùng lại buổi giao: quản lý bấm “Tạm ngưng” (hoặc “Dùng lại”) ở một buổi và xác nhận câu hỏi “Tạm ngưng buổi \"<tên>\"?” (lưu ý “Khách sẽ không chọn được buổi này; lượt đã hẹn vẫn giữ nguyên.”)."},
-    {"ben": "S", "text": "8a.1. Hệ thống đảo trạng thái của buổi, lưu và tải lại bảng buổi giao."},
-    {"ben": "S", "text": "11.1. Giờ bắt đầu sau giờ kết thúc: hệ thống báo “Giờ bắt đầu phải trước giờ kết thúc ca”, không lưu; quản lý chọn lại giờ ở bước 10."}
+    {
+      "ben": "A",
+      "text": "3a. Tạm ngưng hoặc dùng lại khu vực: quản lý bấm “Tạm ngưng” (hoặc “Dùng lại”) ở một khu vực."
+    },
+    {
+      "ben": "S",
+      "text": "3a.1. Hệ thống hỏi lại “Tạm ngưng khu vực \"<tên>\"?” kèm lưu ý “Khách sẽ không chọn được khu vực này; đơn đã đặt giữ phí cũ.”"
+    },
+    {
+      "ben": "A",
+      "text": "3a.2. Quản lý xác nhận."
+    },
+    {
+      "ben": "S",
+      "text": "3a.3. Hệ thống đảo trạng thái “Đang dùng” / “Tạm ngưng” của khu vực, lưu và tải lại danh sách."
+    },
+    {
+      "ben": "A",
+      "text": "3b. Xoá khu vực: quản lý bấm “Xoá” ở một khu vực và xác nhận câu hỏi “Xoá khu vực \"<tên>\"?” (lưu ý “Đã có đơn dùng khu vực này thì không xoá được, hãy tạm ngưng.”)."
+    },
+    {
+      "ben": "S",
+      "text": "3b.1. Hệ thống xoá khu vực, báo “Đã xoá khu vực \"<tên>\"” và tải lại danh sách. Khu vực đã có đơn hoặc lượt giao nhận thì không xoá, báo “Không thể xoá khu vực này vì đã phát sinh đơn hàng hoặc phân công liên quan. Vui lòng chuyển trạng thái sang tạm ngưng.”"
+    },
+    {
+      "ben": "S",
+      "text": "5.1. Bỏ trống tên hoặc nhập phí âm: hệ thống giữ hộp thoại và báo “Nhập tên khu vực” hoặc “Phí mỗi lượt không được âm” dưới ô nhập; quản lý sửa rồi quay lại bước 5."
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Tên trùng khu vực khác: hệ thống báo “Tên khu vực '<tên>' đã tồn tại” (khi thêm) hoặc “Tên khu vực '<tên>' đã được sử dụng bởi khu vực khác” (khi sửa), không lưu; quản lý sửa rồi quay lại bước 5."
+    },
+    {
+      "ben": "A",
+      "text": "8a. Tạm ngưng hoặc dùng lại buổi giao: quản lý bấm “Tạm ngưng” (hoặc “Dùng lại”) ở một buổi và xác nhận câu hỏi “Tạm ngưng buổi \"<tên>\"?” (lưu ý “Khách sẽ không chọn được buổi này; lượt đã hẹn vẫn giữ nguyên.”)."
+    },
+    {
+      "ben": "S",
+      "text": "8a.1. Hệ thống đảo trạng thái của buổi, lưu và tải lại bảng buổi giao."
+    },
+    {
+      "ben": "S",
+      "text": "11.1. Giờ bắt đầu sau giờ kết thúc: hệ thống báo “Giờ bắt đầu phải trước giờ kết thúc ca”, không lưu; quản lý chọn lại giờ ở bước 10."
+    }
   ],
   "activity": "act_quan_ly_giao_nhan",
   "sequence": "seq_quan_ly_giao_nhan"
