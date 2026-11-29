@@ -51,7 +51,11 @@ const SIDE_COLUMNS = ['SHIPPED', 'FAILED'];   // cột phụ (đã giao chưa th
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity.toLocaleString('vi-VN')} ${unit(i.unit)}`).join(', ');
 // R15: đồ giặt xong nằm ở tiệm quá 30 ngày -> nhắc nhân viên gọi khách tới lấy
-const holdTag = (o) => o.overdue && <Tag color="error" bordered={false} style={{ marginTop: 4 }}>Quá hạn giữ đồ · {o.waitingDays} ngày</Tag>;
+// Giao hụt 2 lần: đơn đã thôi giao tận nhà, lẫn với đơn "Tự tới lấy" thường -> nhắc gọi khách tới quầy
+const holdTag = (o) => <>
+  {o.failedReturns >= 2 && <Tag color="warning" bordered={false} style={{ marginTop: 4 }}>Giao hụt 2 lần · gọi khách tới lấy</Tag>}
+  {o.overdue && <Tag color="error" bordered={false} style={{ marginTop: 4 }}>Quá hạn giữ đồ · {o.waitingDays} ngày</Tag>}
+</>;
 // Nhãn cách gửi / nhận đồ của đơn (thẻ ở bảng điều phối)
 const shipTag = (o) => <Tag bordered={false} icon={<Icon name={o.isPickup || o.isDelivery ? 'truck' : 'store'} size={12} />} style={{ display: 'inline-flex', alignItems: 'center', gap: 4, marginTop: 4 }}>{shipText(o)}</Tag>;
 // Cách gửi / nhận đồ dạng 1 dòng chữ có icon (cột của danh sách)

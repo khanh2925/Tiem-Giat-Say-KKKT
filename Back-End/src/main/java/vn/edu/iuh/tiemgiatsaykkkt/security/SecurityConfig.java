@@ -9,6 +9,8 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
 import org.springframework.security.web.context.SecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
 
 import java.io.IOException;
 
@@ -31,8 +33,10 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, SecurityContextRepository repo) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, SecurityContextRepository repo, AccountService accountService) throws Exception {
         http
+            // Tài khoản bị khoá / đổi vai trò thì phiên đang mở mất hiệu lực ngay
+            .addFilterAfter(new ActiveAccountFilter(accountService), SecurityContextHolderFilter.class)
             // API JSON dùng cookie SameSite=Lax (application.properties) nên trang lạ không gửi kèm được cookie khi POST
             .csrf(c -> c.disable())
             .cors(Customizer.withDefaults())                 // dùng cấu hình CORS trong WebConfig

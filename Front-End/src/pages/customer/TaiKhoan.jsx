@@ -105,17 +105,20 @@ function AddressCard({ customerId }) {
   const feeOf = (areaId) => areas.find(a => a.id === areaId)?.feePerTurn;
   const remove = (id) => api.del(`/api/customers/${customerId}/addresses/${id}`)
     .then(load).then(() => message.success('Đã xóa địa chỉ.')).catch(e => message.error(e.message));
+  const makeDefault = (id) => api.put(`/api/customers/${customerId}/addresses/${id}/default`)
+    .then(load).then(() => message.success('Đã đặt làm địa chỉ mặc định.')).catch(e => message.error(e.message));
 
   return (
     <Card className="kh-pane" title="Sổ địa chỉ" extra={<Button size="small" icon={<Icon name="plus" size={15} />} onClick={() => setAdding(true)}>Thêm</Button>}>
       <List loading={!addresses} dataSource={addresses || []} locale={{ emptyText: <Empty text="Bạn chưa lưu địa chỉ giao nhận nào." /> }} renderItem={a => (
-        <List.Item actions={a.isDefault ? [] : [
+        <List.Item actions={[
           <Popconfirm key="x" title="Xóa địa chỉ này khỏi sổ?" okText="Xóa" cancelText="Hủy" onConfirm={() => remove(a.id)}>
             <Button size="small" danger aria-label="Xóa địa chỉ" icon={<Icon name="trash" size={15} />} />
           </Popconfirm>
         ]}>
           <List.Item.Meta
-            title={<Flex align="center" gap={8}>{a.deliveryAreaName || 'Khu vực giao nhận'}{a.isDefault && <Tag color="blue" bordered={false}>Mặc định</Tag>}</Flex>}
+            title={<Flex align="center" gap={8}>{a.deliveryAreaName || 'Khu vực giao nhận'}{a.isDefault ? <Tag color="blue" bordered={false}>Mặc định</Tag>
+              : <Button type="link" size="small" style={{ padding: 0, height: 'auto', fontSize: 12.5 }} onClick={() => makeDefault(a.id)}>Đặt mặc định</Button>}</Flex>}
             description={<>{a.address}{feeOf(a.deliveryAreaId) !== undefined && <div style={{ fontSize: 12 }}>Phí giao nhận {vnd(feeOf(a.deliveryAreaId))}/lượt</div>}</>} />
         </List.Item>
       )} />
@@ -132,9 +135,9 @@ function PasswordCard({ userId }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
 
-  const change = async ({ next }) => {
+  const change = async ({ current, next }) => {
     try {
-      await api.put(`/api/users/${userId}/profile`, { password: next });
+      await api.put(`/api/users/${userId}/profile`, { oldPassword: current, password: next });
       form.resetFields();
       message.success('Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.');
     } catch (e) { message.error(e.message); }
@@ -143,6 +146,9 @@ function PasswordCard({ userId }) {
   return (
     <Card className="kh-pane" title="Đổi mật khẩu">
       <Form form={form} layout="vertical" requiredMark={false} onFinish={change}>
+        <Form.Item name="current" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Nhập mật khẩu hiện tại.' }]}>
+          <Input.Password placeholder="Mật khẩu đang dùng" autoComplete="current-password" />
+        </Form.Item>
         <Form.Item name="next" label="Mật khẩu mới" rules={[{ required: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự.' }]}>
           <Input.Password placeholder="Nhập ít nhất 6 ký tự" autoComplete="new-password" />
         </Form.Item>

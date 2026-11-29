@@ -412,7 +412,7 @@ public class OrderService {
         // Đơn tại quầy (không hẹn lấy): tính từ buổi đang diễn ra lúc nhận đồ
         long from = pickupIdx != null ? pickupIdx : currentSlot(sessions);
         if (slot(sessions, request.getReturnDate(), ses) - from < MIN_GAP) {
-            throw new IllegalArgumentException("Buổi giao phải cách buổi lấy ít nhất " + MIN_GAP + " buổi");
+            throw new IllegalArgumentException("Buổi giao phải cách " + (pickupIdx != null ? "buổi lấy" : "lúc nhận đồ") + " ít nhất " + MIN_GAP + " buổi");
         }
         order.setReturnDate(request.getReturnDate());
         order.setReturnSession(ses);
@@ -613,6 +613,11 @@ public class OrderService {
                 r.setWaitingDays(days);
                 r.setOverdue(days > HOLD_DAYS);
             }
+        }
+        // Giao hụt 2 lần thì đơn về "Đã xong – chờ nhận", thôi giao tận nhà: báo số lần hụt để màn nhân viên gắn nhãn gọi khách
+        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && !order.homeDelivery()) {
+            r.setFailedReturns((int) deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(
+                    order.getId(), "RETURN", vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus.FAILED));
         }
         r.setCustomerName(order.getCustomerName());
         r.setCustomerPhone(order.getCustomerPhone());

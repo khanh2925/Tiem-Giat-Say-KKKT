@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Alert, App, Button, Card, Checkbox, Flex, Form, Input, Rate, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -17,7 +17,7 @@ export default function KhachDanhGia() {
   const [reviews, setReviews] = useState([]);
   const [error, setError] = useState('');
   const [pickedTab, setTab] = useState(null); // null = tự chọn tab có đơn
-  const [selId, setSelId] = useState(null);   // đơn đang xem; null = điện thoại đang xem danh sách
+  const [selId, setSelId] = useState(useLocation().state?.orderId ?? null);   // đơn đang xem (bấm "Đánh giá" ở đơn nào thì mở sẵn đơn đó); null = điện thoại đang xem danh sách
   const [sentId, setSentId] = useState(null); // đơn vừa gửi đánh giá (hiện lời cảm ơn)
 
   // Tải đơn đã hoàn tất + đánh giá đã gửi

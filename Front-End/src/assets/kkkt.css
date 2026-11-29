@@ -748,3 +748,6 @@ textarea.in {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
+
+/* Tạo đơn tại quầy: dòng kết quả tìm khách đổi nền khi rê chuột (để rõ là bấm chọn được) */
+.tao-don-ket-qua:hover { background: #EEF4FC; }

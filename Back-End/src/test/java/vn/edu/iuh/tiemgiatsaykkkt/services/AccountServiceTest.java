@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 import static org.mockito.ArgumentMatchers.any;
@@ -135,6 +136,21 @@ class AccountServiceTest {
         ProfileUpdateRequest tooShort = new ProfileUpdateRequest();
         tooShort.setPassword("1");
         assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, tooShort));
+    }
+
+    // Tự đổi mật khẩu mà không nhập mật khẩu hiện tại thì bị chặn; quản lý đặt lại cho người khác thì được
+    @Test
+    void selfChangeNeedsCurrentPasswordButAdminResetDoesNot() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        customer.setPassword("123456");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(userRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+        ProfileUpdateRequest noOld = new ProfileUpdateRequest();
+        noOld.setPassword("654321");
+        IllegalArgumentException e = assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, noOld, true));
+        assertEquals("Nhập mật khẩu hiện tại để đổi mật khẩu", e.getMessage());
+        assertNotNull(accountService.updateProfile(1L, noOld, false));
     }
 
     private RegisterRequest validRequest() {

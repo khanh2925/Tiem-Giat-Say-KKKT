@@ -15,8 +15,8 @@ public class CartController {
     private final CartService service;
     private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
     @GetMapping("/{customerId}") public ResponseEntity<?> get(@PathVariable Long customerId) { me.checkCustomer(customerId); try { return ResponseEntity.ok(service.getOrCreate(customerId)); } catch (IllegalArgumentException e) { return ResponseEntity.notFound().build(); } }
-    @PostMapping("/{customerId}/items") public ResponseEntity<?> add(@PathVariable Long customerId, @RequestBody CartItemRequest request) { me.checkCustomer(customerId); return ResponseEntity.ok(service.addItem(customerId, request)); }
-    @PutMapping("/{customerId}/items/{detailId}") public ResponseEntity<?> update(@PathVariable Long customerId, @PathVariable Long detailId, @RequestBody CartItemRequest request) { me.checkCustomer(customerId); return ResponseEntity.of(Optional.ofNullable(service.updateItem(customerId, detailId, request))); }
-    @DeleteMapping("/{customerId}/items/{detailId}") public ResponseEntity<Void> remove(@PathVariable Long customerId, @PathVariable Long detailId) { me.checkCustomer(customerId); return service.removeItem(customerId, detailId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
-    @DeleteMapping("/{customerId}/items") public ResponseEntity<Void> clear(@PathVariable Long customerId) { me.checkCustomer(customerId); service.clear(customerId); return ResponseEntity.noContent().build(); }
+    @PostMapping("/{customerId}/items") public ResponseEntity<?> add(@PathVariable Long customerId, @RequestBody CartItemRequest request) { me.checkOwner(customerId); return ResponseEntity.ok(service.addItem(customerId, request)); }
+    @PutMapping("/{customerId}/items/{detailId}") public ResponseEntity<?> update(@PathVariable Long customerId, @PathVariable Long detailId, @RequestBody CartItemRequest request) { me.checkOwner(customerId); return ResponseEntity.of(Optional.ofNullable(service.updateItem(customerId, detailId, request))); }
+    @DeleteMapping("/{customerId}/items/{detailId}") public ResponseEntity<Void> remove(@PathVariable Long customerId, @PathVariable Long detailId) { me.checkOwner(customerId); return service.removeItem(customerId, detailId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @DeleteMapping("/{customerId}/items") public ResponseEntity<Void> clear(@PathVariable Long customerId) { me.checkOwner(customerId); service.clear(customerId); return ResponseEntity.noContent().build(); }
 }

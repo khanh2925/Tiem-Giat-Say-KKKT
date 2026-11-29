@@ -46,7 +46,7 @@ public class SupportRequestController {
     // POST /api/support-requests : khách gửi yêu cầu hỗ trợ
     @PostMapping
     public ResponseEntity<?> create(@RequestBody SupportRequestRequest request) {
-        me.checkCustomer(request.getCustomerId());
+        me.checkOwner(request.getCustomerId());
         SupportRequestResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
@@ -56,13 +56,14 @@ public class SupportRequestController {
     public ResponseEntity<?> reply(@PathVariable Long id, @RequestBody java.util.Map<String, String> body) {
         SupportRequestResponse cur = service.findById(id);
         if (cur == null) return ResponseEntity.notFound().build();
-        me.checkCustomer(cur.getCustomerId());
+        me.checkOwner(cur.getCustomerId());
         return ResponseEntity.ok(service.reply(id, body.get("content")));
     }
 
     // PUT /api/support-requests/1/respond : nhân viên phản hồi + đổi trạng thái
     @PutMapping("/{id}/respond")
     public ResponseEntity<?> respond(@PathVariable Long id, @RequestBody SupportRespondRequest request) {
+        request.setEmployeeId(me.id());   // người xử lý là nhân viên đang đăng nhập, không tin mã gửi lên
         return ResponseEntity.of(Optional.ofNullable(service.respond(id, request)));
     }
 }

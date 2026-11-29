@@ -23,6 +23,6 @@ public class ServiceSearchController {
         if (q == null || q.trim().isEmpty()) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(serviceSearchService.search(q.trim(), topK));
+        return ResponseEntity.ok(serviceSearchService.search(q.trim(), Math.max(1, Math.min(topK, 20))));   // chặn trần để không bị gọi quá nặng
     }
 }

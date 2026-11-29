@@ -93,7 +93,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
     <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
       extra={<Space>
         <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
-        {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia')}>Đánh giá</Button>}
+        {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
       </Space>}
       styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
       <OrderProgress order={order} />

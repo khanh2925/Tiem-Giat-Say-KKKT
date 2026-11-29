@@ -42,7 +42,7 @@ public class ReviewController {
     // POST /api/reviews : khách đánh giá đơn đã hoàn thành
     @PostMapping
     public ResponseEntity<?> create(@RequestBody ReviewRequest request) {
-        me.checkCustomer(request.getCustomerId());
+        me.checkOwner(request.getCustomerId());
         ReviewResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }

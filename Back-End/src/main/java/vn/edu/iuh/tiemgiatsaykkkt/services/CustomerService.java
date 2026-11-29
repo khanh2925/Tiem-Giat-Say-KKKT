@@ -110,6 +110,21 @@ public class CustomerService {
         Address address = addressRepository.findByIdAndCustomerId(addressId, customerId).orElse(null);
         if (address == null) return false;
         addressRepository.delete(address);
+        // Xoá địa chỉ mặc định thì tự lấy địa chỉ còn lại đầu tiên làm mặc định
+        if (Boolean.TRUE.equals(address.getIsDefault()))
+            addressRepository.findByCustomerId(customerId).stream().filter(a -> !a.getId().equals(addressId)).findFirst()
+                    .ifPresent(a -> { a.setIsDefault(true); addressRepository.save(a); });
+        return true;
+    }
+
+    // Đặt 1 địa chỉ làm mặc định (các địa chỉ khác bỏ mặc định)
+    @Transactional
+    public boolean setDefaultAddress(Long customerId, Long addressId) {
+        Address address = addressRepository.findByIdAndCustomerId(addressId, customerId).orElse(null);
+        if (address == null) return false;
+        clearDefault(customerId);
+        address.setIsDefault(true);
+        addressRepository.save(address);
         return true;
     }
 

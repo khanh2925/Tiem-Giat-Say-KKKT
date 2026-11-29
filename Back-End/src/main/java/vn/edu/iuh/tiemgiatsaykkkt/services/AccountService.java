@@ -67,10 +67,20 @@ public class AccountService {
 
     @Transactional
     public AccountResponse updateProfile(Long id, ProfileUpdateRequest request) {
+        return updateProfile(id, request, true);
+    }
+
+    // requireOld = true khi người dùng tự đổi mật khẩu của mình: phải nhập đúng mật khẩu hiện tại
+    // (quản lý đặt lại mật khẩu cho tài khoản khác thì không cần)
+    @Transactional
+    public AccountResponse updateProfile(Long id, ProfileUpdateRequest request, boolean requireOld) {
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return null;
-        // Đổi mật khẩu: có gửi mật khẩu cũ thì phải khớp; mật khẩu mới >= 6 ký tự
+        // Đổi mật khẩu: mật khẩu hiện tại phải khớp; mật khẩu mới >= 6 ký tự
         if (request.getPassword() != null && !request.getPassword().isBlank()) {
+            if (requireOld && (request.getOldPassword() == null || request.getOldPassword().isBlank())) {
+                throw new IllegalArgumentException("Nhập mật khẩu hiện tại để đổi mật khẩu");
+            }
             if (request.getOldPassword() != null && !Passwords.matches(request.getOldPassword(), user.getPassword())) {
                 throw new IllegalArgumentException("Mật khẩu cũ không đúng");
             }
@@ -108,6 +118,16 @@ public class AccountService {
             r.setRoleName("CUSTOMER");
         }
         return r;
+    }
+
+    // Vai trò hiện tại của tài khoản (ADMIN/STAFF/SHIPPER/CUSTOMER); null nếu không còn hoặc đã bị khoá.
+    // Bộ lọc ActiveAccountFilter so với vai trò lưu trong phiên để khoá / đổi quyền có hiệu lực ngay
+    @Transactional(readOnly = true)
+    public String currentRole(Long id) {
+        User user = userRepository.findById(id).orElse(null);
+        if (user == null || Boolean.FALSE.equals(user.getActive())) return null;
+        if (user instanceof Employee e) return e.getRole() != null ? e.getRole().getName() : null;
+        return user instanceof Customer ? "CUSTOMER" : null;
     }
 
     public AccountResponse toResponse(User user) {
