@@ -1,0 +1,68 @@
+@startuml seq_quan_ly_khach_hang
+!include _header.puml
+actor "Quản lý" as U
+boundary "KhachHang_GUI" as GUI
+control "CustomerController" as CTRL
+control "CustomerService" as SVC
+entity "UserRepository" as UR
+entity "CustomerRepository" as CR
+database "MariaDB" as DB
+
+== 1. Xem / tìm khách hàng ==
+U -> GUI ++ : 1: Chọn "Khách hàng", gõ tên / SĐT / email
+GUI -> CTRL ++ : 1.1: GET /api/customers?keyword=...
+CTRL -> SVC ++ : 1.1.1: findAll(keyword)
+SVC -> CR ++ : 1.1.2: findByNameContainingIgnoreCaseOr\nEmailContainingIgnoreCaseOrPhoneNumberContaining(...)
+CR -> DB ++ : 1.1.3: SELECT customer
+DB --> CR -- : 1.1.4: các bản ghi
+CR --> SVC -- : 1.1.5: List<Customer>
+SVC --> CTRL -- : 1.1.6: List<AccountResponse>
+CTRL --> GUI -- : 1.2: danh sách khách
+GUI --> U -- : 1.3: Hiển thị bảng khách, tab Tất cả /\nĐang hoạt động / Đã khóa
+
+== 2. Thêm / sửa khách ==
+U -> GUI ++ : 2: Bấm "Thêm khách" hoặc "Sửa",\nnhập thông tin, bấm "Lưu"
+alt Thiếu họ tên / SĐT / email / mật khẩu
+  GUI --> U : 2.1: Báo dưới ô, vd "Nhập email"
+else Hợp lệ
+  GUI -> CTRL ++ : 2.1: POST /api/customers\nhoặc PUT /api/customers/{id}
+  CTRL -> SVC ++ : 2.1.1: create(request) / update(id, request)
+  SVC -> UR ++ : 2.1.2: existsByEmailIgnoreCase(email)\nexistsByPhoneNumber(AndIdNot)(phone)
+  UR -> DB ++ : 2.1.3: SELECT user
+  DB --> UR -- : 2.1.4: có / không
+  UR --> SVC -- : 2.1.5: true / false
+  alt Email / SĐT đã dùng, sai dạng, mật khẩu < 6 ký tự
+    SVC --> CTRL : 2.1.6: IllegalArgumentException
+    CTRL --> GUI : 2.2: 400 "Email đã được sử dụng"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    SVC -> CR ++ : 2.1.6: save(customer)
+    CR -> DB ++ : 2.1.7: INSERT / UPDATE user, customer
+    DB --> CR -- : 2.1.8: OK
+    CR --> SVC -- : 2.1.9: Customer
+    SVC -> SVC : 2.1.10: khách mới: linkCounterOrders(customer)\ngắn đơn tại quầy cùng SĐT
+    SVC --> CTRL : 2.1.11: AccountResponse
+    CTRL --> GUI : 2.2: 201 / 200
+    GUI --> U : 2.3: Báo "Đã thêm khách" / "Đã lưu thông tin khách",\ntải lại bảng
+  end
+  deactivate SVC
+  deactivate CTRL
+end
+deactivate GUI
+
+== 3. Khóa / mở khóa tài khoản ==
+U -> GUI ++ : 3: Bấm "Khóa" (hoặc "Mở khóa"), xác nhận
+GUI -> CTRL ++ : 3.1: PUT /api/customers/{id} {active: false / true}
+CTRL -> SVC ++ : 3.1.1: update(id, request)
+SVC -> CR ++ : 3.1.2: findById(id)
+CR -> DB ++ : 3.1.3: SELECT customer
+DB --> CR -- : 3.1.4: bản ghi
+CR --> SVC -- : 3.1.5: Customer
+SVC -> CR ++ : 3.1.6: save(customer)
+CR -> DB ++ : 3.1.7: UPDATE user SET active
+DB --> CR -- : 3.1.8: OK
+CR --> SVC -- : 3.1.9: Customer
+SVC --> CTRL -- : 3.1.10: AccountResponse
+CTRL --> GUI -- : 3.2: 200 OK
+GUI --> U -- : 3.3: Báo "Đã khóa tài khoản" / "Đã mở khóa tài khoản"
+@enduml

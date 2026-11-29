@@ -1,0 +1,54 @@
+@startuml seq_quan_ly_danh_gia
+!include _header.puml
+actor "Quản lý" as U
+boundary "DanhGia_GUI" as GUI
+control "ReviewController" as CTRL
+control "ReviewService" as SVC
+entity "ReviewRepository" as RR
+database "MariaDB" as DB
+
+== 1. Xem đánh giá ==
+U -> GUI ++ : 1: Chọn "Đánh giá"
+GUI -> CTRL ++ : 1.1: GET /api/reviews
+CTRL -> SVC ++ : 1.1.1: findAll()
+SVC -> RR ++ : 1.1.2: findAllByOrderByCreatedAtDesc()
+RR -> DB ++ : 1.1.3: SELECT review
+DB --> RR -- : 1.1.4: các bản ghi
+RR --> SVC -- : 1.1.5: List<Review>
+SVC -> SVC : 1.1.6: toResponseList() - gom tên dịch vụ trong đơn
+SVC --> CTRL -- : 1.1.7: List<ReviewResponse>
+CTRL --> GUI -- : 1.2: danh sách đánh giá
+GUI -> GUI : 1.3: tính điểm trung bình, số đánh giá theo sao\n(chỉ đánh giá đang hiện)
+GUI --> U -- : 1.4: Hiển thị "Điểm trung bình" và danh sách
+
+== 2. Lọc, tìm ==
+U -> GUI ++ : 2: Bấm mức sao / gõ "Tên khách, mã đơn, nội dung"
+GUI -> GUI : 2.1: lọc trên danh sách đã tải
+GUI --> U -- : 2.2: Hiển thị đánh giá khớp
+
+== 3. Ẩn / hiện lại đánh giá ==
+U -> GUI ++ : 3: Bấm "Ẩn" (xác nhận) hoặc "Hiện lại"
+GUI -> CTRL ++ : 3.1: PUT /api/reviews/{id}/toggle-hidden
+CTRL -> SVC ++ : 3.1.1: toggleHidden(id)
+SVC -> RR ++ : 3.1.2: findById(id)
+RR -> DB ++ : 3.1.3: SELECT review
+DB --> RR -- : 3.1.4: bản ghi / rỗng
+RR --> SVC -- : 3.1.5: Optional<Review>
+alt Không có đánh giá
+  SVC --> CTRL : 3.1.6: null
+  CTRL --> GUI : 3.2: 404 Not Found
+  GUI --> U : 3.3: Hiển thị lỗi
+else Có đánh giá
+  SVC -> SVC : 3.1.6: setHidden(!hidden)
+  SVC -> RR ++ : 3.1.7: save(review)
+  RR -> DB ++ : 3.1.8: UPDATE review
+  DB --> RR -- : 3.1.9: OK
+  RR --> SVC -- : 3.1.10: Review
+  SVC --> CTRL : 3.1.11: ReviewResponse
+  CTRL --> GUI : 3.2: 200 ReviewResponse
+  GUI --> U : 3.3: Báo "Đã ẩn đánh giá" / "Đã hiện lại đánh giá",\ntính lại điểm trung bình
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

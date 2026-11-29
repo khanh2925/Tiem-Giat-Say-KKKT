@@ -1,0 +1,49 @@
+@startuml seq_bao_cao_thong_ke
+!include _header.puml
+actor "Quản lý" as U
+boundary "BaoCao_GUI" as GUI
+control "ReportController" as CTRL
+control "ReportService" as SVC
+entity "OrderRepository" as OR
+entity "CustomerRepository" as CR
+entity "PaymentRepository" as PR
+entity "DeliveryAssignmentRepository" as DAR
+database "MariaDB" as DB
+
+== 1. Xem báo cáo ==
+U -> GUI ++ : 1: Chọn "Báo cáo" (hoặc chọn khoảng\n"Hôm nay", "30 ngày qua", "Tháng này")
+GUI -> GUI : 1.1: tính từ ngày – đến ngày (mặc định "7 ngày qua")
+GUI -> CTRL ++ : 1.2: GET /api/reports/summary?from=...&to=...
+CTRL -> SVC ++ : 1.2.1: summary(from, to)
+alt Ngày kết thúc trước ngày bắt đầu
+  SVC --> CTRL : 1.2.2: IllegalArgumentException
+  CTRL --> GUI : 1.3: 400 "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu"
+  GUI --> U : 1.4: Hiển thị lỗi
+else Hợp lệ
+  SVC -> OR ++ : 1.2.2: findAll()
+  OR -> DB ++ : 1.2.3: SELECT orders
+  DB --> OR -- : 1.2.4: các bản ghi
+  OR --> SVC -- : 1.2.5: List<Order>
+  SVC -> SVC : 1.2.6: lọc đơn theo mốc ngày, đếm tổng,\nhoàn tất, theo trạng thái, dịch vụ, khách
+  SVC -> CR ++ : 1.2.7: count(), findAll()
+  CR -> DB ++ : 1.2.8: SELECT customer
+  DB --> CR -- : 1.2.9: các bản ghi
+  CR --> SVC -- : 1.2.10: số tài khoản khách
+  SVC -> PR ++ : 1.2.11: findAll()
+  PR -> DB ++ : 1.2.12: SELECT payment
+  DB --> PR -- : 1.2.13: các bản ghi
+  PR --> SVC -- : 1.2.14: List<Payment>
+  SVC -> SVC : 1.2.15: doanh thu = tổng tiền SUCCESS\ntrong khoảng
+  SVC -> DAR ++ : 1.2.16: findAll()
+  DAR -> DB ++ : 1.2.17: SELECT delivery_assignment
+  DB --> DAR -- : 1.2.18: các bản ghi
+  DAR --> SVC -- : 1.2.19: List<DeliveryAssignment>
+  SVC -> SVC : 1.2.20: đếm lượt lấy / giao xong\ncủa từng shipper
+  SVC --> CTRL : 1.2.21: ReportSummaryResponse
+  CTRL --> GUI : 1.3: 200 OK
+  GUI --> U : 1.4: Hiển thị 4 ô số liệu, "Đơn theo trạng thái",\n"Dịch vụ dùng nhiều nhất", "Shipper"
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

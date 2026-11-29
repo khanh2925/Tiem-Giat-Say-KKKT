@@ -1,0 +1,73 @@
+{
+  "code": "UC018",
+  "name": "Quản lý dịch vụ",
+  "owner": "Khôi",
+  "moTa": "Cho phép quản lý xem bảng giá dịch vụ (gồm cả dịch vụ tạm ngưng), lọc theo loại dịch vụ, tìm theo tên; thêm mới, sửa thông tin dịch vụ (tên, loại dịch vụ, giá, đơn vị tính, mô tả, ảnh) và tạm ngưng hoặc dùng lại việc bán một dịch vụ.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Quản lý đã đăng nhập vào hệ thống với vai trò Quản lý (ADMIN). Đã có ít nhất một loại dịch vụ (UC003).",
+  "hauDieuKien": "Dịch vụ mới được lưu với trạng thái “Đang dùng” (trừ khi tắt công tắc); dịch vụ được sửa ghi đè thông tin mới. Dịch vụ “Tạm ngưng” (isActive = false) bị ẩn khỏi trang khách và màn tạo đơn tại quầy nhưng vẫn giữ trong các đơn cũ. Bảng dịch vụ được tải lại theo dữ liệu mới.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Dịch vụ” trên menu quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị khung “Danh mục” bên trái và bảng dịch vụ bên phải (ảnh, tên, mô tả, danh mục, đơn giá theo kg hoặc món, trạng thái “Đang dùng” / “Tạm ngưng”); dịch vụ tạm ngưng hiện mờ."
+    },
+    {
+      "ben": "A",
+      "text": "3. Quản lý bấm “Thêm dịch vụ”, hoặc bấm “Sửa” ở một dòng dịch vụ."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống mở hộp thoại “Thêm dịch vụ” hoặc “Sửa dịch vụ” gồm “Tên dịch vụ”, “Danh mục”, “Giá”, “Đơn vị” (“Theo kg” / “Theo món”), “Mô tả”, “Ảnh” (“Chọn ảnh từ máy” hoặc dán link ảnh) và công tắc “Đang dùng”."
+    },
+    {
+      "ben": "A",
+      "text": "5. Quản lý nhập hoặc sửa thông tin rồi bấm “Lưu”."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống kiểm tra tên không trống, đã chọn loại dịch vụ, giá lớn hơn 0, đơn vị là KG hoặc ITEM, tên không trùng dịch vụ khác và loại dịch vụ còn tồn tại."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống lưu dịch vụ (thêm mới mặc định “Đang dùng”), báo “Đã thêm <tên dịch vụ>” hoặc “Đã lưu”, đóng hộp thoại và tải lại bảng dịch vụ."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "A",
+      "text": "3a. Lọc, tìm: quản lý bấm một loại ở khung “Danh mục” hoặc gõ vào ô “Tìm dịch vụ, VD vest”."
+    },
+    {
+      "ben": "S",
+      "text": "3a.1. Hệ thống chỉ hiện các dịch vụ thuộc loại đó và có tên chứa từ khóa; không có thì hiện “Không có dịch vụ nào khớp.”"
+    },
+    {
+      "ben": "A",
+      "text": "3b. Tạm ngưng / dùng lại: quản lý bấm “Tạm ngưng” (hoặc “Dùng lại”) ở một dòng và xác nhận “Tạm ngưng \"…\"?” (kèm lưu ý “Dịch vụ sẽ ẩn khỏi app khách và quầy.”)."
+    },
+    {
+      "ben": "S",
+      "text": "3b.1. Hệ thống đảo trạng thái bán của dịch vụ, lưu lại và tải lại bảng; dịch vụ tạm ngưng hiện mờ với nhãn “Tạm ngưng”."
+    },
+    {
+      "ben": "S",
+      "text": "4.1. Khi quản lý bấm “Chọn ảnh từ máy”, hệ thống thu nhỏ ảnh còn rộng 480 px để lưu kèm dịch vụ; ảnh lỗi thì báo “Không đọc được ảnh này.”"
+    },
+    {
+      "ben": "S",
+      "text": "6.1. Thiếu thông tin trên hộp thoại: hệ thống báo ngay dưới ô “Nhập tên dịch vụ”, “Chọn danh mục” hoặc “Giá phải lớn hơn 0” và không gửi đi; quản lý sửa rồi quay lại bước 5."
+    },
+    {
+      "ben": "S",
+      "text": "6.2. Tên trùng dịch vụ khác: hệ thống báo “Đã có dịch vụ tên \"…\"” và giữ hộp thoại; quản lý đổi tên rồi quay lại bước 5. Loại dịch vụ vừa bị xóa thì báo “Không tìm thấy loại dịch vụ id = …”."
+    }
+  ],
+  "activity": "act_quan_ly_dich_vu",
+  "sequence": "seq_quan_ly_dich_vu"
+}

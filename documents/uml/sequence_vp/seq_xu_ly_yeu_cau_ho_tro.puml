@@ -1,0 +1,57 @@
+@startuml seq_xu_ly_yeu_cau_ho_tro
+!include _header.puml
+actor "Nhân viên" as U
+boundary "HoTro_GUI" as GUI
+control "SupportRequestController" as CTRL
+control "SupportRequestService" as SVC
+entity "SupportRequestRepository" as SRR
+entity "EmployeeRepository" as ER
+database "MariaDB" as DB
+
+== 1. Xem yêu cầu hỗ trợ ==
+U -> GUI ++ : 1: Chọn "Hỗ trợ", chọn tab trạng thái
+loop Mỗi 20 giây
+  GUI -> CTRL ++ : 1.1: GET /api/support-requests?status=...
+  CTRL -> SVC ++ : 1.1.1: findAll(status)
+  SVC -> SRR ++ : 1.1.2: findAllByOrderByCreatedAtDesc()\n/ findByStatusOrderByCreatedAtDesc(status)
+  SRR -> DB ++ : 1.1.3: SELECT support_request
+  DB --> SRR -- : 1.1.4: các bản ghi
+  SRR --> SVC -- : 1.1.5: List<SupportRequest>
+  SVC --> CTRL -- : 1.1.6: List<SupportRequestResponse>
+  CTRL --> GUI -- : 1.2: 200 danh sách yêu cầu
+end
+GUI --> U -- : 1.3: Hiển thị danh sách yêu cầu
+
+U -> GUI ++ : 2: Tìm, bấm vào một yêu cầu
+GUI --> U -- : 2.1: Hiển thị nội dung, phản hồi cũ,\ntin khách nhắn thêm
+
+== 3. Trả lời / đánh dấu đã xử lý ==
+U -> GUI ++ : 3: Nhập trả lời, bấm "Gửi phản hồi"\nhoặc "Đánh dấu đã xử lý"
+GUI -> CTRL ++ : 3.1: PUT /api/support-requests/{id}/respond\n{employeeId, response, status}
+CTRL -> SVC ++ : 3.1.1: respond(id, request)
+SVC -> SRR ++ : 3.1.2: findById(id)
+SRR -> DB ++ : 3.1.3: SELECT support_request
+DB --> SRR -- : 3.1.4: bản ghi
+SRR --> SVC -- : 3.1.5: SupportRequest
+SVC -> ER ++ : 3.1.6: findById(employeeId)
+ER -> DB ++ : 3.1.7: SELECT employee
+DB --> ER -- : 3.1.8: bản ghi / rỗng
+ER --> SVC -- : 3.1.9: Optional<Employee>
+alt Không có nhân viên
+  SVC --> CTRL : 3.1.10: IllegalArgumentException
+  CTRL --> GUI : 3.2: 400 "Không tìm thấy nhân viên id = ..."
+  GUI --> U : 3.3: Hiển thị lỗi
+else Hợp lệ
+  SVC -> SVC : 3.1.10: ghi phản hồi, người xử lý, trạng thái\n(PROCESSING / RESOLVED kèm resolvedAt)
+  SVC -> SRR ++ : 3.1.11: save(sr)
+  SRR -> DB ++ : 3.1.12: UPDATE support_request
+  DB --> SRR -- : 3.1.13: OK
+  SRR --> SVC -- : 3.1.14: SupportRequest
+  SVC --> CTRL : 3.1.15: SupportRequestResponse
+  CTRL --> GUI : 3.2: 200 OK
+  GUI --> U : 3.3: Báo "Đã gửi phản hồi cho khách"\n/ "Đã đánh dấu đã xử lý"
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+@enduml

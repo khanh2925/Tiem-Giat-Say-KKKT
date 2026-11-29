@@ -1,0 +1,124 @@
+@startuml seq_quan_ly_don_hang
+!include _header.puml
+skinparam dpi 130
+actor "Nhân viên" as U
+boundary "DonHang_GUI" as GUI
+boundary "NVKiemDo_GUI" as KD
+boundary "ChiTietDon_GUI" as CT
+control "OrderController" as OC
+control "PaymentController" as PC
+control "OrderService" as OS
+control "PaymentService" as PS
+entity "OrderRepository" as OR
+entity "OrderDetailRepository" as ODR
+entity "PaymentRepository" as PR
+database "MariaDB" as DB
+
+== 1. Xem danh sách đơn ==
+U -> GUI ++ : 1: Chọn "Đơn hàng"
+GUI -> OC ++ : 1.1: GET /api/orders
+OC -> OS ++ : 1.1.1: findAll()
+OS -> OR ++ : 1.1.2: findAll()
+OR -> DB ++ : 1.1.3: SELECT orders
+DB --> OR -- : 1.1.4: bản ghi
+OR --> OS -- : 1.1.5: List<Order>
+OS --> OC -- : 1.1.6: List<OrderResponse>
+OC --> GUI -- : 1.2: danh sách đơn
+GUI -> GUI : 1.3: chia 5 nhóm, lọc trạng thái,\nsắp xếp, chọn kiểu xem
+GUI --> U -- : 1.4: Hiển thị đơn kèm nút "Việc tiếp"
+
+== 2. Kiểm đồ, chuyển sang Đang giặt sấy ==
+U -> KD ++ : 2: Bấm "Kiểm đồ", cân lại, ghi tình trạng,\nchụp ảnh, bấm "Xong kiểm đồ, sang Đang giặt"
+loop Mỗi món đã sửa
+  KD -> OC ++ : 2.1: PUT /api/orders/{id}/details/{detailId}
+  OC -> OS ++ : 2.1.1: updateDetail(orderId, detailId, item)
+  OS -> ODR ++ : 2.1.2: save(detail)
+  ODR -> DB ++ : 2.1.3: UPDATE order_detail
+  DB --> ODR -- : 2.1.4: OK
+  ODR --> OS -- : 2.1.5: OrderDetail
+  OS -> OS : 2.1.6: recalculate, ghi nhật ký "Cân/đếm lại ..."
+  OS --> OC -- : 2.1.7: OrderResponse
+  OC --> KD -- : 2.2: 200 OK
+end
+KD -> OC ++ : 2.3: PUT /api/orders/{id}/status?status=PROCESSING
+OC -> OS ++ : 2.3.1: updateStatus(id, PROCESSING)
+OS -> OR ++ : 2.3.2: save(order) - PROCESSING
+OR -> DB ++ : 2.3.3: UPDATE orders
+DB --> OR -- : 2.3.4: OK
+OR --> OS -- : 2.3.5: Order
+OS --> OC -- : 2.3.6: OrderResponse
+OC --> KD -- : 2.4: 200 OK
+KD --> U -- : 2.5: Báo "DH-... đã chuyển sang Đang giặt"
+
+== 3. Báo giặt xong ==
+U -> GUI ++ : 3: Bấm "Giặt xong"
+GUI -> OC ++ : 3.1: PUT /api/orders/{id}/status?status=READY_FOR_PICKUP
+OC -> OS ++ : 3.1.1: updateStatus(id, READY_FOR_PICKUP)
+alt Không đúng bước kế
+  OS --> OC : 3.1.2: IllegalArgumentException
+  OC --> GUI : 3.2: 400 "Đơn không chuyển sang bước này được ..."
+  GUI --> U : 3.3: Hiển thị lỗi
+else Hợp lệ
+  OS -> OR ++ : 3.1.2: save(order) - READY_FOR_PICKUP, readyDate
+  OR -> DB ++ : 3.1.3: UPDATE orders
+  DB --> OR -- : 3.1.4: OK
+  OR --> OS -- : 3.1.5: Order
+  OS --> OC -- : 3.1.6: OrderResponse
+  OC --> GUI -- : 3.2: 200 OK
+  GUI --> U : 3.3: Đơn chuyển "Đã xong – chờ nhận"
+end
+deactivate GUI
+
+== 4. Trả đồ, thu tiền ==
+U -> CT ++ : 4: Chọn phương thức, bấm "Thu ... và trả đồ"
+alt Chưa chọn phương thức
+  CT --> U : 4.1: Báo "Chọn phương thức thanh toán"
+else Đã chọn
+  CT -> PC ++ : 4.1: POST /api/payments
+  PC -> PS ++ : 4.1.1: pay(request)
+  PS -> PR ++ : 4.1.2: findByOrderId(orderId)
+  PR -> DB ++ : 4.1.3: SELECT payment
+  DB --> PR -- : 4.1.4: bản ghi
+  PR --> PS -- : 4.1.5: Payment / null
+  alt Đã thu / đơn đang giao / phương thức tạm ngưng
+    PS --> PC : 4.1.6: IllegalArgumentException
+    PC --> CT : 4.2: 400 "Đơn hàng ... đã thanh toán rồi"
+    CT --> U : 4.3: Hiển thị lỗi
+  else Hợp lệ
+    PS -> PS : 4.1.6: khách tới quầy lấy đơn hẹn giao:\nđóng lượt giao, trừ phí chiều giao
+    PS -> PR ++ : 4.1.7: save(payment) - SUCCESS
+    PR -> DB ++ : 4.1.8: INSERT payment
+    DB --> PR -- : 4.1.9: OK
+    PR --> PS -- : 4.1.10: Payment
+    PS -> OR ++ : 4.1.11: save(order) - COMPLETED, returnedDate
+    OR -> DB ++ : 4.1.12: UPDATE orders
+    DB --> OR -- : 4.1.13: OK
+    OR --> PS -- : 4.1.14: Order
+    PS -> PS : 4.1.15: ghi nhật ký "Thu ... đ, đơn hoàn tất"
+    PS --> PC -- : 4.1.16: PaymentResponse
+    PC --> CT -- : 4.2: 201 Created
+    CT --> U : 4.3: Báo "Đã thu tiền, đơn hoàn tất"
+  end
+end
+deactivate CT
+
+== 5. Hủy đơn (chưa giặt) ==
+U -> CT ++ : 5: Bấm "Hủy đơn", xác nhận
+CT -> OC ++ : 5.1: PUT /api/orders/{id}/status?status=CANCELLED
+OC -> OS ++ : 5.1.1: updateStatus(id, CANCELLED)
+alt Đơn đã giặt / đã thu tiền
+  OS --> OC : 5.1.2: IllegalArgumentException
+  OC --> CT : 5.2: 400 "Đồ đã giặt, không hủy được đơn. ..."
+  CT --> U : 5.3: Hiển thị lỗi
+else Chờ tiếp nhận / Đã nhận – chờ kiểm
+  OS -> OS : 5.1.2: đóng lượt lấy / giao còn mở, ghi nhật ký
+  OS -> OR ++ : 5.1.3: save(order) - CANCELLED
+  OR -> DB ++ : 5.1.4: UPDATE orders
+  DB --> OR -- : 5.1.5: OK
+  OR --> OS -- : 5.1.6: Order
+  OS --> OC -- : 5.1.7: OrderResponse
+  OC --> CT -- : 5.2: 200 OK
+  CT --> U : 5.3: Báo "Đã chuyển: Đã hủy"
+end
+deactivate CT
+@enduml
