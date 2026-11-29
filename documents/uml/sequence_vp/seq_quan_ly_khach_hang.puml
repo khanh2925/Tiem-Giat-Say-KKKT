@@ -40,8 +40,7 @@ else Hợp lệ
     CR -> DB ++ : 2.1.7: INSERT / UPDATE user, customer
     DB --> CR -- : 2.1.8: OK
     CR --> SVC -- : 2.1.9: Customer
-    SVC -> SVC : 2.1.10: khách mới: linkCounterOrders(customer)\ngắn đơn tại quầy cùng SĐT
-    SVC --> CTRL : 2.1.11: AccountResponse
+    SVC --> CTRL : 2.1.10: AccountResponse
     CTRL --> GUI : 2.2: 201 / 200
     GUI --> U : 2.3: Báo "Đã thêm khách" / "Đã lưu thông tin khách",\ntải lại bảng
   end

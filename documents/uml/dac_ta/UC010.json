@@ -2,11 +2,11 @@
   "code": "UC010",
   "name": "Quản lý thông tin cá nhân",
   "owner": "Thanh",
-  "moTa": "Cho phép khách hàng xem và sửa thông tin cá nhân (họ tên, số điện thoại, ngày sinh), quản lý sổ địa chỉ giao nhận (thêm địa chỉ, đặt làm mặc định khi thêm, xoá địa chỉ không mặc định) và đổi mật khẩu.",
+  "moTa": "Cho phép khách hàng xem và sửa thông tin cá nhân (họ tên, số điện thoại, ngày sinh), quản lý sổ địa chỉ giao nhận (thêm địa chỉ, đặt địa chỉ mặc định, xoá địa chỉ) và đổi mật khẩu (phải nhập mật khẩu hiện tại).",
   "actorChinh": "Khách hàng",
   "actorPhu": "Không",
   "tienDieuKien": "Khách hàng đã đăng nhập.",
-  "hauDieuKien": "Thông tin cá nhân, địa chỉ hoặc mật khẩu (băm BCrypt) được cập nhật trong cơ sở dữ liệu; địa chỉ mới đặt mặc định thì các địa chỉ cũ bỏ mặc định; tên và số điện thoại đang đăng nhập được cập nhật trên giao diện.",
+  "hauDieuKien": "Thông tin cá nhân, địa chỉ hoặc mật khẩu (băm BCrypt) được cập nhật trong cơ sở dữ liệu; mỗi khách chỉ có một địa chỉ mặc định (đặt mặc định thì các địa chỉ khác bỏ mặc định, xoá địa chỉ mặc định thì địa chỉ còn lại đầu tiên thành mặc định); tên và số điện thoại đang đăng nhập được cập nhật trên giao diện.",
   "cotActor": "Khách hàng",
   "luongChinh": [
     {
@@ -15,7 +15,7 @@
     },
     {
       "ben": "S",
-      "text": "2. Hệ thống hiển thị ba khung: “Thông tin cá nhân” (Họ tên, SĐT, Email, Ngày sinh), “Sổ địa chỉ” (các địa chỉ kèm phường, phí giao nhận mỗi lượt, nhãn “Mặc định”) và “Đổi mật khẩu”."
+      "text": "2. Hệ thống hiển thị ba khung: “Thông tin cá nhân” (Họ tên, SĐT, Email, Ngày sinh), “Sổ địa chỉ” (các địa chỉ kèm phường, phí giao nhận mỗi lượt, nhãn “Mặc định” hoặc link “Đặt mặc định”, nút xoá) và “Đổi mật khẩu”."
     },
     {
       "ben": "A",
@@ -57,19 +57,27 @@
     },
     {
       "ben": "A",
-      "text": "3b. Xoá địa chỉ: khách hàng bấm nút xoá ở một địa chỉ không mặc định (địa chỉ mặc định không có nút xoá)."
+      "text": "3b. Đặt mặc định: khách hàng bấm “Đặt mặc định” ở một địa chỉ."
     },
     {
       "ben": "S",
-      "text": "3b.1. Hệ thống hỏi “Xóa địa chỉ này khỏi sổ?”; khách bấm “Xóa” thì hệ thống xoá địa chỉ, báo “Đã xóa địa chỉ.”."
+      "text": "3b.1. Hệ thống bỏ mặc định các địa chỉ khác, đặt địa chỉ này làm mặc định, báo “Đã đặt làm địa chỉ mặc định.” và tải lại sổ địa chỉ."
     },
     {
       "ben": "A",
-      "text": "3c. Đổi mật khẩu: khách hàng nhập “Mật khẩu mới”, “Nhập lại mật khẩu mới” rồi bấm “Đổi mật khẩu”."
+      "text": "3c. Xoá địa chỉ: khách hàng bấm nút xoá ở một địa chỉ."
     },
     {
       "ben": "S",
-      "text": "3c.1. Hệ thống kiểm tra mật khẩu mới ít nhất 6 ký tự và hai ô khớp nhau, lưu mật khẩu (băm BCrypt), báo “Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.”. Sai thì báo “Mật khẩu mới cần ít nhất 6 ký tự.” hoặc “Hai ô mật khẩu mới chưa khớp.”."
+      "text": "3c.1. Hệ thống hỏi “Xóa địa chỉ này khỏi sổ?”; khách bấm “Xóa” thì hệ thống xoá địa chỉ (xoá địa chỉ mặc định thì địa chỉ còn lại đầu tiên thành mặc định), báo “Đã xóa địa chỉ.”."
+    },
+    {
+      "ben": "A",
+      "text": "3d. Đổi mật khẩu: khách hàng nhập “Mật khẩu hiện tại”, “Mật khẩu mới”, “Nhập lại mật khẩu mới” rồi bấm “Đổi mật khẩu”."
+    },
+    {
+      "ben": "S",
+      "text": "3d.1. Hệ thống kiểm tra đủ ba ô, mật khẩu mới ít nhất 6 ký tự, hai ô mật khẩu mới khớp nhau và mật khẩu hiện tại đúng, lưu mật khẩu (băm BCrypt), báo “Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.”. Sai thì báo “Nhập mật khẩu hiện tại.”, “Mật khẩu mới cần ít nhất 6 ký tự.”, “Hai ô mật khẩu mới chưa khớp.” hoặc “Mật khẩu cũ không đúng”."
     },
     {
       "ben": "S",

@@ -2,11 +2,11 @@
   "code": "UC009",
   "name": "Đăng ký tài khoản",
   "owner": "Thanh",
-  "moTa": "Cho phép khách vãng lai tạo tài khoản khách hàng bằng họ tên, số điện thoại, email và mật khẩu. Tạo xong, hệ thống tự đăng nhập và gắn các đơn tạo tại quầy trước đây có cùng số điện thoại vào tài khoản mới.",
+  "moTa": "Cho phép khách vãng lai tạo tài khoản khách hàng bằng họ tên, số điện thoại, email và mật khẩu. Tạo xong, hệ thống tự đăng nhập. Đơn khách đã gửi tại quầy trước đây không tự gắn vào tài khoản mới (R2), vẫn tra cứu bằng mã đơn và số điện thoại.",
   "actorChinh": "Khách vãng lai",
   "actorPhu": "Không",
   "tienDieuKien": "Khách chưa đăng nhập. Email và số điện thoại chưa được tài khoản nào dùng.",
-  "hauDieuKien": "Tài khoản khách hàng (Customer) được lưu ở trạng thái hoạt động, mật khẩu băm BCrypt trước khi ghi; các đơn tại quầy chưa gắn tài khoản mà trùng số điện thoại được gắn vào khách; khách được đăng nhập (phiên mới) và về trang “Dịch vụ & bảng giá”.",
+  "hauDieuKien": "Tài khoản khách hàng (Customer) được lưu ở trạng thái hoạt động, mật khẩu băm BCrypt trước khi ghi; khách được đăng nhập (phiên mới) và về trang “Dịch vụ & bảng giá”. Đơn tại quầy cũ cùng số điện thoại không bị gắn vào tài khoản.",
   "cotActor": "Khách vãng lai",
   "luongChinh": [
     {
@@ -39,11 +39,7 @@
     },
     {
       "ben": "S",
-      "text": "8. Hệ thống gắn các đơn tạo tại quầy có cùng số điện thoại vào tài khoản mới."
-    },
-    {
-      "ben": "S",
-      "text": "9. Hệ thống tự đăng nhập bằng email và mật khẩu vừa tạo, lưu phiên đăng nhập và đưa khách về trang “Dịch vụ & bảng giá”."
+      "text": "8. Hệ thống tự đăng nhập bằng email và mật khẩu vừa tạo, lưu phiên đăng nhập và đưa khách về trang “Dịch vụ & bảng giá”."
     }
   ],
   "luongThayThe": [

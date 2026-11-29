@@ -6,7 +6,6 @@ control "AuthController" as CTRL
 control "AccountService" as SVC
 entity "UserRepository" as UR
 entity "CustomerRepository" as CR
-entity "OrderRepository" as OR
 database "MariaDB" as DB
 
 == 1. Mở khung đăng ký ==
@@ -33,15 +32,7 @@ else Hợp lệ
     CR -> DB ++ : 2.1.7: INSERT user, customer\n(mật khẩu băm BCrypt)
     DB --> CR -- : 2.1.8: OK
     CR --> SVC -- : 2.1.9: Customer
-    SVC -> OR ++ : 2.1.10: findByCustomerIsNullAndCustomerPhoneIsNotNull()
-    OR -> DB ++ : 2.1.11: SELECT orders
-    DB --> OR -- : 2.1.12: các đơn tại quầy
-    OR --> SVC -- : 2.1.13: List<Order>
-    SVC -> OR ++ : 2.1.14: save(order) đơn cùng SĐT
-    OR -> DB ++ : 2.1.15: UPDATE orders
-    DB --> OR -- : 2.1.16: OK
-    OR --> SVC -- : 2.1.17: Order
-    SVC --> CTRL : 2.1.18: AccountResponse
+    SVC --> CTRL : 2.1.10: AccountResponse
     CTRL --> GUI : 2.2: 201 Created
 
     GUI -> CTRL : 3: Tự đăng nhập: POST /api/auth/login\n{username = email, password}

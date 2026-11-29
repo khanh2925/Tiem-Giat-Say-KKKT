@@ -31,19 +31,19 @@ CC --> GUI -- : 1.4: sổ địa chỉ
 GUI --> U -- : 1.5: Hiển thị Thông tin cá nhân,\nSổ địa chỉ, Đổi mật khẩu
 
 == 2. Sửa thông tin / đổi mật khẩu ==
-U -> GUI ++ : 2: Sửa họ tên, SĐT, ngày sinh bấm "Lưu"\n(hoặc nhập mật khẩu mới, bấm "Đổi mật khẩu")
+U -> GUI ++ : 2: Sửa họ tên, SĐT, ngày sinh bấm "Lưu"\n(hoặc nhập mật khẩu hiện tại, mật khẩu mới,\nbấm "Đổi mật khẩu")
 alt Ô nhập sai (form)
   GUI --> U : 2.1: Báo dưới ô, vd "Hai ô mật khẩu mới chưa khớp."
 else Hợp lệ
-  GUI -> PC ++ : 2.1: PUT /api/users/{id}/profile\n{name, phoneNumber, dateOfBirth} hoặc {password}
-  PC -> AS ++ : 2.1.1: updateProfile(id, request)
+  GUI -> PC ++ : 2.1: PUT /api/users/{id}/profile\n{name, phoneNumber, dateOfBirth}\nhoặc {oldPassword, password}
+  PC -> AS ++ : 2.1.1: updateProfile(id, request, self)\n(tự đổi mật khẩu thì bắt buộc mật khẩu cũ)
   AS -> UR ++ : 2.1.2: existsByPhoneNumberAndIdNot(phone, id)
   UR -> DB ++ : 2.1.3: SELECT user
   DB --> UR -- : 2.1.4: có / không
   UR --> AS -- : 2.1.5: true / false
-  alt SĐT đã dùng / sai dạng, mật khẩu < 6 ký tự
+  alt SĐT đã dùng / sai dạng, mật khẩu cũ sai / thiếu, mật khẩu < 6 ký tự
     AS --> PC : 2.1.6: IllegalArgumentException
-    PC --> GUI : 2.2: 400 "Số điện thoại đã được sử dụng"
+    PC --> GUI : 2.2: 400 "Số điện thoại đã được sử dụng"\n/ "Mật khẩu cũ không đúng"
     GUI --> U : 2.3: Hiển thị lỗi
   else Hợp lệ
     AS -> UR ++ : 2.1.6: save(user)
