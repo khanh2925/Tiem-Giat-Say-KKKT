@@ -89,14 +89,17 @@ export function OrderLines({ order, paid }) {
             {i.itemCondition && <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Kiểm đồ: {i.itemCondition}</Text>}
           </span>
           <Text type="secondary">× {i.quantity} {unit(i.unit)}</Text>
-          <b style={{ minWidth: 88, textAlign: 'right' }}>{vnd(i.subtotal)}</b>
+          {!order.masked && <b style={{ minWidth: 88, textAlign: 'right' }}>{vnd(i.subtotal)}</b>}
         </Flex>
       ))}
+      {/* Tra cứu công khai: backend đã bỏ số tiền, chỉ chủ đơn đăng nhập mới xem */}
+      {order.masked ? <Text type="secondary">Số tiền chỉ hiện khi bạn đăng nhập tài khoản đặt đơn.</Text> : <>
       <SumRow label="Phí giao nhận">{vnd(order.shippingFee)}</SumRow>
       {order.discountAmount > 0 && (
         <SumRow label={'Khuyến mãi' + (order.promotionName ? ` (${order.promotionName})` : '')}><Text type="success" strong>−{vnd(order.discountAmount)}</Text></SumRow>
       )}
       <TotalRow label={paid ? 'Đã thanh toán' : 'Tổng'} amount={order.totalPrice} tentative={order.status === 'PENDING'} />
+      </>}
     </Flex>
   );
 }

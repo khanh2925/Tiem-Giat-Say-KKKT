@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Select, Typography } from 'antd';
+import { Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Segmented, Select, Typography } from 'antd';
+import dayjs from 'dayjs';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps, FULL_H, NameAvatar } from '../../components/common/ui';
 import { api } from '../../services/api';
@@ -14,6 +15,23 @@ const PRESETS = [
   { find: 'chăn', qty: 1, label: 'Chăn mền' },
   { find: 'hấp áo vest', qty: 1, label: 'Hấp vest' }
 ];
+
+// Giao tận nhà: buổi giao phải cách lúc nhận đồ ít nhất 2 buổi (R5, backend kiểm lại); cho chọn trong 4 ngày tới
+const MIN_GAP = 2;
+const hhmm = (t) => (t || '').slice(0, 5);
+const dayName = (k) => (k === 0 ? 'Hôm nay' : k === 1 ? 'Ngày mai' : dayjs().add(k, 'day').format('DD/MM'));
+
+// Các giờ giao cho khách chọn: "ngày|buổi", buổi quá sớm thì làm mờ
+function backSlots(sessions) {
+  const all = [...sessions].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const now = dayjs().format('HH:mm');
+  const nowIdx = all.filter(s => hhmm(s.startTime) <= now).length - 1;   // buổi đã bắt đầu gần nhất hôm nay
+  return [0, 1, 2, 3].flatMap(k => all.filter(s => s.isActive).map(s => ({
+    value: `${dayjs().add(k, 'day').format('YYYY-MM-DD')}|${s.id}`,
+    label: `${dayName(k)} · ${s.name} ${hhmm(s.startTime)}–${hhmm(s.endTime)}`,
+    disabled: k * all.length + all.indexOf(s) - nowIdx < MIN_GAP
+  })));
+}
 
 // Nhân viên tạo đơn khi khách mang đồ tới quầy: trái chọn dịch vụ, phải là đơn đang tạo
 export default function TaoDon() {
@@ -34,12 +52,32 @@ export default function TaoDon() {
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [created, setCreated] = useState(null);               // đơn vừa tạo
+  // Giặt xong giao tận nhà (mặc định khách tự tới quầy lấy)
+  const [delivery, setDelivery] = useState(false);
+  const [street, setStreet] = useState('');
+  const [areaId, setAreaId] = useState(null);
+  const [back, setBack] = useState(null);                     // "YYYY-MM-DD|idBuổi"
+  const [areas, setAreas] = useState([]);
+  const [sessions, setSessions] = useState([]);
 
-  // Tải dịch vụ đang bán và khuyến mãi còn hạn
+  // Tải dịch vụ đang bán, khuyến mãi còn hạn, khu vực + buổi giao
   useEffect(() => {
     api.get('/api/services').then(setServices).catch(e => setLoadError(e.message));
     api.get('/api/promotions/active').then(setPromotions).catch(() => {});
+    api.get('/api/delivery-areas').then(list => setAreas(list.filter(a => a.isActive))).catch(() => {});
+    api.get('/api/delivery-sessions').then(setSessions).catch(() => {});
   }, []);
+
+  // Chọn giao tận nhà cho khách có tài khoản: điền sẵn địa chỉ mặc định (nếu ô còn trống)
+  useEffect(() => {
+    if (!delivery || !customer || street) return;
+    api.get(`/api/customers/${customer.id}/addresses`).then(list => {
+      const a = list.find(x => x.isDefault) || list[0];
+      if (a) { setStreet(a.address); setAreaId(a.deliveryAreaId); }
+    }).catch(() => {});
+  }, [delivery, customer?.id]);
+  const slots = backSlots(sessions);
+  const backValue = back || slots.find(s => !s.disabled)?.value;   // mặc định buổi sớm nhất còn giao được
 
   // ----- Các món trong đơn: đặt số lượng (0 = bỏ món) -----
   const qtyOf = (id) => lines.find(l => l.service.id === id)?.quantity || 0;
@@ -62,6 +100,7 @@ export default function TaoDon() {
   const promotion = promotions.find(p => p.id === promotionId);
   const promoOk = promotion && totalKg >= (promotion.kg || 0);
   const discount = promoOk ? Math.round(subtotal * promotion.discount / 100) : 0;
+  const fee = delivery ? areas.find(a => a.id === areaId)?.feePerTurn || 0 : 0;   // giao tận nhà: 1 lượt
 
   // ----- Khách: tìm theo SĐT / tên -----
   const findCustomer = async () => {
@@ -75,6 +114,8 @@ export default function TaoDon() {
     setError('');
     if (lines.length === 0) return setError('Chưa chọn dịch vụ nào.');
     if (!customer && (!newName.trim() || !phone.trim())) return setError('Chọn khách hoặc nhập tên + số điện thoại khách mới.');
+    if (delivery && (!street.trim() || !areaId || !backValue)) return setError('Giao tận nhà cần số nhà, tên đường, phường và giờ giao.');
+    const [returnDate, returnSessionId] = delivery ? backValue.split('|') : [null, null];
     setSaving(true);
     try {
       setCreated(await api.post('/api/orders/counter', {
@@ -82,6 +123,13 @@ export default function TaoDon() {
         customerName: customer ? undefined : newName.trim(),
         customerPhone: customer ? undefined : phone.trim(),
         isPickup: false,
+        isDelivery: delivery,
+        receiverName: delivery ? (customer?.name || newName.trim()) : null,
+        receiverPhone: delivery ? (customer?.phoneNumber || phone.trim()) : null,
+        receiverStreet: delivery ? street.trim() : null,
+        deliveryAreaId: delivery ? areaId : null,
+        returnDate,
+        returnSessionId: returnSessionId ? Number(returnSessionId) : null,
         receivingStaffId: user.id,
         promotionId: promoOk ? promotionId : null,
         note: note.trim() || null,
@@ -94,6 +142,7 @@ export default function TaoDon() {
   const reset = () => {
     setLines([]); setCustomer(null); setNewName(''); setPhone(''); setFound(null);
     setPromotionId(null); setNote(''); setCreated(null); setError('');
+    setDelivery(false); setStreet(''); setAreaId(null); setBack(null);
   };
 
   if (created) return <Created order={created} onNew={reset} />;
@@ -182,6 +231,17 @@ export default function TaoDon() {
           </div>
 
           <Flex vertical gap={10} style={{ padding: 12, borderTop: '1px solid #E2E7EE' }}>
+            {/* Nhận lại đồ: khách tự tới quầy, hoặc giặt xong shipper giao tận nhà (thêm phí 1 lượt) */}
+            <Segmented block value={delivery ? 'home' : 'shop'} onChange={v => setDelivery(v === 'home')} aria-label="Cách nhận lại đồ"
+              options={[{ value: 'shop', label: 'Khách tới lấy' }, { value: 'home', label: 'Giao tận nhà' }]} />
+            {delivery && <>
+              <Flex gap={8}>
+                <Input value={street} onChange={e => setStreet(e.target.value)} aria-label="Địa chỉ giao" placeholder="Số nhà, tên đường" style={{ flex: 1 }} />
+                <Select value={areaId} onChange={setAreaId} aria-label="Phường" placeholder="Phường" style={{ width: 170 }} popupMatchSelectWidth={false}
+                  options={areas.map(a => ({ value: a.id, label: `${a.name} · ${vnd(a.feePerTurn)}` }))} />
+              </Flex>
+              <Select value={backValue} onChange={setBack} aria-label="Giờ giao" placeholder="Giờ giao" options={slots} />
+            </>}
             <Input value={note} onChange={e => setNote(e.target.value)} aria-label="Ghi chú đơn" placeholder="Ghi chú tình trạng đồ: vết bẩn, rách nhẹ, phai màu…" />
             {promotions.length > 0 && (
               <Select allowClear aria-label="Khuyến mãi" placeholder="Không dùng khuyến mãi" value={promotionId} onChange={v => setPromotionId(v ?? null)}
@@ -192,7 +252,8 @@ export default function TaoDon() {
                 {promoOk ? `Đủ điều kiện giảm ${promotion.discount}%: −${vnd(discount)}` : `Cần tối thiểu ${promotion.kg} kg (đơn hiện có ${totalKg} kg)`}
               </Typography.Text>
             )}
-            <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={subtotal - discount} />
+            {fee > 0 && <Flex justify="space-between"><Typography.Text type="secondary">Phí giao tận nhà</Typography.Text>{vnd(fee)}</Flex>}
+            <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={subtotal - discount + fee} />
             <ErrorBox text={error} />
             <Button type="primary" size="large" block className="btn-action" loading={saving} icon={<Icon name="plus" size={18} />} onClick={submit}>
               {saving ? 'Đang tạo đơn…' : 'Tạo đơn'}
@@ -226,7 +287,9 @@ function Created({ order, onNew }) {
               { icon: 'scale', title: 'Cân, kiểm đồ, chụp ảnh', sub: 'Ghi tình trạng từng món, chốt giá chính thức',
                 side: <Button type="primary" className="no-print" icon={<Icon name="next" size={16} />} iconPosition="end" onClick={() => navigate(`${base}/kiem-do/${order.id}`)}>Kiểm đồ ngay</Button> },
               { icon: 'washer', title: 'Giặt sấy', sub: 'Xong thì báo "Giặt xong" ở chi tiết đơn' },
-              { icon: 'card', title: 'Khách nhận lại đồ, thu tiền', sub: 'Thu một lần lúc trả đồ, thu xong đơn tự hoàn tất' }
+              order.isDelivery
+                ? { icon: 'truck', title: 'Shipper giao đồ về, thu tiền', sub: order.receiverStreet, side: `${order.returnSessionName || ''} ${dayjs(order.returnDate).format('DD/MM')}` }
+                : { icon: 'card', title: 'Khách nhận lại đồ, thu tiền', sub: 'Thu một lần lúc trả đồ, thu xong đơn tự hoàn tất' }
             ]} />
           </Flex>
         </Card>
@@ -238,6 +301,7 @@ function Created({ order, onNew }) {
           {order.discountAmount > 0 && (
             <Flex justify="space-between" gap={10}><span>Khuyến mãi {order.promotionName}</span><b>−{vnd(order.discountAmount)}</b></Flex>
           )}
+          {order.shippingFee > 0 && <Flex justify="space-between" gap={10}><span>Phí giao tận nhà</span><b>{vnd(order.shippingFee)}</b></Flex>}
           <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={order.totalPrice} />
           <Flex vertical gap={8} className="no-print" style={{ marginTop: 'auto' }}>
             <Button type="primary" size="large" block icon={<Icon name="printer" size={16} />} onClick={() => window.print()}>In phiếu biên nhận</Button>
