@@ -37,7 +37,7 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | # | Quy tắc |
 |---|---|
 | R1 | Ai gửi đồ cũng phải có **tên và số điện thoại**. Khách tới quầy chưa có tài khoản vẫn được tạo **hồ sơ khách hàng**. |
-| R2 | **Số điện thoại là duy nhất.** Khách đã gửi đồ tại quầy, sau đó đăng ký bằng đúng số đó thì thấy luôn các đơn cũ. |
+| R2 | **Số điện thoại là duy nhất** (mỗi tài khoản một số). Đơn của khách vãng lai chỉ lưu tên + SĐT trong đơn để tiệm gọi khách và để tra cứu kèm mã đơn; **không tự gắn** vào tài khoản trùng số (chưa xác minh SĐT bằng OTP nên tránh người khác nhận vơ đơn). |
 | R3 | Chỉ giao nhận trong các **phường** Quản lý khai báo. Hệ thống làm theo phường, không đo bán kính. Khách ngoài khu vực chỉ chọn được "tự mang tới quầy". |
 | R4 | Phí ship **tính theo lượt**: lấy đồ là 1 lượt, giao đồ là 1 lượt. Mặc định đồng giá mọi phường, Quản lý sửa được. Sửa phí thì đơn mới tính giá mới, đơn cũ giữ giá cũ. Khách **bỏ một chiều tận nhà** (tự mang đồ tới thay vì chờ ship lấy, hoặc tự tới quầy lấy thay vì chờ ship giao) thì đơn **trừ phí chiều đó** (thay đổi 14/11, xem mục 9). |
 | R5 | Khách chọn **ngày và buổi** (sáng, chiều, tối), không chọn giờ chính xác. Buổi giao phải cách buổi lấy **ít nhất 2 buổi** (Quản lý sửa được con số này); đếm cả buổi đang tắt, vd tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày. |
@@ -460,7 +460,7 @@ Khách đặt online (PENDING)
 | # | Vấn đề | Tài liệu 04/10 | Code hiện tại | Đề xuất |
 |---|---|---|---|---|
 | C1 | **Thời điểm thanh toán** | Trả một lần khi **nhận lại đồ** (R9) | `PaymentService` cho trả ngay sau khi tiếp nhận, trả xong đơn chuyển `PROCESSING` | **Đã sửa 14/11**: chỉ thu khi `READY_FOR_PICKUP`, `DELIVERING`, `SHIPPED`; thu xong → `COMPLETED` |
-| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | **Một phần 14/11**: SĐT đã có tài khoản thì đơn quầy gắn vào tài khoản; đăng ký gắn đơn quầy cũ cùng SĐT. Còn: tạo hồ sơ cho khách mới (VIEC_CON_LAI K4) |
+| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | **Chốt 29/11**: khách có tài khoản thì nhân viên chọn khách ở màn Tạo đơn (tìm SĐT khớp 1 khách thì tự chọn); khách vãng lai chỉ lưu tên + SĐT trong đơn, không tự gắn vào tài khoản (kể cả khi đăng ký sau). Còn: tạo hồ sơ cho khách mới (VIEC_CON_LAI K4) |
 | C3 | **Phí ship theo lượt** | Lấy 1 lượt + giao 1 lượt | Đơn chỉ cộng 1 lần `feePerTurn` | **Đã sửa 14/11**: `isPickup` (lấy tận nhà) + `isDelivery` (giao tận nhà) riêng; phí = phí phường × số chiều tận nhà |
 | C4 | **Ngày + buổi lấy/giao** | Khách chọn lúc đặt, giao cách lấy ≥ 2 buổi | Order chưa có ngày/buổi; buổi chỉ nằm ở DeliveryAssignment | **Đã sửa 14/11**: Order có `pickupDate`, `pickupSession`, `returnDate`, `returnSession`; backend kiểm buổi giao cách buổi lấy ≥ 2 buổi |
 | C5 | **Tên trạng thái `PENDING_PAYMENT`** | — | Dùng cho "đã nhận đồ, đang tiếp nhận" | Cân nhắc đổi tên cho dễ hiểu (vd `RECEIVED`) |

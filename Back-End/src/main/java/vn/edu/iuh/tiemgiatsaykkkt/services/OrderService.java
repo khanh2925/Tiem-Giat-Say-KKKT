@@ -461,9 +461,9 @@ public class OrderService {
                 throw new IllegalArgumentException("Khách vãng lai phải có customerName và customerPhone");
             }
             order.setCustomerName(request.getCustomerName().trim());
+            // SĐT chỉ lưu trong đơn để tiệm gọi khách / khách tra cứu kèm mã đơn; KHÔNG tự gắn vào tài khoản trùng số
+            // (chưa xác minh được SĐT là của ai). Khách có tài khoản thì nhân viên chọn khách ở màn Tạo đơn
             order.setCustomerPhone(normalizePhone(request.getCustomerPhone()));
-            // SĐT đã có tài khoản thì gắn đơn vào khách đó, khách đăng nhập là thấy đơn
-            customerRepository.findFirstByPhoneNumber(order.getCustomerPhone()).ifPresent(order::setCustomer);
         }
 
         // Cách gửi đồ (shipper lấy / tự mang tới) và cách nhận lại (shipper giao / tự tới lấy) chọn riêng

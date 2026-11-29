@@ -11,7 +11,6 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.LoginRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.Passwords;
 
@@ -22,7 +21,6 @@ import java.util.List;
 public class AccountService {
     private final UserRepository userRepository;
     private final CustomerRepository customerRepository;
-    private final OrderRepository orderRepository;
 
     @Transactional
     public AccountResponse register(RegisterRequest request) {
@@ -41,18 +39,8 @@ public class AccountService {
         user.setPhoneNumber(phoneNumber);
         user.setDateOfBirth(request.getDateOfBirth());
         user.setActive(true);
-        Customer saved = customerRepository.save(user);
-        linkCounterOrders(saved);
-        return toResponse(saved);
-    }
-
-    // R2: gắn các đơn tại quầy (chưa có tài khoản) có cùng SĐT vào tài khoản khách
-    @Transactional
-    public void linkCounterOrders(Customer customer) {
-        String phone = customer.getPhoneNumber();
-        orderRepository.findByCustomerIsNullAndCustomerPhoneIsNotNull().stream()
-                .filter(o -> o.getCustomerPhone().replaceAll(PHONE_SEPARATORS, "").equals(phone))
-                .forEach(o -> { o.setCustomer(customer); orderRepository.save(o); });
+        // Không tự gắn đơn vãng lai cùng SĐT: ai cũng đăng ký được bằng SĐT người khác (chưa có OTP)
+        return toResponse(customerRepository.save(user));
     }
 
     @Transactional(readOnly = true)

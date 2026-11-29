@@ -55,7 +55,7 @@ Khôi chưa push code nào; các phần này hiện do Khánh viết và đang c
 - Khuyến mãi trừ thật vào đơn, phải còn bật và còn hạn (C7, Thanh làm), backend chặn mức giảm ngoài 1–100%.
 - Đơn tại quầy kiểm SĐT 10 số; SĐT đã có tài khoản thì đơn gắn vào tài khoản đó. Đơn lấy tận nhà phải có địa chỉ + phường.
 - Giao hụt lần 1 không còn bị tính thành lần 2; hụt 2 lần thì không phân công giao lại được (R11). API shipper kiểm loại lượt và trạng thái; tạo lượt kiểm shipper, buổi, đơn, không cho lượt trùng.
-- Đăng ký bằng SĐT đã có đơn tại quầy thì đơn cũ gắn vào tài khoản mới (R2). SĐT chuẩn hóa trước khi so trùng ("0901 000 002" = "0901000002"); kiểm email, mật khẩu ≥ 6 ký tự.
+- Đơn vãng lai không tự gắn vào tài khoản trùng SĐT (R2, chốt 29/11). SĐT chuẩn hóa trước khi so trùng ("0901 000 002" = "0901000002"); kiểm email, mật khẩu ≥ 6 ký tự.
 - Nhân viên "Đã nghỉ" không đăng nhập được; báo cáo không bỏ sót đơn, "dịch vụ dùng nhiều" tính theo số đơn; tên loại dịch vụ / phương thức thanh toán không rỗng, không trùng; xóa bản ghi đang dùng báo lỗi rõ ràng.
 - Lỗi trả về câu báo tiếng Việt, không còn lỗi 500 kèm stack trace (`exceptions/GlobalExceptionHandler`).
 - **Đặt hàng chọn riêng cách gửi đồ và cách nhận lại** (K1, K2 – C3, C4): shipper tới lấy / tự mang tới, shipper giao về / tự tới lấy; lưu ngày + buổi lấy và ngày + buổi giao trong đơn (`isDelivery`, `pickupDate/Session`, `returnDate/Session`), buổi giao cách buổi lấy ≥ 2 buổi (backend kiểm), phí ship = phí phường × số chiều tận nhà. Màn Giao nhận chọn sẵn buổi khách hẹn; chuyến giao dựa vào `isDelivery`.

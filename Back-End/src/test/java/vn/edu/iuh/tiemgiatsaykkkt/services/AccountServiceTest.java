@@ -8,9 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.RegisterRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -26,7 +24,6 @@ import java.util.Optional;
 class AccountServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private CustomerRepository customerRepository;
-    @Mock private OrderRepository orderRepository;
     @InjectMocks private AccountService accountService;
 
     @Test
@@ -111,16 +108,9 @@ class AccountServiceTest {
     }
 
     @Test
-    void registerLinksCounterOrdersWithSamePhone() {
-        Order counterOrder = new Order();
-        counterOrder.setCustomerPhone("0909 000 000");
-        Order otherOrder = new Order();
-        otherOrder.setCustomerPhone("0911111111");
+    void registerDoesNotTouchWalkInOrders() {
         when(customerRepository.save(any(Customer.class))).thenAnswer(call -> call.getArgument(0));
-        when(orderRepository.findByCustomerIsNullAndCustomerPhoneIsNotNull()).thenReturn(List.of(counterOrder, otherOrder));
-        accountService.register(validRequest());
-        assertEquals("0909000000", counterOrder.getCustomer().getPhoneNumber());
-        assertEquals(null, otherOrder.getCustomer());
+        assertNotNull(accountService.register(validRequest()));   // đơn vãng lai cùng SĐT không bị gắn (không còn OrderRepository)
     }
 
     @Test

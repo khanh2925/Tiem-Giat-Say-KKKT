@@ -15,5 +15,4 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     List<Order> findByStatus(OrderStatus status);
 
     // Đơn tại quầy chưa gắn tài khoản (để gắn khi khách đăng ký bằng SĐT đó)
-    List<Order> findByCustomerIsNullAndCustomerPhoneIsNotNull();
 }
