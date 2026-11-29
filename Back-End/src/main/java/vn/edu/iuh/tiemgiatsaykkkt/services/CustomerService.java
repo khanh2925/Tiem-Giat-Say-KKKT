@@ -47,9 +47,7 @@ public class CustomerService {
         Customer customer = new Customer();
         copy(request, customer);
         customer.setActive(request.getActive() == null || request.getActive());
-        Customer saved = customerRepository.save(customer);
-        accountService.linkCounterOrders(saved);   // gắn đơn tại quầy cùng SĐT (R2)
-        return toResponse(saved);
+        return toResponse(customerRepository.save(customer));
     }
 
     @Transactional
