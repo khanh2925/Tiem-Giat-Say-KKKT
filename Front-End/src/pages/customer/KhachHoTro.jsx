@@ -34,7 +34,9 @@ export default function KhachHoTro() {
 
   useEffect(() => {
     load();
+    const timer = setInterval(load, 20000);   // tự làm mới 20 giây/lần: tiệm trả lời là thấy, không phải tải lại trang
     api.get(`/api/orders/customer/${user.id}`).then(list => setOrders(list.sort((a, b) => b.id - a.id))).catch(() => {});
+    return () => clearInterval(timer);
   }, [user.id]);
 
   if (error) return <ErrorBox text={error} />;
@@ -89,10 +91,12 @@ export default function KhachHoTro() {
                   <div style={{ whiteSpace: 'pre-line' }}>{current.response}</div>
                 </Card>
               : <Text type="secondary" role="status">Tiệm chưa trả lời. Thường trong 30 phút giờ làm việc.</Text>}
-            {DONE.includes(current.status) && (
-              <Alert type="success" showIcon message="Tiệm đã xử lý xong yêu cầu này."
-                action={<Button size="small" onClick={() => setCreating(true)}>Vẫn cần hỗ trợ? Tạo yêu cầu mới</Button>} />
+            {current.customerReply && (
+              <Card size="small" title="Bạn nhắn thêm"><div style={{ whiteSpace: 'pre-line' }}>{current.customerReply}</div></Card>
             )}
+            {DONE.includes(current.status) && <Alert type="success" showIcon message="Tiệm đã xử lý xong. Vẫn cần hỗ trợ thì nhắn thêm bên dưới." />}
+            {/* Nhắn thêm: yêu cầu đã xong cũng mở lại được, chuyển về tab Đang mở */}
+            <ReplyBox key={current.id} requestId={current.id} onSent={async () => { await load(); setTab('open'); setSelId(current.id); }} />
           </Flex>
         </Card>
       ) : (
@@ -138,5 +142,24 @@ function SupportModal({ userId, orders, onClose, onSent }) {
         </Form.Item>
       </Form>
     </Modal>
+  );
+}
+
+// Ô nhắn thêm cho tiệm ngay trong yêu cầu (gửi xong yêu cầu quay về Chờ xử lý để tiệm thấy)
+function ReplyBox({ requestId, onSent }) {
+  const { message } = App.useApp();
+  const [text, setText] = useState('');
+  const [sending, setSending] = useState(false);
+  const send = async () => {
+    setSending(true);
+    try { await api.put(`/api/support-requests/${requestId}/reply`, { content: text.trim() }); setText(''); await onSent(); }
+    catch (e) { message.error(e.message); }
+    setSending(false);
+  };
+  return (
+    <Flex gap={8} align="flex-end">
+      <Input.TextArea autoSize={{ minRows: 1, maxRows: 4 }} value={text} onChange={e => setText(e.target.value)} placeholder="Nhắn thêm cho tiệm…" aria-label="Nhắn thêm cho tiệm" />
+      <Button type="primary" icon={<Icon name="send" size={16} />} disabled={!text.trim()} loading={sending} onClick={send}>Gửi</Button>
+    </Flex>
   );
 }

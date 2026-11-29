@@ -174,7 +174,7 @@ export default function TaoDon() {
                     <Button type="text" danger icon={<Icon name="trash" size={16} />} aria-label={`Bỏ ${s.name}`} onClick={() => setQty(s, 0)} />
                   </Flex>
                   <Flex align="center" gap={6} wrap style={{ marginTop: 6 }}>
-                    <Stepper typing value={quantity} unit={unit(s.unit)} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
+                    <Stepper typing="blur" value={quantity} unit={unit(s.unit)} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
                     {s.unit === 'KG' && [1, 3, 5].map(k => <Button key={k} size="small" onClick={() => setQty(s, quantity + k)}>+{k}kg</Button>)}
                   </Flex>
                 </List.Item>

@@ -30,7 +30,7 @@ function nextStep(o, paid) {
       ? { text: 'Chờ shipper lấy đồ về tiệm. Khách tự mang đồ tới thì bấm nút bên cạnh: lượt shipper lấy được đóng, đơn trừ phí chiều lấy.', label: 'Khách tự mang tới', to: 'PENDING_PAYMENT', soft: true,
           ask: 'Khách tự mang đồ tới tiệm? Lượt shipper lấy sẽ được đóng và đơn trừ phí chiều lấy.' }
       : { text: 'Khách mang đồ tới thì nhận đồ rồi cân, kiểm.', label: 'Đã nhận đồ', to: 'PENDING_PAYMENT' };
-    case 'PENDING_PAYMENT': return { text: 'Cân, kiểm, chụp ảnh xong thì chốt giá và đưa đồ vào giặt.', label: 'Chốt giá, bắt đầu giặt', to: 'PROCESSING' };
+    case 'PENDING_PAYMENT': return { text: 'Cân thực tế, ghi tình trạng, chụp ảnh rồi chốt giá ở màn Kiểm đồ.', label: 'Kiểm đồ', go: 'kiem-do' };
     case 'PROCESSING': return { text: 'Giặt sấy xong thì báo để trả đồ.', label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
     case 'READY_FOR_PICKUP':
       if (o.isDelivery && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao' + (o.returnDate ? ` (khách hẹn ${slotText(o.returnDate, o.returnSessionName)})` : '') + '. Khách tới quầy lấy thì thu tiền ở khung Tiền: đơn thôi giao tận nhà và trừ phí chiều giao.' };
@@ -123,8 +123,10 @@ export default function ChiTietDon() {
     order.returnedDate && `Trả ${dateTime(order.returnedDate)}`].filter(Boolean).join(' · ');
 
   // Nút sang bước kế (bước cần hỏi lại thì bọc Popconfirm)
-  const nextBtn = next?.to && (
-    <Button type={next.soft ? 'default' : 'primary'} icon={<Icon name="next" size={16} />} iconPosition="end" onClick={next.ask ? undefined : () => goTo(next.to)}>{next.label}</Button>
+  // Bước kiểm đồ dùng chung một màn Kiểm đồ (như khi bấm "Kiểm đồ ngay" lúc tạo đơn)
+  const nextBtn = (next?.to || next?.go) && (
+    <Button type={next.soft ? 'default' : 'primary'} icon={<Icon name="next" size={16} />} iconPosition="end"
+      onClick={next.ask ? undefined : next.go ? () => navigate(`${base}/${next.go}/${id}`) : () => goTo(next.to)}>{next.label}</Button>
   );
 
   return (

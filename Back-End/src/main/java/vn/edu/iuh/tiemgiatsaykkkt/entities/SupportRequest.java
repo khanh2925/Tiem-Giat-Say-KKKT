@@ -18,6 +18,8 @@ public class SupportRequest {
     private String title;
     private String content;     // nội dung khách gửi
     private String response;    // phản hồi của nhân viên
+    @Column(columnDefinition = "TEXT")
+    private String customerReply;   // khách nhắn thêm sau khi gửi, mỗi lần một dòng có giờ
     @Enumerated(EnumType.STRING) private SupportStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime resolvedAt;

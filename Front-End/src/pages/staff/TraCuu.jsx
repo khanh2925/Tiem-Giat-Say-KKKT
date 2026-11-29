@@ -10,27 +10,27 @@ import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL } from '../../constants/sta
 import { vnd, orderCode, dateTime, date, unit } from '../../utils/format';
 
 const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
-const ADMIN_SAMPLES = ['giao', '09', 'giặt'];
+const ADMIN_SAMPLES = ['DH-0004', 'giao', '09', 'giặt'];
 // Bỏ dấu, viết thường, bỏ khoảng trắng/gạch để "dh0004" khớp "DH-0004", "binh" khớp "Bình"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const sub = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
 
 // Tra cứu chung (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt), mỗi vai trò tra phần việc của mình:
-// nhân viên quầy: đơn, khách, dịch vụ; quản lý: nhân viên, dịch vụ, khuyến mãi
+// nhân viên quầy: đơn, khách, dịch vụ; quản lý: đơn (chỉ xem, không xử lý), nhân viên, dịch vụ, khuyến mãi
 export default function TraCuu() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const { user } = useAuth();
   const isAdmin = user?.roleName === 'ADMIN';
   const navigate = useNavigate();
-  const [data, setData] = useState(null); // nhân viên quầy { orders, customers, services }; quản lý { employees, services, promotions }
+  const [data, setData] = useState(null); // nhân viên quầy { orders, customers, services }; quản lý { orders, employees, services, promotions }
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
-  const [tab, setTab] = useState(isAdmin ? 'employees' : 'orders');
+  const [tab, setTab] = useState('orders');
   const [status, setStatus] = useState('ALL');
 
   const load = () => (isAdmin
-    ? Promise.all([api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
-        .then(([employees, services, promotions]) => setData({ orders: [], customers: [], employees, services, promotions }))
+    ? Promise.all([api.get('/api/orders'), api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
+        .then(([orders, employees, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }))
     : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services')])
         .then(([orders, customers, services]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions: [] })))
     .catch(e => setError(e.message));
@@ -52,7 +52,7 @@ export default function TraCuu() {
   const showOrdersOf = (c) => { setKeyword(c.phoneNumber); setStatus('ALL'); setTab('orders'); };
   const openOrder = (id) => navigate(`${base}/don-hang/${id}`);
 
-  const tabs = (isAdmin ? [['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ']])
+  const tabs = (isAdmin ? [['orders', 'Đơn hàng'], ['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ']])
     .map(([key, label]) => ({ key, label, count: rows[key].length }));
 
   // Cột của từng bảng
@@ -64,8 +64,9 @@ export default function TraCuu() {
       { title: 'Ngày nhận', width: 150, render: (o) => dateTime(o.receivedDate) || '—' },
       { title: 'Tổng', align: 'right', width: 120, render: (o) => <b>{vnd(o.totalPrice)}</b> },
       { title: 'Trạng thái', width: 180, render: (o) => <StatusChip status={o.status} /> },
-      { align: 'right', width: 110, render: (o) => <Button size="small" onClick={e => { e.stopPropagation(); openOrder(o.id); }}>Mở đơn</Button> }
-    ],
+      // Xử lý đơn là việc của nhân viên quầy: quản lý chỉ tra cứu, không mở màn xử lý
+      !isAdmin && { align: 'right', width: 110, render: (o) => <Button size="small" onClick={e => { e.stopPropagation(); openOrder(o.id); }}>Mở đơn</Button> }
+    ].filter(Boolean),
     customers: [
       { title: 'Khách hàng', render: (c) => <Flex align="center" gap={10}><NameAvatar name={c.name} /><b>{c.name}</b></Flex> },
       { title: 'SĐT', dataIndex: 'phoneNumber', width: 140 },
@@ -102,7 +103,7 @@ export default function TraCuu() {
   return (
     <div className="page">
       <PageHeader title="Tra cứu" onRefresh={load}>
-        <SearchBox value={keyword} onChange={setKeyword} placeholder={isAdmin ? 'Tên, SĐT nhân viên, tên dịch vụ hoặc khuyến mãi' : 'Tên khách, SĐT, mã đơn (DH-0004) hoặc tên dịch vụ'} style={{ width: 440 }} />
+        <SearchBox value={keyword} onChange={setKeyword} placeholder={isAdmin ? 'Mã đơn, tên khách, nhân viên, dịch vụ, khuyến mãi' : 'Tên khách, SĐT, mã đơn (DH-0004) hoặc tên dịch vụ'} style={{ width: 440 }} />
       </PageHeader>
 
       <ErrorBox text={error} />
@@ -120,7 +121,7 @@ export default function TraCuu() {
         <Table key={tab} rowKey="id" size="middle" loading={!data && !error} columns={columns[tab]} dataSource={rows[tab]} pagination={false}
           scroll={{ x: 800, y: 'calc(100dvh - 255px)' }}
           locale={{ emptyText: `Không có kết quả${keyword ? ` cho “${keyword}”` : ''}. Thử gõ ngắn hơn${isAdmin ? '.' : ', tìm theo SĐT (0901…) hoặc mã đơn (DH-0004).'}` }}
-          onRow={(r) => (tab === 'orders' ? { onClick: () => openOrder(r.id), style: { cursor: 'pointer' } } : {})} />
+          onRow={(r) => (tab === 'orders' && !isAdmin ? { onClick: () => openOrder(r.id), style: { cursor: 'pointer' } } : {})} />
       </Card>
     </div>
   );

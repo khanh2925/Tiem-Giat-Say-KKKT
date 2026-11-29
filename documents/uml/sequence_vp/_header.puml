@@ -1,0 +1,29 @@
+skinparam defaultFontName Arial
+skinparam defaultFontSize 11
+skinparam dpi 150
+skinparam shadowing false
+skinparam sequenceMessageAlign center
+skinparam responseMessageBelowArrow false
+skinparam maxMessageSize 300
+skinparam ArrowColor #222222
+skinparam sequence {
+  ParticipantBackgroundColor #87CEFA
+  ParticipantBorderColor #333333
+  ActorBackgroundColor #87CEFA
+  ActorBorderColor #333333
+  LifeLineBorderColor #555555
+  LifeLineBackgroundColor #B9E3FB
+  GroupBorderColor #333333
+  GroupBackgroundColor #FFFFFF
+  DividerBackgroundColor #FFFFFF
+  DividerBorderColor #555555
+}
+skinparam BoundaryBackgroundColor #87CEFA
+skinparam BoundaryBorderColor #333333
+skinparam ControlBackgroundColor #87CEFA
+skinparam ControlBorderColor #333333
+skinparam EntityBackgroundColor #87CEFA
+skinparam EntityBorderColor #333333
+skinparam DatabaseBackgroundColor #87CEFA
+skinparam DatabaseBorderColor #333333
+hide footbox
