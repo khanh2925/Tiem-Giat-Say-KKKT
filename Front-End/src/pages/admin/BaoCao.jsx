@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Card, Col, Flex, Progress, Row, Table, Typography } from 'antd';
+import { Card, Col, DatePicker, Flex, Progress, Row, Table, Typography } from 'antd';
+import dayjs from 'dayjs';
 import { api } from '../../services/api';
 import { PageHeader, Tabs, Loading, Empty, ErrorBox, StatCard } from '../../components/common/ui';
 import StatusChip from '../../components/common/StatusChip';
@@ -8,12 +9,13 @@ import { vnd, date } from '../../utils/format';
 
 // Ngày dạng yyyy-mm-dd theo giờ máy (sv-SE in ngày đúng dạng này)
 const isoDay = (d) => d.toLocaleDateString('sv-SE');
-// Khoảng thời gian: back = số ngày lùi lại tính từ hôm nay (null = từ đầu tháng)
+// Khoảng thời gian: back = số ngày lùi lại tính từ hôm nay (null = từ đầu tháng, custom = tự chọn)
 const RANGES = [
   { key: 'today', label: 'Hôm nay', back: 0 },
   { key: 'd7', label: '7 ngày qua', back: 6 },
   { key: 'd30', label: '30 ngày qua', back: 29 },
-  { key: 'month', label: 'Tháng này', back: null }
+  { key: 'month', label: 'Tháng này', back: null },
+  { key: 'custom', label: 'Tuỳ chọn' }
 ];
 // Khung biểu đồ: kéo tới đáy màn hình, trừ hàng ô số liệu phía trên
 const CHART = { height: 'calc(100dvh - 276px)', minHeight: 260, display: 'flex', flexDirection: 'column' };
@@ -22,24 +24,42 @@ const CHART_BODY = { body: { flex: 1, overflowY: 'auto' } };
 // Báo cáo: số liệu tổng, đơn theo trạng thái, dịch vụ dùng nhiều, lượt của shipper
 export default function BaoCao() {
   const [range, setRange] = useState('d7');
+  const [customDates, setCustomDates] = useState([dayjs().subtract(6, 'day'), dayjs()]);
   const [report, setReport] = useState(null);
   const [error, setError] = useState('');
 
-  // Gọi API mỗi khi đổi khoảng thời gian
+  // Gọi API mỗi khi đổi khoảng thời gian hoặc khoảng ngày tuỳ chọn
   const load = () => {
-    const today = new Date();
-    const back = RANGES.find(r => r.key === range).back;
-    const from = back === null ? new Date(today.getFullYear(), today.getMonth(), 1) : new Date(today.getTime() - back * 86400000);
-    return api.get(`/api/reports/summary?from=${isoDay(from)}&to=${isoDay(today)}`)
+    let fromStr, toStr;
+    if (range === 'custom') {
+      if (!customDates?.[0] || !customDates?.[1]) return Promise.resolve();
+      fromStr = customDates[0].format('YYYY-MM-DD');
+      toStr = customDates[1].format('YYYY-MM-DD');
+    } else {
+      const today = new Date();
+      const back = RANGES.find(r => r.key === range).back;
+      const from = back === null
+        ? new Date(today.getFullYear(), today.getMonth(), 1)
+        : new Date(today.getFullYear(), today.getMonth(), today.getDate() - back);
+      fromStr = isoDay(from);
+      toStr = isoDay(today);
+    }
+    return api.get(`/api/reports/summary?from=${fromStr}&to=${toStr}`)
       .then(data => { setReport(data); setError(''); })
       .catch(e => setError(e.message));
   };
-  useEffect(() => { setReport(null); load(); }, [range]);
+  useEffect(() => { setReport(null); load(); }, [range, customDates]);
 
   return (
     <div className="page">
       <PageHeader title="Báo cáo kinh doanh" sub={report && `${date(report.from)} – ${date(report.to)}`} onRefresh={load}>
-        <Tabs items={RANGES} value={range} onChange={setRange} />
+        <Flex gap={8} align="center" wrap>
+          <Tabs items={RANGES} value={range} onChange={setRange} />
+          {range === 'custom' && (
+            <DatePicker.RangePicker format="DD/MM/YYYY" allowClear={false} value={customDates}
+              onChange={v => v && setCustomDates(v)} aria-label="Chọn khoảng ngày báo cáo" />
+          )}
+        </Flex>
       </PageHeader>
 
       <ErrorBox text={error} />
