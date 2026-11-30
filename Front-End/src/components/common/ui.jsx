@@ -118,18 +118,25 @@ export function Modal({ title, onClose, children, footer, className = '', width 
 // size="large": nút cao 44px+ cho ngón tay (màn hay mở bằng điện thoại); showStep: nút ghi rõ bước, vd "−0,1"
 export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng', size, showStep }) {
   const stepText = showStep ? String(step).replace('.', ',') : '';
-  const set = (v) => onChange(Math.max(0, Math.round((Number(v) || 0) * 10) / 10));
-  const [blurs, setBlurs] = useState(0);   // typing="blur": đổi key sau mỗi lần gõ để ô hiện lại đúng số đã lưu (vd gõ 0 bị bỏ qua)
+  const round = (n) => Math.max(0, Math.round(n * 10) / 10);
+  const set = (v) => {
+    if (v === '' || v === null || v === undefined) return;
+    const num = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
+    if (!Number.isFinite(num)) return;
+    onChange(round(num));
+  };
+  const [blurs, setBlurs] = useState(0);   // typing="blur": đổi key sau mỗi lần gõ để ô hiện lại đúng số đã lưu (vd gõ rỗng hoặc sai bị bỏ qua)
   return (
     <Space.Compact>
-      <Button size={size} aria-label="Giảm" disabled={value - step < min} onClick={() => set(value - step)}>−{stepText}</Button>
+      <Button size={size} aria-label="Giảm" disabled={value <= min} onClick={() => onChange(Math.max(min, round(value - step)))}>−{stepText}</Button>
       {typing
         ? <InputNumber size={size} min={0} step={step} controls={false} aria-label={label} style={{ width: 64, textAlign: 'center' }} suffix={u}
+            parser={(val) => (val ? String(val).replace(',', '.') : '')}
             {...(typing === 'blur'
               ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
               : { value, onChange: set })} />
         : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{value}{u ? ' ' + u : ''}</Button>}
-      <Button size={size} aria-label="Tăng" onClick={() => set(value + step)}>+{stepText}</Button>
+      <Button size={size} aria-label="Tăng" onClick={() => onChange(round(value + step))}>+{stepText}</Button>
     </Space.Compact>
   );
 }
