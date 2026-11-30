@@ -14,7 +14,7 @@ const shortName = (name = '') => {
 };
 
 // Hộp chi tiết dịch vụ: ảnh, mô tả, giá, thêm vào giỏ và đánh giá của khách đã dùng
-export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
+export default function ChiTietDichVu({ service: s, qty, busy, onChange, onClose }) {
   const [reviews, setReviews] = useState(null);
 
   useEffect(() => {
@@ -32,7 +32,7 @@ export default function ChiTietDichVu({ service: s, qty, onChange, onClose }) {
       <Flex align="center" gap={12}>
         <span style={{ flex: 1 }}><b style={{ fontSize: 20 }}>{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
         {qty ? <Stepper typing="blur" value={qty} unit={unit(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={onChange} />
-          : <Button type="primary" icon={<Icon name="plus" size={16} />} onClick={() => onChange(1)}>Thêm vào giỏ</Button>}
+          : <Button type="primary" loading={busy} icon={<Icon name="plus" size={16} />} onClick={() => onChange(1)}>Thêm vào giỏ</Button>}
       </Flex>
 
       {/* Đánh giá: lấy từ các đơn đã hoàn tất có dùng dịch vụ này */}

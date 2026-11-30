@@ -40,9 +40,9 @@ public class CartService {
     @Transactional
     public CartResponse addItem(Long customerId, CartItemRequest request) {
         if (request.getServiceId() == null || request.getQuantity() <= 0) throw new IllegalArgumentException("serviceId hợp lệ và quantity phải lớn hơn 0");
-        Cart cart = getCart(customerId);
+        Cart cart = getCartForUpdate(customerId);
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = serviceRepository.findById(request.getServiceId()).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ"));
-        if (!service.getIsActive()) throw new IllegalArgumentException("Dịch vụ đang tạm ngưng");
+        if (!Boolean.TRUE.equals(service.getIsActive())) throw new IllegalArgumentException("Dịch vụ đang tạm ngưng");
         CartDetail detail = detailRepository.findByCartIdAndServiceId(cart.getId(), service.getId()).orElseGet(() -> {
             CartDetail created = new CartDetail(); created.setCart(cart); created.setService(service); created.setQuantity(0); return created;
         });
@@ -54,7 +54,7 @@ public class CartService {
     @Transactional
     public CartResponse updateItem(Long customerId, Long detailId, CartItemRequest request) {
         if (request.getQuantity() <= 0) throw new IllegalArgumentException("quantity phải lớn hơn 0");
-        Cart cart = getCart(customerId);
+        Cart cart = getCartForUpdate(customerId);
         CartDetail detail = detailRepository.findByIdAndCartId(detailId, cart.getId()).orElse(null);
         if (detail == null) return null;
         detail.setQuantity(request.getQuantity()); detailRepository.save(detail); return toResponse(cart);
@@ -62,16 +62,17 @@ public class CartService {
 
     @Transactional
     public boolean removeItem(Long customerId, Long detailId) {
-        Cart cart = getCart(customerId);
+        Cart cart = getCartForUpdate(customerId);
         CartDetail detail = detailRepository.findByIdAndCartId(detailId, cart.getId()).orElse(null);
         if (detail == null) return false; detailRepository.delete(detail); return true;
     }
 
     @Transactional
-    public void clear(Long customerId) { detailRepository.deleteAll(detailRepository.findByCartId(getCart(customerId).getId())); }
+    public void clear(Long customerId) { detailRepository.deleteAll(detailRepository.findByCartId(getCartForUpdate(customerId).getId())); }
 
-    private Cart getCart(Long customerId) {
-        return cartRepository.findByCustomerId(customerId).orElseGet(() -> {
+    // Khoá dòng giỏ hàng (PESSIMISTIC_WRITE) để các request thêm/sửa đồng thời của cùng 1 khách chạy tuần tự, tránh trùng (cart_id, service_id)
+    private Cart getCartForUpdate(Long customerId) {
+        return cartRepository.findWithLockByCustomerId(customerId).orElseGet(() -> {
             Customer customer = customerRepository.findById(customerId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khách hàng id = " + customerId));
             Cart cart = new Cart(); cart.setCustomer(customer); cart.setCartDetails(new ArrayList<>()); return cartRepository.save(cart);
         });
