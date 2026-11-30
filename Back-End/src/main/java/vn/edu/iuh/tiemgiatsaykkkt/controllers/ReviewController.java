@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -41,7 +42,7 @@ public class ReviewController {
 
     // POST /api/reviews : khách đánh giá đơn đã hoàn thành
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody ReviewRequest request) {
+    public ResponseEntity<?> create(@Valid @RequestBody ReviewRequest request) {
         me.checkOwner(request.getCustomerId());
         ReviewResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);

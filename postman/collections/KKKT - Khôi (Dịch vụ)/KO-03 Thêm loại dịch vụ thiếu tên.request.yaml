@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-03 Thêm loại dịch vụ thiếu tên (400)
+description: Kiểm tra validation trả 400 với JSON {"message": "..."}
+url: "{{baseUrl}}/api/service-categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":""}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message tiếng Việt", function () { pm.expect(pm.response.json().message).to.be.a("string").and.not.empty; });
+    language: text/javascript
+order: 400

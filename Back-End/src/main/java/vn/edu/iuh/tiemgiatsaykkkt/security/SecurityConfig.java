@@ -49,6 +49,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // Công khai
+                .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
                 .requestMatchers("/api", "/api/auth", "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/service-categories/**", "/api/promotions/active",
                         "/api/delivery-areas/**", "/api/delivery-sessions/**", "/api/reviews/service/**",

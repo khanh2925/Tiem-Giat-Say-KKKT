@@ -1,13 +1,16 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PaymentMethodRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.PaymentMethodResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
 import vn.edu.iuh.tiemgiatsaykkkt.services.PaymentMethodService;
-import java.util.Optional;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/payment-methods")
@@ -18,30 +21,33 @@ public class PaymentMethodController {
 
     // GET /api/payment-methods
     @GetMapping
-    public List<PaymentMethod> getAll() {
-        return service.findAll();
+    public List<PaymentMethodResponse> getAll() {
+        return service.findAll().stream().map(PaymentMethodController::toResponse).toList();
     }
 
     // GET /api/payment-methods/1
     @GetMapping("/{id}")
-    public ResponseEntity<PaymentMethod> getById(@PathVariable Long id) {
-        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));
+    public ResponseEntity<PaymentMethodResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.of(Optional.ofNullable(service.findById(id)).map(PaymentMethodController::toResponse));
     }
 
     // POST /api/payment-methods  body: {"name":"Chuyển khoản","description":"...","isActive":true}
     @PostMapping
-    public PaymentMethod create(@RequestBody PaymentMethod method) {
-        return service.save(method);
+    public PaymentMethodResponse create(@Valid @RequestBody PaymentMethodRequest request) {
+        PaymentMethod method = toEntity(request);
+        return toResponse(service.save(method));
     }
 
     // PUT /api/payment-methods/1
     @PutMapping("/{id}")
-    public ResponseEntity<PaymentMethod> update(@PathVariable Long id, @RequestBody PaymentMethod method) {
+    public ResponseEntity<PaymentMethodResponse> update(@PathVariable Long id,
+                                                        @Valid @RequestBody PaymentMethodRequest request) {
         if (service.findById(id) == null) {
             return ResponseEntity.notFound().build();
         }
+        PaymentMethod method = toEntity(request);
         method.setId(id);
-        return ResponseEntity.ok(service.save(method));
+        return ResponseEntity.ok(toResponse(service.save(method)));
     }
 
     // DELETE /api/payment-methods/1
@@ -52,5 +58,22 @@ public class PaymentMethodController {
         }
         service.delete(id);
         return ResponseEntity.noContent().build();
+    }
+
+    private static PaymentMethod toEntity(PaymentMethodRequest req) {
+        PaymentMethod m = new PaymentMethod();
+        m.setName(req.getName());
+        m.setDescription(req.getDescription());
+        m.setIsActive(req.getIsActive());
+        return m;
+    }
+
+    private static PaymentMethodResponse toResponse(PaymentMethod m) {
+        PaymentMethodResponse res = new PaymentMethodResponse();
+        res.setId(m.getId());
+        res.setName(m.getName());
+        res.setDescription(m.getDescription());
+        res.setIsActive(m.getIsActive());
+        return res;
     }
 }

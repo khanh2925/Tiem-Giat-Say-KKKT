@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-22 Khách gửi yêu cầu hỗ trợ
+description: Khách hàng tạo yêu cầu hỗ trợ mới
+url: "{{baseUrl}}/api/support-requests"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerId":1,"title":"Hỏi về thời gian nhận đồ","content":"Đơn của em khi nào giao ạ?"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("Lưu supportId", function () { const id = pm.response.json().id; pm.expect(id).to.be.a("number"); pm.collectionVariables.set("supportId", id); });
+    language: text/javascript
+order: 2300

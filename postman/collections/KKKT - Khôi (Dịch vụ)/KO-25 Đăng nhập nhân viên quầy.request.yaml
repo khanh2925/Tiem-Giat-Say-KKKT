@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-25 Đăng nhập nhân viên quầy
+description: Đăng nhập nhân viên quầy để xử lý yêu cầu hỗ trợ
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"username":"quay@kkkt.vn","password":"123456"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("roleName = STAFF", function () { pm.expect(pm.response.json().roleName).to.eql("STAFF"); });
+    language: text/javascript
+order: 2600

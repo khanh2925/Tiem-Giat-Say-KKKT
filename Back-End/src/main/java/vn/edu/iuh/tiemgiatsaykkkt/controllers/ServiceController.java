@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -55,7 +56,7 @@ public class ServiceController {
 
     // POST /api/services : thêm dịch vụ mới
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody ServiceRequest request) {
+    public ResponseEntity<?> create(@Valid @RequestBody ServiceRequest request) {
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         applyRequest(s, request);
         // Không gửi isActive thì mặc định đang bán
@@ -65,7 +66,7 @@ public class ServiceController {
 
     // PUT /api/services/1 : sửa dịch vụ
     @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ServiceRequest request) {
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody ServiceRequest request) {
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = serviceRepository.findById(id).orElse(null);
         if (s == null) {
             return ResponseEntity.notFound().build();
