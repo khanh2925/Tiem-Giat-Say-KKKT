@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"username":"{{staffUsername}}","password":"{{samplePassword}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const user = pm.response.json();
+          pm.expect(user.roleName).to.eql("STAFF");
+        });
+      }
+    language: text/javascript
+order: 1800

@@ -1,0 +1,27 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-assignments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"orderId":{{orderId}},"deliveryStaffId":{{shipperId}},"deliverySessionId":{{sessionId}},"assignmentType":"PICKUP","expectedDeliveryDate":"{{pickupDate}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", () => pm.response.to.have.status(201));
+      if (pm.response.code === 201) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const trip = pm.response.json();
+          pm.expect(trip.orderId).to.eql(Number(pm.collectionVariables.get("orderId")));
+          pm.expect(trip.shipperId).to.eql(Number(pm.collectionVariables.get("shipperId")));
+          pm.expect(trip.assignmentType).to.eql("PICKUP");
+          pm.expect(trip.deliveryStatus).to.eql("ASSIGNED");
+          pm.expect(trip.expectedDeliveryDate).to.eql(pm.collectionVariables.get("pickupDate"));
+          pm.expect(trip.id).to.be.a("number").and.greaterThan(0);
+          pm.collectionVariables.set("pickupId", String(trip.id));
+        });
+      }
+    language: text/javascript
+order: 2200

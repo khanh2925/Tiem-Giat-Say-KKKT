@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/promotions/{{promotionId}}/toggle-active"
+method: PUT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          pm.expect(pm.response.json().active).to.eql(false);
+        });
+      }
+    language: text/javascript
+order: 1400
