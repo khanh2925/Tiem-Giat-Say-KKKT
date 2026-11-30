@@ -1,0 +1,129 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CartItemRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.CartResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Cart;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.CartDetail;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Service;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.CartDetailRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.CartRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
+
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class CartServiceTest {
+    @Mock private CartRepository cartRepository;
+    @Mock private CartDetailRepository detailRepository;
+    @Mock private CustomerRepository customerRepository;
+    @Mock private ServiceRepository serviceRepository;
+    @Mock private UserEventService userEventService;
+    @InjectMocks private CartService cartService;
+
+    @Test
+    void addItemAcquiresCartLockAndMergesExistingService() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service service = new Service();
+        service.setId(2L);
+        service.setName("Giặt sấy thường");
+        service.setUnit("KG");
+        service.setPrice(15000);
+        service.setIsActive(true);
+
+        CartDetail existing = new CartDetail();
+        existing.setId(100L);
+        existing.setCart(cart);
+        existing.setService(service);
+        existing.setQuantity(2.0);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(2L)).thenReturn(Optional.of(service));
+        when(detailRepository.findByCartIdAndServiceId(10L, 2L)).thenReturn(Optional.of(existing));
+        when(detailRepository.save(existing)).thenReturn(existing);
+        when(detailRepository.findByCartId(10L)).thenReturn(List.of(existing));
+
+        CartItemRequest req = new CartItemRequest();
+        req.setServiceId(2L);
+        req.setQuantity(1.5);
+
+        CartResponse response = cartService.addItem(1L, req);
+
+        verify(cartRepository).findWithLockByCustomerId(1L);
+        assertEquals(3.5, existing.getQuantity());
+        assertEquals(1, response.getItems().size());
+        assertEquals(52500.0, response.getTotal());
+    }
+
+    @Test
+    void addItemRejectsServiceWithNullIsActiveWithoutNpe() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service service = new Service();
+        service.setId(2L);
+        service.setIsActive(null);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(2L)).thenReturn(Optional.of(service));
+
+        CartItemRequest req = new CartItemRequest();
+        req.setServiceId(2L);
+        req.setQuantity(1.0);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> cartService.addItem(1L, req));
+        assertEquals("Dịch vụ đang tạm ngưng", ex.getMessage());
+    }
+
+    @Test
+    void addItemCreatesNewCartDetailWhenAbsent() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service service = new Service();
+        service.setId(3L);
+        service.setName("Giặt vest");
+        service.setUnit("ITEM");
+        service.setPrice(80000);
+        service.setIsActive(true);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(3L)).thenReturn(Optional.of(service));
+        when(detailRepository.findByCartIdAndServiceId(10L, 3L)).thenReturn(Optional.empty());
+        when(detailRepository.save(any(CartDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(detailRepository.findByCartId(10L)).thenReturn(List.of());
+
+        CartItemRequest req = new CartItemRequest();
+        req.setServiceId(3L);
+        req.setQuantity(1.0);
+
+        cartService.addItem(1L, req);
+
+        verify(detailRepository).save(any(CartDetail.class));
+    }
+}
