@@ -45,6 +45,7 @@ export default function GiaoNhan() {
     ]).then(([t, o, e, a, s]) => {
       setTasks(t); setOrders(o); setAreas(a); setSessions(s);
       setShippers(e.filter(x => x.roleName === 'SHIPPER'));
+      return { tasks: t, orders: o };
     }).catch(err => message.error(err.message))
       .finally(() => setLoading(false));
   }
@@ -84,19 +85,22 @@ const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 const daysLate = (d) => Math.round((new Date(TODAY) - new Date(d)) / 86400000);
 
-function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
-  const [kinds, setKinds] = useState([]);      // ô tích Lấy đồ / Giao đồ (rỗng = cả hai)
-  const [day, setDay] = useState(TODAY);       // ngày xem ở tab Đã phân công
-
+function unassignedTrips(orders, tasks) {
   // Đơn đã có lượt (chưa thất bại) cho loại này thì không cần phân công nữa
   const hasTask = (orderId, kind) => tasks.some(t => t.orderId === orderId && t.assignmentType === kind && t.deliveryStatus !== 'FAILED');
   // Việc chưa phân công: đơn hẹn lấy tại nhà đang chờ, hoặc đơn giặt xong cần giao về.
   // Chỉ đơn còn giao tận nhà (có số nhà): hụt 2 lần thì backend bỏ địa chỉ, khách tự tới quầy (R11)
   const atHome = (o) => (o.isDelivery ?? o.isPickup) && o.receiverStreet;
-  const needs = [
+  return [
     ...orders.filter(o => o.isPickup && o.status === 'PENDING' && !hasTask(o.id, 'PICKUP')).map(o => ({ order: o, kind: 'PICKUP' })),
     ...orders.filter(o => atHome(o) && (o.status === 'READY_FOR_PICKUP' || o.status === 'FAILED') && !hasTask(o.id, 'RETURN')).map(o => ({ order: o, kind: 'RETURN' }))
   ];
+}
+
+function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
+  const [kinds, setKinds] = useState([]);      // ô tích Lấy đồ / Giao đồ (rỗng = cả hai)
+  const [day, setDay] = useState(TODAY);       // ngày xem ở tab Đã phân công
+  const needs = unassignedTrips(orders, tasks);
 
   // Tìm theo mã đơn, tên, SĐT, địa chỉ
   const key = norm(q);
@@ -189,6 +193,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
   const [plan, setPlan] = useState({});             // ngày + buổi đi đã đổi tay: { [lượt]: { date, sessionId } }
   const [picked, setPicked] = useState([]);         // các lượt đang tick
   const [shipperId, setShipperId] = useState(null); // null = người đang có ít lượt nhất
+  const [sending, setSending] = useState(false);
   const active = sessions.filter(s => s.isActive).sort((a, b) => a.startTime.localeCompare(b.startTime));
   const keyOf = (n) => n.kind + n.order.id;
   const sesOf = (id) => active.find(s => s.id === id);
@@ -225,18 +230,34 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 
   // Gửi các lượt đã tick cho shipper đang chọn
   async function send(confirmed) {
-    try {
-      for (const n of chosen) {
+    setSending(true);
+    const failed = [];
+    for (const n of chosen) {
+      try {
         const p = planOf(n);
         await api.post('/api/delivery-assignments', {
           orderId: n.order.id, assignmentType: n.kind, deliveryStaffId: ship,
           deliverySessionId: p.sessionId, expectedDeliveryDate: p.date, confirmedWithCustomer: confirmed
         });
+      } catch (e) {
+        failed.push({ key: keyOf(n), orderId: n.order.id, kind: n.kind, reason: e.message });
       }
-      message.success(`Đã phân công ${chosen.length} lượt cho ${shippers.find(sp => sp.id === ship)?.name}`);
-    } catch (e) { message.error(e.message); }
-    setPicked([]); setPlan({});
-    load();
+    }
+    const refreshed = await load();
+    const available = refreshed && new Set(unassignedTrips(refreshed.orders, refreshed.tasks).map(keyOf));
+    const retry = failed.map(f => f.key).filter(key => !available || available.has(key));
+    setPicked(retry);
+    setPlan(current => Object.fromEntries(retry.filter(key => current[key]).map(key => [key, current[key]])));
+    setSending(false);
+
+    const summary = `Phân công thành công ${chosen.length - failed.length} lượt, lỗi ${failed.length} lượt`;
+    if (failed.length) {
+      modal.warning({ title: summary, content: (
+        <ul>{failed.map(f => <li key={f.key}>{orderCode(f.orderId)} · {f.kind === 'PICKUP' ? 'Lấy đồ' : 'Giao đồ'} · {f.reason}</li>)}</ul>
+      ) });
+    } else {
+      message.success(summary);
+    }
   }
   // Có lượt đi khác lịch khách hẹn thì hỏi lại trước khi gửi
   function assign() {
@@ -301,7 +322,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
           <Select aria-label="Shipper" style={{ width: 250 }} value={ship} onChange={setShipperId}
             options={shippers.map(sp => ({ value: sp.id, label: `${sp.name} · đang có ${loadOf(sp.id)} lượt` }))} />
         )}
-        <Button type="primary" icon={<Icon name="truck" />} disabled={!chosen.length || !ship} onClick={assign}>
+        <Button type="primary" icon={<Icon name="truck" />} disabled={!chosen.length || !ship || sending} loading={sending} onClick={assign}>
           Phân công{chosen.length ? ` ${chosen.length} lượt` : ''}
         </Button>
       </Space>}>
