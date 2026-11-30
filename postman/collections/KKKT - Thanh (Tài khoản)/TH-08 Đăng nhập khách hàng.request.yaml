@@ -1,0 +1,16 @@
+$kind: http-request
+name: TH-08 Đăng nhập khách hàng
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"username":"{{customerEmail}}","password":"{{password}}"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Đăng nhập đúng vai trò CUSTOMER", function () { pm.expect(pm.response.json().roleName).to.eql("CUSTOMER"); });
+    language: text/javascript
+order: 900

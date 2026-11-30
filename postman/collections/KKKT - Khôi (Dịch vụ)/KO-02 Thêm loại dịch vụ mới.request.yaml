@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-02 Thêm loại dịch vụ mới
+description: Thêm loại dịch vụ bằng DTO ServiceCategoryRequest
+url: "{{baseUrl}}/api/service-categories"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"Giặt gấu bông Test"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Lưu categoryId", function () { const id = pm.response.json().id; pm.expect(id).to.be.a("number"); pm.collectionVariables.set("categoryId", id); });
+    language: text/javascript
+order: 300

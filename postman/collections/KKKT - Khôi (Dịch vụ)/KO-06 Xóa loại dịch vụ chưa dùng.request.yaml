@@ -1,0 +1,11 @@
+$kind: http-request
+name: KO-06 Xóa loại dịch vụ chưa ai dùng (204)
+description: Xóa loại dịch vụ vừa tạo ở KO-02
+url: "{{baseUrl}}/api/service-categories/{{categoryId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 204", function () { pm.response.to.have.status(204); });
+    language: text/javascript
+order: 700

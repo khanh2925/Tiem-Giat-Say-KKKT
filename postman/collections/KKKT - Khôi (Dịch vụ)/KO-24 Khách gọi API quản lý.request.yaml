@@ -1,0 +1,16 @@
+$kind: http-request
+name: KO-24 Khách gọi API quản lý dịch vụ (403)
+description: Khách hàng không được phép thêm dịch vụ -> 403 Forbidden
+url: "{{baseUrl}}/api/services"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"Dịch vụ lậu","price":10000,"unit":"KG","categoryId":1}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 403", function () { pm.response.to.have.status(403); });
+    language: text/javascript
+order: 2500
