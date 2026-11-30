@@ -13,6 +13,6 @@ public class CartDetail {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private double quantity;   // số kg hoặc số món dự kiến
-    @ManyToOne private Cart cart;
-    @ManyToOne private Service service;
+    @ManyToOne(fetch = FetchType.LAZY) private Cart cart;
+    @ManyToOne(fetch = FetchType.LAZY) private Service service;
 }

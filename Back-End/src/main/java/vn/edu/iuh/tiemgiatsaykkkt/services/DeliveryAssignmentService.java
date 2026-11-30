@@ -23,6 +23,8 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -40,16 +42,19 @@ public class DeliveryAssignmentService {
     private final OrderDetailRepository orderDetailRepository;
     private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
+    @Transactional(readOnly = true)
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
         List<DeliveryAssignment> list = deliveryAssignmentRepository.findTasks(staffId, date, sessionId, assignmentType, status);
-        return list.stream().map(this::mapToResponse).collect(Collectors.toList());
+        return mapListToResponse(list);
     }
 
+    @Transactional(readOnly = true)
     public List<DeliveryAssignmentResponse> findHistory(Long staffId, LocalDate fromDate, LocalDate toDate, Long sessionId, String assignmentType, DeliveryStatus status) {
         List<DeliveryAssignment> list = deliveryAssignmentRepository.findHistory(staffId, fromDate, toDate, sessionId, assignmentType, status);
-        return list.stream().map(this::mapToResponse).collect(Collectors.toList());
+        return mapListToResponse(list);
     }
 
+    @Transactional(readOnly = true)
     public DeliveryAssignmentResponse findById(Long id) {
         return deliveryAssignmentRepository.findById(id).map(this::mapToResponse).orElse(null);
     }
@@ -391,7 +396,35 @@ public class DeliveryAssignmentService {
 
     private String code(Order o) { return String.format("DH-%04d", o.getId()); }
 
+    private List<DeliveryAssignmentResponse> mapListToResponse(List<DeliveryAssignment> assignments) {
+        if (assignments.isEmpty()) {
+            return List.of();
+        }
+        List<Long> orderIds = assignments.stream().map(DeliveryAssignment::getOrder)
+                .filter(Objects::nonNull).map(Order::getId).distinct().toList();
+        Map<Long, List<OrderDetail>> detailsByOrder = orderIds.isEmpty() ? Map.of()
+                : orderDetailRepository.findByOrderIdIn(orderIds).stream()
+                        .collect(Collectors.groupingBy(detail -> detail.getOrder().getId()));
+        List<Long> assignmentIds = assignments.stream().map(DeliveryAssignment::getId).toList();
+        Map<Long, List<DeliveryImage>> imagesByAssignment = deliveryImageRepository.findByDeliveryAssignmentIdIn(assignmentIds)
+                .stream().collect(Collectors.groupingBy(image -> image.getDeliveryAssignment().getId()));
+
+        return assignments.stream()
+                .map(assignment -> {
+                    List<OrderDetail> details = assignment.getOrder() == null ? List.of()
+                            : detailsByOrder.getOrDefault(assignment.getOrder().getId(), List.of());
+                    return mapToResponse(assignment, details, imagesByAssignment.getOrDefault(assignment.getId(), List.of()));
+                })
+                .toList();
+    }
+
     private DeliveryAssignmentResponse mapToResponse(DeliveryAssignment da) {
+        List<OrderDetail> details = da.getOrder() == null ? List.of()
+                : orderDetailRepository.findByOrderId(da.getOrder().getId());
+        return mapToResponse(da, details, deliveryImageRepository.findByDeliveryAssignmentId(da.getId()));
+    }
+
+    private DeliveryAssignmentResponse mapToResponse(DeliveryAssignment da, List<OrderDetail> details, List<DeliveryImage> images) {
         DeliveryAssignmentResponse res = new DeliveryAssignmentResponse();
         res.setId(da.getId());
         res.setExpectedDeliveryDate(da.getExpectedDeliveryDate());
@@ -406,7 +439,7 @@ public class DeliveryAssignmentService {
             res.setTotalPrice(o.getTotalPrice());
             res.setOrderNote(o.getNote());
             // Đồ trong đơn, vd "Giặt sấy thường × 7 KG": shipper biết trước mình đi lấy/giao những gì
-            res.setItems(orderDetailRepository.findByOrderId(o.getId()).stream()
+            res.setItems(details.stream()
                     .map(d -> d.getService().getName() + " × " + new java.text.DecimalFormat("0.#").format(d.getQuantity())
                             + ("KG".equals(d.getService().getUnit()) ? " kg" : " món"))
                     .collect(Collectors.toList()));
@@ -457,7 +490,6 @@ public class DeliveryAssignmentService {
         }
 
         // Lấy danh sách ảnh
-        List<DeliveryImage> images = deliveryImageRepository.findByDeliveryAssignmentId(da.getId());
         if (images != null && !images.isEmpty()) {
             List<String> urls = images.stream().map(DeliveryImage::getImgUrl).collect(Collectors.toList());
             res.setImageUrls(urls);

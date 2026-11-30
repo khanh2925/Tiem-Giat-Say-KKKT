@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.repositories;
 
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +18,8 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
     List<DeliveryAssignment> findByDeliveryStaffId(Long staffId);
 
     List<DeliveryAssignment> findByOrderId(Long orderId);
+
+    boolean existsByOrderIdAndDeliveryStaffId(Long orderId, Long deliveryStaffId);
 
     // Đóng các lượt còn mở của đơn (type = null: mọi loại) khi tiệm xử lý thay shipper hoặc hủy đơn,
     // để lượt không nằm treo trong danh sách của shipper: chưa đi thì xóa, đang đi thì đánh dấu không thành.
@@ -36,6 +39,8 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
     // Đơn đã có lượt cùng loại đang ở một trong các trạng thái này chưa (dùng chặn phân công trùng)
     boolean existsByOrderIdAndAssignmentTypeAndDeliveryStatusIn(Long orderId, String assignmentType, Collection<DeliveryStatus> statuses);
 
+    @EntityGraph(attributePaths = {"order.customer", "order.deliveryArea", "order.payment",
+            "deliveryStaff", "deliverySession", "deliveryArea"})
     @Query("SELECT da FROM DeliveryAssignment da WHERE " +
            "(:staffId IS NULL OR da.deliveryStaff.id = :staffId) AND " +
            "(:date IS NULL OR da.expectedDeliveryDate = :date) AND " +
@@ -50,6 +55,8 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
             @Param("status") DeliveryStatus status
     );
 
+    @EntityGraph(attributePaths = {"order.customer", "order.deliveryArea", "order.payment",
+            "deliveryStaff", "deliverySession", "deliveryArea"})
     @Query("SELECT da FROM DeliveryAssignment da WHERE " +
            "(:staffId IS NULL OR da.deliveryStaff.id = :staffId) AND " +
            "(:fromDate IS NULL OR da.expectedDeliveryDate >= :fromDate) AND " +

@@ -15,6 +15,6 @@ public class OrderDetail {
     private double quantity;
     private double unitPrice;
     private String itemCondition;
-    @ManyToOne private Order order;
-    @ManyToOne private Service service;
+    @ManyToOne(fetch = FetchType.LAZY) private Order order;
+    @ManyToOne(fetch = FetchType.LAZY) private Service service;
 }

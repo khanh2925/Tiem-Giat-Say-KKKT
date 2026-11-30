@@ -14,5 +14,5 @@ public class DeliveryImage {
     private Long id;
     @Column(columnDefinition = "LONGTEXT")   // chứa được ảnh dạng dataURL (base64) chụp từ điện thoại
     private String imgUrl;
-    @ManyToOne private DeliveryAssignment deliveryAssignment;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliveryAssignment deliveryAssignment;
 }
