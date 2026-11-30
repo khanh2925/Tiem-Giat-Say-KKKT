@@ -15,12 +15,24 @@ Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nh�
    brew services start mongodb-community
    ```
    Windows: cài MongoDB Community Server (chọn "Install as a Service"). Xem dữ liệu bằng **MongoDB Compass**, kết nối `mongodb://localhost:27017`.
-2. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
-3. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Database `tiemgiatsaykkkt` sẽ tự tạo khi chạy.
-4. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
-5. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
-6. Hibernate tự tạo bảng. Sau đó chạy `database/sample-data/sample_data.sql` trong HeidiSQL để có dữ liệu mẫu.
-7. Kiểm tra: mở `http://localhost:8080/api`.
+2. Dùng HeidiSQL mở và chạy lần lượt `database/schema/schema.sql`, rồi `database/sample-data/sample_data.sql`. Có thể chạy bằng MariaDB client:
+   ```bash
+   mariadb -u root -p < database/schema/schema.sql
+   mariadb -u root -p < database/sample-data/sample_data.sql
+   ```
+   Schema tạo database `tiemgiatsaykkkt` và xóa/tạo lại các bảng, vì vậy chỉ chạy trên database mới hoặc khi chấp nhận xóa dữ liệu hiện có.
+3. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
+4. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Schema đã tạo database và các bảng; Hibernate giữ `ddl-auto=update` để đồng bộ entity khi khởi động.
+5. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
+6. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
+7. Kiểm tra API tại `http://localhost:8080/api` và Swagger UI tại `http://localhost:8080/swagger-ui.html`.
+
+Chạy test Back-End trong terminal:
+
+```bash
+cd Back-End
+mvn test
+```
 
 ## Hai cơ sở dữ liệu
 
@@ -99,7 +111,6 @@ Có sau khi chạy `sample_data.sql`, mật khẩu đều là `123456`. Trang đ
 | File | Nội dung |
 |---|---|
 | `documents/requirements/NghiepVu_ChucNang.md` | Nghiệp vụ: 31 use case, quy tắc R1–R14, quy trình trạng thái đơn |
-| `documents/VIEC_CON_LAI.md` | **Việc còn thiếu của từng người** (kết quả kiểm thử 14/11) |
 | `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện: khung trang, màu, nút, chữ, bản điện thoại |
 | `documents/api-documentation/` | Tài liệu API theo người |
 
@@ -115,8 +126,8 @@ Giao tận nhà: `READY_FOR_PICKUP` → `DELIVERING` (shipper bắt đầu giao)
 
 ## Quy tắc làm việc nhóm
 
-- **`frontend-react` là nhánh chuẩn.** Mỗi người tạo nhánh từ `frontend-react` (`git checkout frontend-react && git pull && git checkout -b ten-ban/viec`), làm xong tạo Pull Request vào `frontend-react`. Khi cả nhóm xong sẽ gộp `frontend-react` vào `main`.
-- Trước khi tạo PR: pull `frontend-react` mới nhất về nhánh mình, chạy lại Back-End + `npm run build` không lỗi, tự bấm thử luồng mình sửa.
+- Mỗi người cập nhật `main` mới nhất, tạo nhánh riêng cho công việc và tạo Pull Request về `main` sau khi hoàn tất.
+- Trước khi tạo PR: chạy test Back-End, `npm run build` trong `Front-End`, rồi tự bấm thử luồng mình sửa.
 - `entities/` dùng chung: cần thêm hay đổi thuộc tính thì bàn trong nhóm trước rồi mới sửa.
 - Repository dùng chung (`ServiceRepository`, `CustomerRepository`, `EmployeeRepository`, `DeliveryAreaRepository`) đã có sẵn, dùng lại, không tạo trùng.
 - API trả về đơn/đối tượng có quan hệ 2 chiều thì dùng DTO, không trả thẳng entity (tránh JSON lặp vô hạn).

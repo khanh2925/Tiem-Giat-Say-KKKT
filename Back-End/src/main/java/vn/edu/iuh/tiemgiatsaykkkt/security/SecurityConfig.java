@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.security;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -13,6 +14,7 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
 
 import java.io.IOException;
+import java.util.Map;
 
 // Phân quyền API. Đăng nhập theo phiên: POST /api/auth/login lưu người dùng vào session (cookie JSESSIONID),
 // các request sau trình duyệt tự gửi cookie. Vai trò: ADMIN (quản lý), STAFF (quầy), SHIPPER, CUSTOMER.
@@ -33,10 +35,11 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http, SecurityContextRepository repo, AccountService accountService) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http, SecurityContextRepository repo,
+                                           AccountService accountService, ObjectMapper objectMapper) throws Exception {
         http
             // Tài khoản bị khoá / đổi vai trò thì phiên đang mở mất hiệu lực ngay
-            .addFilterAfter(new ActiveAccountFilter(accountService), SecurityContextHolderFilter.class)
+            .addFilterAfter(new ActiveAccountFilter(accountService, objectMapper), SecurityContextHolderFilter.class)
             // API JSON dùng cookie SameSite=Lax (application.properties) nên trang lạ không gửi kèm được cookie khi POST
             .csrf(c -> c.disable())
             .cors(Customizer.withDefaults())                 // dùng cấu hình CORS trong WebConfig
@@ -44,8 +47,10 @@ public class SecurityConfig {
             .securityContext(s -> s.securityContextRepository(repo))
             // Chưa đăng nhập -> 401, sai vai trò -> 403; câu báo tiếng Việt như các lỗi khác
             .exceptionHandling(e -> e
-                .authenticationEntryPoint((req, res, ex) -> write(res, 401, "Bạn cần đăng nhập để làm việc này."))
-                .accessDeniedHandler((req, res, ex) -> write(res, 403, "Tài khoản của bạn không có quyền làm việc này.")))
+                .authenticationEntryPoint((req, res, ex) ->
+                        write(res, 401, "Bạn cần đăng nhập để làm việc này.", objectMapper))
+                .accessDeniedHandler((req, res, ex) ->
+                        write(res, 403, "Tài khoản của bạn không có quyền làm việc này.", objectMapper)))
             .authorizeHttpRequests(a -> a
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                 // Công khai
@@ -84,9 +89,9 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private static void write(HttpServletResponse res, int status, String message) throws IOException {
+    private static void write(HttpServletResponse res, int status, String message, ObjectMapper objectMapper) throws IOException {
         res.setStatus(status);
-        res.setContentType("text/plain;charset=UTF-8");
-        res.getWriter().write(message);
+        res.setContentType("application/json;charset=UTF-8");
+        objectMapper.writeValue(res.getOutputStream(), Map.of("message", message));
     }
 }

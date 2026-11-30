@@ -9,10 +9,14 @@ import lombok.Setter;
 @Setter
 @NoArgsConstructor
 @Entity
+@Table(
+        name = "cart_detail",
+        uniqueConstraints = @UniqueConstraint(name = "uk_cart_detail_cart_service", columnNames = {"cart_id", "service_id"})
+)
 public class CartDetail {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private double quantity;   // số kg hoặc số món dự kiến
-    @ManyToOne(fetch = FetchType.LAZY) private Cart cart;
-    @ManyToOne(fetch = FetchType.LAZY) private Service service;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "cart_id", nullable = false) private Cart cart;
+    @ManyToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "service_id", nullable = false) private Service service;
 }

@@ -1,0 +1,17 @@
+$kind: http-request
+name: TH-00 Đăng nhập quản lý
+description: Đăng nhập để gọi các API quản lý nhân viên và khách hàng.
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"username":"{{adminEmail}}","password":"{{password}}"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Đăng nhập đúng vai trò ADMIN", function () { pm.expect(pm.response.json().roleName).to.eql("ADMIN"); });
+    language: text/javascript
+order: 100

@@ -111,20 +111,24 @@ export default function NhanVien() {
 function EmployeeModal({ employee: e, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const isNew = !e.id;
   const item = (name, label, input, rules) => <Col span={12}><Form.Item name={name} label={label} rules={rules}>{input}</Form.Item></Col>;
 
   const save = async (v) => {
+    if (saving) return;
+    setSaving(true);
     const body = { ...v, password: v.password || '', address: v.address || '', joinDate: v.joinDate ? v.joinDate.format('YYYY-MM-DD') : null };
     try {
       await (isNew ? api.post('/api/employees', body) : api.put('/api/employees/' + e.id, body));
       message.success(isNew ? 'Đã thêm nhân viên' : 'Đã lưu thông tin nhân viên');
       onSaved();
     } catch (err) { message.error(err.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={isNew ? 'Thêm nhân viên' : 'Sửa nhân viên'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} width={620} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm nhân viên' : 'Sửa nhân viên'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} width={620} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={isNew
         ? { roleId: 2, shift: 'MORNING', workStatus: 'PROBATION', joinDate: dayjs() }
         : { name: e.name || '', phoneNumber: e.phoneNumber || '', email: e.email || '', roleId: e.roleId || 2, shift: e.shift || 'MORNING',
