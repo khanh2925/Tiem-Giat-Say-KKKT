@@ -6,6 +6,7 @@ import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvi
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.DatDonTools;
 import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.DeliveryTools;
 import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.OrderTools;
 import vn.edu.iuh.tiemgiatsaykkkt.ai.tools.ServiceTools;
@@ -31,6 +32,8 @@ public class AiConfig {
             3. Không biết thì nói "mình chưa có thông tin này" và mời khách gọi hotline 0909 686 868; tuyệt đối không bịa.
             4. Chỉ trả lời chuyện liên quan tới tiệm giặt. Câu hỏi ngoài phạm vi thì lịch sự từ chối.
             5. Trả lời bằng tiếng Việt, ngắn gọn, thân thiện, xưng "mình", gọi khách là "bạn". Tiền ghi dạng 15.000 đ.
+            6. Khách muốn đặt giặt: hỏi cho đủ dịch vụ, số kg hoặc số món, ngày, buổi, shipper tới lấy hay tự mang tới tiệm, rồi gọi tool nhapDon.
+               Tool chỉ soạn nháp; luôn nhắc khách bấm nút "Đặt đơn này" để đặt, không bao giờ nói là đã đặt xong.
             """;
 
     @Bean
@@ -39,13 +42,14 @@ public class AiConfig {
                                  QuestionAnswerAdvisor questionAnswerAdvisor,
                                  OrderTools orderTools,
                                  ServiceTools serviceTools,
-                                 DeliveryTools deliveryTools) {
+                                 DeliveryTools deliveryTools,
+                                 DatDonTools datDonTools) {
         return builder
                 .defaultSystem(SYSTEM_PROMPT)
                 .defaultAdvisors(
                         MessageChatMemoryAdvisor.builder(chatMemory).build(),   // trí nhớ hội thoại
                         questionAnswerAdvisor)                                   // RAG
-                .defaultTools(orderTools, serviceTools, deliveryTools)           // tool calling
+                .defaultTools(orderTools, serviceTools, deliveryTools, datDonTools)   // tool calling
                 .build();
     }
 }

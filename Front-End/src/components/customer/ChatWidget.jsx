@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Avatar, Button, Card, Flex, Input, Space, Typography, theme } from 'antd';
 import Icon from '../common/Icon';
 import { api } from '../../services/api';
@@ -7,6 +8,7 @@ import './ChatWidget.css';
 
 // Câu hỏi gợi ý khi chưa nhắn gì
 const QUICK = [
+  'Đặt giặt sấy 5 kg giúp mình',
   'Giặt áo vest giá bao nhiêu?',
   'Phí giao nhận bao nhiêu?',
   'Giao hụt 2 lần thì sao?',
@@ -21,6 +23,31 @@ export function MdText({ text }) {
       {line.replace(/^\s*[*-]\s+/, '• ').split(/\*\*(.+?)\*\*/).map((part, j) => (j % 2 ? <strong key={j}>{part}</strong> : part))}
     </p>
   ));
+}
+
+// Thẻ đơn nháp bot soạn: khách bấm "Đặt đơn này" mới gửi POST /api/orders (cùng API trang Đặt lịch)
+function DonNhap({ don, orderId, onDat }) {
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState('');
+  async function dat() {
+    setSaving(true);
+    setErr('');
+    try { onDat((await api.post('/api/orders', don.request)).id); }
+    catch (e) { setErr(e.message); }
+    setSaving(false);
+  }
+  return (
+    <div className="chat-don">
+      <strong>{don.dichVu}</strong>
+      <span>Hẹn: {don.hen}</span>
+      <span>{don.noiLay}</span>
+      <span>Tạm tính: <strong>{Math.round(don.tamTinh).toLocaleString('vi-VN')} đ</strong></span>
+      {err && <Typography.Text type="danger">{err}</Typography.Text>}
+      {orderId
+        ? <Link to="/don-cua-toi">Đã đặt đơn #{orderId} · Xem đơn</Link>
+        : <Button type="primary" block loading={saving} onClick={dat}>Đặt đơn này</Button>}
+    </div>
+  );
 }
 
 // Khung chat AI "Hỏi tiệm": nút nổi góc phải dưới, bấm mở khung chat. Gọi POST /api/chat
@@ -49,7 +76,7 @@ export default function ChatWidget() {
       const customerId = user?.roleName === 'CUSTOMER' ? user.id : null;
       const res = await api.post('/api/chat', { message, sessionId, customerId });
       setSessionId(res.sessionId);
-      setMsgs(m => [...m, { me: false, text: res.answer || 'Mình chưa trả lời được, bạn hỏi lại giúp mình nhé.' }]);
+      setMsgs(m => [...m, { me: false, text: res.answer || 'Mình chưa trả lời được, bạn hỏi lại giúp mình nhé.', don: res.donNhap }]);
     } catch {
       setMsgs(m => [...m, { me: false, bad: true, text: 'Trợ lý đang bận, bạn thử lại sau hoặc gọi 0909 686 868 nhé.' }]);
     }
@@ -79,10 +106,12 @@ export default function ChatWidget() {
       </Space>}
       styles={{ body: { padding: 0, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } }}>
       <div className="chat-list" ref={listRef} aria-live="polite">
-        <div className="chat-msg">Chào bạn, mình là trợ lý của tiệm. Bạn cần hỏi giá dịch vụ, phí giao nhận, khuyến mãi hay tình trạng đơn?</div>
+        <div className="chat-msg">Chào bạn, mình là trợ lý của tiệm. Bạn cần hỏi giá, phí giao nhận, tình trạng đơn, hay muốn mình đặt giặt giúp?</div>
         {msgs.map((m, i) => (
           <div key={i} className={'chat-msg' + (m.me ? ' me' : '') + (m.bad ? ' bad' : '')}>
             {m.me ? m.text : <MdText text={m.text} />}
+            {m.don && <DonNhap don={m.don} orderId={m.orderId}
+              onDat={id => setMsgs(list => list.map((x, j) => (j === i ? { ...x, orderId: id } : x)))} />}
           </div>
         ))}
         {sending && <div className="chat-msg"><Typography.Text type="secondary">Đang trả lời…</Typography.Text></div>}
