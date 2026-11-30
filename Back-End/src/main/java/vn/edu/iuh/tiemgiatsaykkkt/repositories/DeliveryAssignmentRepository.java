@@ -8,6 +8,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.List;
 
@@ -65,5 +66,13 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
             @Param("sessionId") Long sessionId,
             @Param("assignmentType") String assignmentType,
             @Param("status") DeliveryStatus status
+    );
+
+    @Query("SELECT da FROM DeliveryAssignment da JOIN FETCH da.deliveryStaff " +
+           "WHERE da.deliveryStatus = :status AND da.deliveredAt >= :startAt AND da.deliveredAt < :endAt")
+    List<DeliveryAssignment> findDeliveredWithStaffBetween(
+            @Param("status") DeliveryStatus status,
+            @Param("startAt") LocalDateTime startAt,
+            @Param("endAt") LocalDateTime endAt
     );
 }
