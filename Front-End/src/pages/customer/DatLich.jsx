@@ -162,6 +162,27 @@ export default function DatLich() {
     } catch (e) { message.error(e.message); }
   }
 
+  // Tải lại danh sách phường và buổi khi đặt lỗi (trường hợp Admin vừa tắt phường/buổi lúc trang đang mở)
+  const reloadDeliveryOptions = () => Promise.all([
+    api.get('/api/delivery-areas?activeOnly=true'),
+    api.get('/api/delivery-sessions')
+  ]).then(([ar, se]) => {
+    const all = [...se].sort((x, y) => x.startTime.localeCompare(y.startTime));
+    const activeSe = all.filter(x => x.isActive);
+    setAreas(ar); setSessions(activeSe); setAllSes(all);
+    setAddrId(curId => {
+      const curAddr = addresses.find(a => a.id === curId);
+      if (curAddr && ar.some(z => z.id === curAddr.deliveryAreaId)) return curId;
+      const served = addresses.filter(x => ar.some(z => z.id === x.deliveryAreaId));
+      return (served.find(x => x.isDefault) || served[0])?.id ?? null;
+    });
+    const nextFrom = activeSe.some(s => s.id === from.sessionId && !passed(s, from.day))
+      ? from
+      : (() => { const today = activeSe.find(x => !passed(x, 0)); return { day: today ? 0 : 1, sessionId: (today || activeSe[0])?.id ?? null }; })();
+    setFrom(nextFrom);
+    setBack(curBack => (activeSe.some(s => s.id === curBack.sessionId) ? curBack : firstBack(nextFrom, activeSe, all)));
+  }).catch(() => {});
+
   // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ + giờ hẹn), xong thì xóa giỏ
   async function submit() {
     setSaving(true);
@@ -182,7 +203,10 @@ export default function DatLich() {
       });
       await api.del(`/api/carts/${user.id}/items`).catch(() => {});
       setDone(order);
-    } catch (e) { message.error(e.message); }
+    } catch (e) {
+      message.error(e.message);
+      reloadDeliveryOptions();
+    }
     setSaving(false);
   }
 
