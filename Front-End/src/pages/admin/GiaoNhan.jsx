@@ -368,10 +368,10 @@ function AreaModal({ area, onClose, onSaved }) {
   const [form] = Form.useForm();
 
   const save = async ({ name, feePerTurn }) => {
-    const body = { name: name.trim(), feePerTurn, isActive: area.id ? area.isActive : true };
+    const body = { name: name.trim(), feePerTurn };
     try {
       if (area.id) await api.put('/api/delivery-areas/' + area.id, body);
-      else await api.post('/api/delivery-areas', body);
+      else await api.post('/api/delivery-areas', { ...body, isActive: true });
       onSaved(area.id ? 'Đã lưu ' + body.name : 'Đã thêm khu vực');
     } catch (e) { message.error(e.message); }
   };
@@ -417,9 +417,8 @@ function SlotModal({ slot, onClose, onSaved }) {
 
   const save = async ({ start, end }) => {
     try {
-      // Backend ghi đè isActive nên phải gửi kèm
       await api.put('/api/delivery-sessions/' + slot.id, {
-        name: slot.name, startTime: keep(start, slot.startTime), endTime: keep(end, slot.endTime), isActive: slot.isActive
+        startTime: keep(start, slot.startTime), endTime: keep(end, slot.endTime)
       });
       onSaved('Đã lưu buổi ' + slot.name);
     } catch (e) { message.error(e.message); }
