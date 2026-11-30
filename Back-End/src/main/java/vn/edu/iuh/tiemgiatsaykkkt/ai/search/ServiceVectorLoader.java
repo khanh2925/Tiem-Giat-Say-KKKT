@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.ai.search;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.document.Document;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.boot.ApplicationArguments;
@@ -26,17 +27,12 @@ import java.util.UUID;
  * Document có id cố định (UUID sinh từ "svc-<id>") nên chạy app nhiều lần không bị nhân đôi: xoá rồi nạp lại.
  */
 @Component
+@RequiredArgsConstructor
 public class ServiceVectorLoader implements ApplicationRunner {
 
     private final ServiceRepository serviceRepository;
     private final VectorStore vectorStore;
     private final JdbcTemplate jdbcTemplate;
-
-    public ServiceVectorLoader(ServiceRepository serviceRepository, VectorStore vectorStore, JdbcTemplate jdbcTemplate) {
-        this.serviceRepository = serviceRepository;
-        this.vectorStore = vectorStore;
-        this.jdbcTemplate = jdbcTemplate;
-    }
 
     @Override
     public void run(ApplicationArguments args) {

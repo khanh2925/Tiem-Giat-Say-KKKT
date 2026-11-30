@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -9,13 +10,10 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAreaRepository;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class DeliveryAreaService {
 
     private final DeliveryAreaRepository repository;
-
-    public DeliveryAreaService(DeliveryAreaRepository repository) {
-        this.repository = repository;
-    }
 
     public List<DeliveryArea> findAll() {
         return repository.findAll();

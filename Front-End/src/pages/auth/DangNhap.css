@@ -1,0 +1,69 @@
+/* 2 trang đăng nhập (nhân viên + khách), theo bản thiết kế "Đăng ký" của Thanh:
+   cảnh trời + dây phơi + dãy nhà (AuthScene) làm nền, khung kính mờ ở giữa */
+.auth {
+  --line-w: min(100vw, 540px);   /* bề rộng dây phơi: điện thoại = cả màn, máy tính tối đa 540px */
+  position: relative; min-height: 100dvh; overflow: hidden; isolation: isolate;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 0 16px 28px; color: #FFFFFF;
+  background: linear-gradient(180deg, oklch(94% 0.03 255) 0%, oklch(82% 0.06 255) 55%, oklch(66% 0.08 255) 100%);
+}
+
+/* Khung kính mờ: nằm dưới hàng quần áo trên dây phơi */
+.glass {
+  width: 100%; max-width: 400px; margin-top: calc(var(--line-w) * 0.43 + 8px);
+  display: flex; flex-direction: column; gap: 14px; padding: 26px 22px 22px;
+  border-radius: 20px; border: 2px solid rgba(255, 255, 255, .7);
+  background: oklch(26% 0.04 255 / 0.4); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px);
+}
+.glass h1 { margin: 0; text-align: center; color: #FFFFFF; font-size: 26px; font-weight: 600; }
+.glass .ant-form { display: flex; flex-direction: column; gap: 14px; }
+.glass .ant-form-item { margin: 0; }
+.glass .ant-form-item-explain-error { color: #FFE1DC; padding: 4px 18px 0; font-size: 12.5px; }
+
+/* Ô nhập dạng viên thuốc, chữ trắng, icon bên phải */
+.glass .ant-input-affix-wrapper {
+  height: 50px; padding: 0 18px 0 20px; border-radius: 999px;
+  border: 2px solid rgba(255, 255, 255, .7) !important; background: transparent !important; box-shadow: none !important;
+}
+.glass .ant-input-affix-wrapper:hover, .glass .ant-input-affix-wrapper-focused { border-color: #FFFFFF !important; }
+.glass .ant-input-affix-wrapper-status-error { border-color: #FFB4A8 !important; }
+.glass .ant-input { background: transparent !important; color: #FFFFFF; font-size: 15px; font-weight: 500; }
+.glass .ant-input::placeholder { color: rgba(255, 255, 255, .85); }
+.glass .ant-input-suffix, .glass .ant-input-password-icon { color: rgba(255, 255, 255, .9) !important; }
+.glass input:-webkit-autofill { -webkit-text-fill-color: #FFFFFF; transition: background-color 9999s; }
+
+/* Nút chính trắng, chữ xanh; nút phụ viền trắng */
+.glass .btn-glass { height: 50px; border: 0; border-radius: 999px; background: #FFFFFF; color: var(--brand); font-size: 16px; font-weight: 600; }
+.glass .btn-glass:not(:disabled):hover { background: #EEF4FC !important; color: var(--brand) !important; }
+.glass .link { margin: -4px 0 0; text-align: center; font-size: 13px; }
+.glass .link button { display: inline-flex; align-items: center; gap: 2px; }
+.glass .link a, .glass .link button { color: #FFFFFF; font-weight: 600; background: none; border: 0; padding: 0; cursor: pointer; font: inherit; }
+.glass .link a:hover, .glass .link button:hover { text-decoration: underline; }
+
+/* Lỗi đăng nhập: nền đỏ trong suốt */
+.glass .ant-alert-error { background: oklch(46% 0.16 25 / 0.7); border: 0; border-radius: 12px; }
+.glass .ant-alert-error .ant-alert-message, .glass .ant-alert-error .anticon { color: #FFFFFF; }
+
+/* Nút điền nhanh tài khoản dùng thử: viền trắng mờ */
+.auth-demo { display: flex; flex-direction: column; gap: 8px; }
+.auth-demo-head { font-size: 12px; color: rgba(255, 255, 255, .85); text-align: center; }
+.auth-demo-grid { display: grid; gap: 8px; }
+.auth-demo-grid .ant-btn {
+  height: auto; min-height: 44px; padding: 6px 12px; justify-content: flex-start; text-align: left;
+  border-radius: 14px; border: 1.5px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .08); color: #FFFFFF;
+}
+.auth-demo-grid .ant-btn:hover { border-color: #FFFFFF !important; background: rgba(255, 255, 255, .16) !important; color: #FFFFFF !important; }
+.auth-demo-grid .ant-btn.on { border-color: #FFFFFF; background: rgba(255, 255, 255, .24); }
+.auth-demo-grid .ant-btn > span:last-child { min-width: 0; }
+.auth-demo-txt { display: flex; flex-direction: column; line-height: 1.3; }
+.auth-demo-txt strong, .auth-demo-txt small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.auth-demo-txt strong { font-size: 13px; font-weight: 600; }
+.auth-demo-txt small { font-size: 11px; opacity: .8; font-family: var(--mono); }
+
+/* Điện thoại: khung kính cách đỉnh như bản thiết kế, nút dùng thử chỉ hiện tên */
+@media (max-width: 600px) {
+  .glass { margin-top: 220px; padding: 24px 18px 20px; }
+  .auth-demo-txt small { display: none; }
+  .auth-demo-grid .ant-btn { justify-content: center; }
+  .auth-demo-grid .ant-btn .ant-btn-icon { display: none; }
+}

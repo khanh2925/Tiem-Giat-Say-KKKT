@@ -1,0 +1,35 @@
+/* Trang chủ khách: ô tìm → danh mục → lưới dịch vụ → thanh giỏ dính đáy */
+.tc { padding-bottom: 96px; }
+.tc-search { flex: 1 1 360px; max-width: 560px; }
+.tc .tc-book { display: none; }
+/* Danh mục cuộn ngang, mờ dần ở mép phải để khách biết còn danh mục */
+.tc-cats { overflow-x: auto; scrollbar-width: none; mask-image: linear-gradient(to right, #000 calc(100% - 48px), transparent); }
+.tc-cats::-webkit-scrollbar { display: none; }
+
+/* Lưới thẻ dịch vụ: ảnh + tên ở trên, giá + nút thêm ở đáy */
+.tc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 16px; }
+.tc-tile { display: flex; flex-direction: column; }
+.tc-tile > .ant-card-body { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.tc-tile-view { display: flex; flex-direction: column; gap: 4px; cursor: pointer; }
+.tc-tile-view img { width: 100%; height: 150px; object-fit: cover; border-radius: 8px; background: var(--paper-2); margin-bottom: 4px; }
+.tc-tile-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin-top: auto; }
+.tc-price { font-size: 17px; }
+
+/* Thanh giỏ dính đáy */
+.ant-card.tc-cartbar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 25; width: min(760px, calc(100% - 32px)); box-shadow: var(--shadow-lg); }
+
+/* Menu trên ẩn từ 820px trở xuống: hiện lại nút Đặt lịch lấy đồ ở đầu trang */
+@media (max-width: 820px) { .tc .tc-book { display: inline-flex; } }
+
+/* Điện thoại: thẻ dịch vụ thành dòng; thanh giỏ nằm trên nút "Hỏi tiệm" và thanh tab đáy */
+@media (max-width: 760px) {
+  .tc-search { max-width: none; }
+  .tc-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .tc-tile > .ant-card-body { flex-direction: row; align-items: center; }
+  .tc-tile-view { flex: 1; min-width: 0; display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 12px; align-items: center; }
+  .tc-tile-view img { width: 56px; height: 56px; margin: 0; grid-row: span 3; }
+  .tc-tile-foot { flex-direction: column; align-items: flex-end; margin-top: 0; }
+  .tc-price { font-size: 15px; }
+  .ant-card.tc-cartbar { bottom: calc(132px + env(safe-area-inset-bottom)); }
+  .tc-cartbar .tc-hint { display: none; }
+}

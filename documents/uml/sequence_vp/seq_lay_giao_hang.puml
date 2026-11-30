@@ -1,0 +1,66 @@
+@startuml seq_lay_giao_hang
+!include _header.puml
+actor "Nhân viên\ngiao nhận" as U
+boundary "Shipper_GUI" as GUI
+control "DeliveryAssignmentController" as CTRL
+control "DeliveryAssignmentService" as SVC
+entity "DeliveryAssignmentRepository" as DAR
+entity "OrderRepository" as OR
+database "MariaDB" as DB
+
+== 1. Xem việc được phân công ==
+U -> GUI ++ : 1: Chọn "Việc giao nhận"
+GUI -> CTRL ++ : 1.1: GET /api/delivery-assignments/my-tasks
+CTRL -> SVC ++ : 1.1.1: findMyTasks(staffId)
+SVC -> DAR ++ : 1.1.2: findTasks(staffId, ...)
+DAR -> DB ++ : 1.1.3: SELECT delivery_assignment
+DB --> DAR -- : 1.1.4: các lượt
+DAR --> SVC -- : 1.1.5: List<DeliveryAssignment>
+SVC --> CTRL -- : 1.1.6: List<DeliveryAssignmentResponse>
+CTRL --> GUI -- : 1.2: danh sách lượt
+GUI --> U -- : 1.3: Hiển thị lượt lấy / giao
+
+== 2. Bắt đầu đi ==
+U -> GUI ++ : 2: Bấm "Bắt đầu đi"
+GUI -> CTRL ++ : 2.1: PUT /api/delivery-assignments/{id}/start
+CTRL -> SVC ++ : 2.1.1: startTrip(id, staffId)
+SVC -> DAR ++ : 2.1.2: findById(id)
+DAR -> DB ++ : 2.1.3: SELECT delivery_assignment
+DB --> DAR -- : 2.1.4: bản ghi
+DAR --> SVC -- : 2.1.5: DeliveryAssignment
+alt Không phải lượt của mình / đơn đã hủy
+  SVC --> CTRL : 2.1.6: IllegalArgumentException
+  CTRL --> GUI : 2.2: 400 "Đơn ... đã bị hủy"
+  GUI --> U : 2.3: Hiển thị lỗi
+else Hợp lệ
+  SVC -> OR ++ : 2.1.6: save(order) - DELIVERING
+  OR -> DB ++ : 2.1.7: UPDATE orders, delivery_assignment
+  DB --> OR -- : 2.1.8: OK
+  OR --> SVC -- : 2.1.9: Order
+  SVC --> CTRL : 2.1.10: "Bắt đầu chuyến thành công"
+  CTRL --> GUI : 2.2: 200 OK
+  GUI --> U : 2.3: Thẻ chuyển "Đang đi"
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+
+== 3. Báo kết quả lấy / giao ==
+U -> GUI ++ : 3: Bấm "Lấy thành công" / "Giao thành công"\nhoặc "Không gặp"
+GUI -> CTRL ++ : 3.1: PUT .../{id}/pickup-success\n| deliver-success | failed
+CTRL -> SVC ++ : 3.1.1: confirmPickup / confirmDeliver\n/ reportFailure
+SVC -> SVC : 3.1.2: cập nhật lượt và trạng thái đơn
+SVC -> OR ++ : 3.1.3: save(order)
+OR -> DB ++ : 3.1.4: UPDATE orders, delivery_assignment
+DB --> OR -- : 3.1.5: OK
+OR --> SVC -- : 3.1.6: Order
+SVC --> CTRL -- : 3.1.7: kết quả
+CTRL --> GUI -- : 3.2: 200 OK
+GUI --> U -- : 3.3: Thông báo, lượt sang tab "Lịch sử"
+note right of SVC
+  Lấy xong: đơn → PENDING_PAYMENT
+  Giao xong: đã thu tiền → COMPLETED,
+  chưa thu → SHIPPED
+  Không gặp: lượt → FAILED
+end note
+@enduml

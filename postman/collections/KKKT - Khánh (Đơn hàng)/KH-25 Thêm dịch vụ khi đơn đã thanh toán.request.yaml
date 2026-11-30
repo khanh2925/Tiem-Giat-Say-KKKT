@@ -11,6 +11,6 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test("Status 400", function () { pm.response.to.have.status(400); });
-      pm.test("Báo lỗi: PROCESSING", function () { pm.expect(pm.response.text()).to.include("PROCESSING"); });
+      pm.test("Báo lỗi: đơn đã qua tiếp nhận", function () { pm.expect(pm.response.text()).to.include("chỉ sửa dịch vụ được khi"); });
     language: text/javascript
 order: 25000

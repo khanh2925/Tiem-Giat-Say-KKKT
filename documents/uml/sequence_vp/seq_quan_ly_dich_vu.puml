@@ -1,0 +1,64 @@
+@startuml seq_quan_ly_dich_vu
+!include _header.puml
+actor "Quản lý" as U
+boundary "DichVu_GUI" as GUI
+control "ServiceController" as CTRL
+entity "ServiceRepository" as SR
+entity "ServiceCategoryRepository" as CR
+database "MariaDB" as DB
+
+== 1. Xem bảng dịch vụ ==
+U -> GUI ++ : 1: Chọn "Dịch vụ"
+GUI -> CTRL ++ : 1.1: GET /api/services?all=true
+CTRL -> SR ++ : 1.1.1: findAll()
+SR -> DB ++ : 1.1.2: SELECT service
+DB --> SR -- : 1.1.3: các bản ghi
+SR --> CTRL -- : 1.1.4: List<Service>
+CTRL --> GUI -- : 1.2: List<ServiceResponse>
+GUI --> U -- : 1.3: Hiển thị danh mục và bảng dịch vụ\n(cả dịch vụ tạm ngưng)
+
+== 2. Thêm / sửa dịch vụ ==
+U -> GUI ++ : 2: Nhập thông tin, bấm "Lưu"
+alt Thiếu tên / danh mục, giá <= 0
+  GUI --> U : 2.1: Báo "Nhập tên dịch vụ", "Chọn danh mục"\nhoặc "Giá phải lớn hơn 0"
+else Đủ thông tin
+  GUI -> CTRL ++ : 2.1: POST /api/services\nhoặc PUT /api/services/{id}
+  CTRL -> CTRL : 2.1.1: create(request) / update(id, request)\n-> applyRequest(s, request)
+  CTRL -> SR ++ : 2.1.2: findFirstByNameIgnoreCase(name)
+  SR -> DB ++ : 2.1.3: SELECT service
+  DB --> SR -- : 2.1.4: bản ghi / rỗng
+  SR --> CTRL -- : 2.1.5: Optional<Service>
+  CTRL -> CR ++ : 2.1.6: findById(categoryId)
+  CR -> DB ++ : 2.1.7: SELECT service_category
+  DB --> CR -- : 2.1.8: bản ghi / rỗng
+  CR --> CTRL -- : 2.1.9: Optional<ServiceCategory>
+  alt Trùng tên / không có loại dịch vụ / đơn vị sai
+    CTRL --> GUI : 2.2: 400 "Đã có dịch vụ tên ..."
+    GUI --> U : 2.3: Hiển thị lỗi, giữ hộp thoại
+  else Hợp lệ
+    CTRL -> SR ++ : 2.1.10: save(service)
+    SR -> DB ++ : 2.1.11: INSERT / UPDATE service
+    DB --> SR -- : 2.1.12: OK
+    SR --> CTRL -- : 2.1.13: Service
+    CTRL --> GUI : 2.2: 201 / 200 ServiceResponse
+    GUI --> U : 2.3: Báo "Đã thêm ..." / "Đã lưu",\ntải lại bảng dịch vụ
+  end
+  deactivate CTRL
+end
+deactivate GUI
+
+== 3. Tạm ngưng / dùng lại ==
+U -> GUI ++ : 3: Bấm "Tạm ngưng" / "Dùng lại", xác nhận
+GUI -> CTRL ++ : 3.1: PUT /api/services/{id}/toggle-active
+CTRL -> SR ++ : 3.1.1: findById(id)
+SR -> DB ++ : 3.1.2: SELECT service
+DB --> SR -- : 3.1.3: bản ghi
+SR --> CTRL -- : 3.1.4: Optional<Service>
+CTRL -> CTRL : 3.1.5: setIsActive(!isActive)
+CTRL -> SR ++ : 3.1.6: save(service)
+SR -> DB ++ : 3.1.7: UPDATE service
+DB --> SR -- : 3.1.8: OK
+SR --> CTRL -- : 3.1.9: Service
+CTRL --> GUI -- : 3.2: 200 ServiceResponse
+GUI --> U -- : 3.3: Tải lại bảng, dòng hiện\n"Tạm ngưng" / "Đang dùng"
+@enduml

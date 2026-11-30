@@ -1,0 +1,108 @@
+@startuml so_do_man_hinh
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam dpi 150
+skinparam shadowing false
+skinparam ArrowColor #333333
+skinparam ArrowFontSize 11
+skinparam rectangle {
+  BackgroundColor #EEF1F8
+  BorderColor #6B7A90
+  RoundCorner 12
+}
+skinparam package {
+  BorderColor #9DB4CF
+  FontStyle bold
+  FontSize 13
+}
+skinparam nodesep 25
+skinparam ranksep 45
+left to right direction
+title Sơ đồ màn hình - Website Tiệm giặt sấy KKKT
+
+package "Khách vãng lai / Khách hàng  (CustomerLayout)" #E8F2FC {
+  rectangle "**Trang chủ - Dịch vụ & bảng giá**\n/" as TC
+  rectangle "**Chi tiết dịch vụ**\n(hộp mở trên Trang chủ)" as CT
+  rectangle "**Tra cứu đơn**\n/tra-cuu-don" as TCD
+  rectangle "**Trợ lý AI**\n(khung chat góc phải)" as AI
+  rectangle "**Đăng nhập khách / Đăng ký**\n/khach/dang-nhap" as KDN
+  rectangle "**Giỏ dịch vụ**\n/gio-hang" as GH
+  rectangle "**Đặt lịch lấy đồ**\n/dat-lich" as DL
+  rectangle "**Đơn của tôi**\n/don-cua-toi" as DCT
+  rectangle "**Đánh giá đơn**\n/danh-gia" as DG
+  rectangle "**Hỗ trợ**\n/ho-tro" as KHT
+  rectangle "**Tài khoản**\n/tai-khoan" as TK
+}
+
+rectangle "**Đăng nhập nội bộ**\n/dang-nhap" as DN #FFF5E6
+
+package "Nhân viên quầy  (/employee)" #FFF5E6 {
+  rectangle "**Đơn hàng**\n/employee/don-hang" as DH
+  rectangle "**Chi tiết đơn**\n/employee/don-hang/:id" as CTD
+  rectangle "**Tạo đơn tại quầy**\n/employee/tao-don" as TD
+  rectangle "**Kiểm đồ hôm nay**\n/employee/hom-nay" as HN
+  rectangle "**Kiểm đồ**\n/employee/kiem-do/:id" as KD
+  rectangle "**Giao nhận - phân công**\n/employee/giao-nhan" as GN
+  rectangle "**Tra cứu**\n/employee/tra-cuu" as TRC
+  rectangle "**Hỗ trợ khách**\n/employee/ho-tro" as HT
+}
+
+package "Nhân viên giao nhận" #E9F5EC {
+  rectangle "**Việc giao nhận**\n/shipper\n(tab Lấy hàng, Giao hàng, Lịch sử)" as SP
+}
+
+package "Quản lý  (/admin)" #F6EEF9 {
+  rectangle "**Báo cáo**\n/admin/bao-cao" as BC
+  rectangle "**Dịch vụ & danh mục**\n/admin/dich-vu" as DV
+  rectangle "**Khuyến mãi**\n/admin/khuyen-mai" as KM
+  rectangle "**Phương thức thanh toán**\n/admin/thanh-toan" as TT
+  rectangle "**Giao nhận - khu vực, phí, buổi**\n/admin/giao-nhan" as AGN
+  rectangle "**Khách hàng**\n/admin/khach-hang" as KH
+  rectangle "**Đánh giá**\n/admin/danh-gia" as ADG
+  rectangle "**Nhân viên**\n/admin/nhan-vien" as NV
+  rectangle "**Tra cứu**\n/admin/tra-cuu" as ATR
+}
+
+' --- Khách ---
+TC --> CT : bấm thẻ dịch vụ
+TC --> TCD : menu
+TC --> AI : "Hỏi tiệm"
+TC --> KDN : việc cần đăng nhập
+KDN --> TC : đăng nhập xong
+TC --> GH : Thêm vào giỏ / biểu tượng giỏ
+GH --> DL : "Đặt lịch lấy đồ"
+DL --> DCT : "Theo dõi đơn"
+DCT --> DG : Đánh giá (đơn hoàn tất)
+DCT --> KHT : "Hỗ trợ"
+TC --> TK : menu tài khoản
+
+' --- Đăng nhập nội bộ theo vai ---
+KDN --> DN : "Bạn là nhân viên?"
+DN --> DH : vai STAFF
+DN --> SP : vai SHIPPER
+DN --> BC : vai ADMIN
+
+' --- Nhân viên quầy ---
+DH --> CTD : bấm một đơn
+DH --> TD : "Tạo đơn"
+CTD --> KD : "Kiểm đồ"
+TD --> KD : "Kiểm đồ ngay"
+TD --> CTD : "Xem chi tiết đơn"
+HN --> KD : "Bắt đầu kiểm đồ"
+TRC --> CTD : "Mở đơn"
+HT --> CTD : "Mở đơn"
+DH --> GN : menu
+DH --> HN : menu
+DH --> TRC : menu
+DH --> HT : menu
+
+' --- Quản lý: menu bên trái ---
+BC --> DV : menu
+BC --> KM : menu
+BC --> TT : menu
+BC --> AGN : menu
+BC --> KH : menu
+BC --> ADG : menu
+BC --> NV : menu
+BC --> ATR : menu
+@enduml

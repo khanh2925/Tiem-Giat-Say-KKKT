@@ -6,7 +6,7 @@ headers:
   Content-Type: application/json
 body:
   type: json
-  content: '{"customerId":1,"items":[{"serviceId":1,"quantity":0}]}'
+  content: '{"customerId":1,"isPickup":false,"isDelivery":false,"pickupDate":"{{ngayMai}}","pickupSessionId":1,"items":[{"serviceId":1,"quantity":0}]}'
 scripts:
   - type: afterResponse
     code: |-

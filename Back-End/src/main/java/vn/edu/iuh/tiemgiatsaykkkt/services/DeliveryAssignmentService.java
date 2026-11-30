@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CreateAssignmentRequest;
@@ -11,17 +12,21 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.*;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Collections;
+import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class DeliveryAssignmentService {
 
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
@@ -31,24 +36,9 @@ public class DeliveryAssignmentService {
     private final DeliverySessionRepository deliverySessionRepository;
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
-
-    public DeliveryAssignmentService(
-            DeliveryAssignmentRepository deliveryAssignmentRepository,
-            DeliveryImageRepository deliveryImageRepository,
-            OrderRepository orderRepository,
-            EmployeeRepository employeeRepository,
-            DeliverySessionRepository deliverySessionRepository,
-            DeliveryAreaRepository deliveryAreaRepository,
-            PaymentRepository paymentRepository
-    ) {
-        this.deliveryAssignmentRepository = deliveryAssignmentRepository;
-        this.deliveryImageRepository = deliveryImageRepository;
-        this.orderRepository = orderRepository;
-        this.employeeRepository = employeeRepository;
-        this.deliverySessionRepository = deliverySessionRepository;
-        this.deliveryAreaRepository = deliveryAreaRepository;
-        this.paymentRepository = paymentRepository;
-    }
+    private final PaymentMethodRepository paymentMethodRepository;
+    private final OrderDetailRepository orderDetailRepository;
+    private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
     public List<DeliveryAssignmentResponse> findMyTasks(Long staffId, LocalDate date, Long sessionId, String assignmentType, DeliveryStatus status) {
         List<DeliveryAssignment> list = deliveryAssignmentRepository.findTasks(staffId, date, sessionId, assignmentType, status);
@@ -61,248 +51,345 @@ public class DeliveryAssignmentService {
     }
 
     public DeliveryAssignmentResponse findById(Long id) {
-        DeliveryAssignment assignment = deliveryAssignmentRepository.findById(id).orElse(null);
-        if (assignment == null) {
-            return null;
-        }
-        return mapToResponse(assignment);
+        return deliveryAssignmentRepository.findById(id).map(this::mapToResponse).orElse(null);
     }
+
+    // ===================== THAO TÁC CỦA SHIPPER =====================
 
     @Transactional
     public DeliveryAssignmentResponse startTrip(Long id, Long staffId) {
-        DeliveryAssignment assignment = deliveryAssignmentRepository.findById(id).orElse(null);
-        if (assignment == null) {
-            return null;
+        DeliveryAssignment a = shipperTask(id, staffId);
+        requireStep(a, DeliveryStatus.ASSIGNED);
+        Order order = a.getOrder();
+
+        if (isReturn(a)) {
+            // Giao đồ: đồ phải đang nằm ở tiệm (giặt xong / vừa giao hụt) -> khách thấy "đang giao"
+            requireOrder(order, "Đơn " + code(order) + " chưa giặt xong hoặc không còn ở tiệm, chưa đi giao được",
+                    OrderStatus.READY_FOR_PICKUP, OrderStatus.FAILED);
+            order.setStatus(OrderStatus.DELIVERING);
+            orderRepository.save(order);
+        } else {
+            // Lấy đồ: đơn phải còn đang chờ ship tới lấy
+            requireOrder(order, "Đơn " + code(order) + " không còn chờ lấy đồ", OrderStatus.PENDING);
         }
 
-        if (staffId != null && assignment.getDeliveryStaff() != null && !assignment.getDeliveryStaff().getId().equals(staffId)) {
-            throw new IllegalArgumentException("Nhiệm vụ này thuộc về nhân viên khác, không được phép thao tác");
-        }
-
-        assignment.setDeliveryStatus(DeliveryStatus.DELIVERING);
-
-        // Nếu là chiều giao đồ (RETURN) và đơn hàng đang ở tiệm chờ giao -> chuyển đơn sang DELIVERING
-        if ("RETURN".equalsIgnoreCase(assignment.getAssignmentType())) {
-            Order order = assignment.getOrder();
-            if (order != null && (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.PROCESSING)) {
-                order.setStatus(OrderStatus.DELIVERING);
-                orderRepository.save(order);
-            }
-        }
-
-        assignment = deliveryAssignmentRepository.save(assignment);
-        DeliveryAssignmentResponse response = mapToResponse(assignment);
-        response.setMessage("Bắt đầu chuyến thành công");
-        return response;
+        a.setDeliveryStatus(DeliveryStatus.DELIVERING);
+        orderLog.log(order.getId(), "TRIP", "Shipper" + shipperName(a) + (isReturn(a) ? " bắt đầu đi giao" : " bắt đầu đi lấy đồ"));
+        return done(a, "Bắt đầu chuyến thành công");
     }
 
     @Transactional
     public DeliveryAssignmentResponse confirmPickup(Long id, Long staffId, PickupConfirmRequest request) {
-        DeliveryAssignment assignment = deliveryAssignmentRepository.findById(id).orElse(null);
-        if (assignment == null) {
-            return null;
-        }
+        DeliveryAssignment a = shipperTask(id, staffId);
+        if (isReturn(a)) throw new IllegalArgumentException("Đây là lượt giao đồ, hãy bấm \"Giao thành công\"");
+        requireStep(a, DeliveryStatus.DELIVERING);
+        Order order = a.getOrder();
+        requireOrder(order, "Đơn " + code(order) + " không còn chờ lấy đồ", OrderStatus.PENDING);
 
-        if (staffId != null && assignment.getDeliveryStaff() != null && !assignment.getDeliveryStaff().getId().equals(staffId)) {
-            throw new IllegalArgumentException("Nhiệm vụ này thuộc về nhân viên khác, không được phép thao tác");
-        }
+        // Đồ về tiệm -> PENDING_PAYMENT (chờ tiệm cân, kiểm đồ, chốt giá - mục 6.1, 6.2)
+        order.setReceivedDate(LocalDateTime.now());
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        String line = "Shipper lấy đồ thành công, đồ đã về tiệm";
+        if (request != null && request.getBagCount() != null) line += " (" + request.getBagCount() + " túi)";
+        orderLog.log(order.getId(), "PICKUP", line + noteOf(request), data("bagCount", request == null ? null : request.getBagCount(), request));
+        orderRepository.save(order);
 
-        assignment.setDeliveryStatus(DeliveryStatus.DELIVERED);
-        assignment.setDeliveredAt(LocalDateTime.now());
-
-        // Lưu ảnh nếu có
-        if (request != null && request.getImgUrl() != null && !request.getImgUrl().trim().isEmpty()) {
-            DeliveryImage image = new DeliveryImage();
-            image.setImgUrl(request.getImgUrl().trim());
-            image.setDeliveryAssignment(assignment);
-            deliveryImageRepository.save(image);
-        }
-
-        // Cập nhật trạng thái đơn hàng và ghi nhận số túi
-        Order order = assignment.getOrder();
-        if (order != null) {
-            order.setReceivedDate(LocalDateTime.now());
-            // Theo mục 6.1 và 6.2 NghiepVu_ChucNang.md: Ship lấy đồ về tiệm -> chuyển PENDING_PAYMENT (chờ tiệm cân, kiểm đồ, chốt giá)
-            order.setStatus(OrderStatus.PENDING_PAYMENT);
-
-            StringBuilder noteBuilder = new StringBuilder();
-            if (order.getNote() != null && !order.getNote().isEmpty()) {
-                noteBuilder.append(order.getNote()).append("\n");
-            }
-            noteBuilder.append("[Lấy hàng thành công lúc ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"))).append("]");
-            if (request != null && request.getBagCount() != null) {
-                noteBuilder.append(" - Số túi: ").append(request.getBagCount());
-            }
-            if (request != null && request.getNote() != null && !request.getNote().trim().isEmpty()) {
-                noteBuilder.append(" - Ghi chú: ").append(request.getNote().trim());
-            }
-            order.setNote(noteBuilder.toString());
-            orderRepository.save(order);
-        }
-
-        assignment = deliveryAssignmentRepository.save(assignment);
-        DeliveryAssignmentResponse response = mapToResponse(assignment);
-        response.setMessage("Xác nhận lấy đồ thành công");
-        return response;
+        saveImage(a, request != null ? request.getImgUrl() : null);
+        a.setDeliveryStatus(DeliveryStatus.DELIVERED);
+        a.setDeliveredAt(LocalDateTime.now());
+        return done(a, "Xác nhận lấy đồ thành công");
     }
 
     @Transactional
     public DeliveryAssignmentResponse confirmDeliver(Long id, Long staffId, DeliverConfirmRequest request) {
-        DeliveryAssignment assignment = deliveryAssignmentRepository.findById(id).orElse(null);
-        if (assignment == null) {
-            return null;
-        }
+        DeliveryAssignment a = shipperTask(id, staffId);
+        if (!isReturn(a)) throw new IllegalArgumentException("Đây là lượt lấy đồ, hãy bấm \"Lấy thành công\"");
+        requireStep(a, DeliveryStatus.DELIVERING);
+        Order order = a.getOrder();
+        requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
 
-        if (staffId != null && assignment.getDeliveryStaff() != null && !assignment.getDeliveryStaff().getId().equals(staffId)) {
-            throw new IllegalArgumentException("Nhiệm vụ này thuộc về nhân viên khác, không được phép thao tác");
-        }
+        // Đã thu tiền trước đó, hoặc ship xác nhận khách vừa chuyển khoản -> hoàn tất; chưa thì SHIPPED (R9)
+        Payment payment = paymentRepository.findByOrderId(order.getId());
+        boolean paidBefore = payment != null && payment.getStatus() == PaymentStatus.SUCCESS;
+        boolean paidNow = !paidBefore && request != null && Boolean.TRUE.equals(request.getIsPaymentConfirmed());
+        if (paidNow) savePayment(order, payment);
+        order.setStatus(paidBefore || paidNow ? OrderStatus.COMPLETED : OrderStatus.SHIPPED);
+        order.setReturnedDate(LocalDateTime.now());
 
-        assignment.setDeliveryStatus(DeliveryStatus.DELIVERED);
-        assignment.setDeliveredAt(LocalDateTime.now());
+        String line = "Giao hàng thành công" + (paidNow ? ", khách đã chuyển khoản, đơn hoàn tất"
+                : paidBefore ? ", đơn hoàn tất" : ", chưa thu tiền");
+        orderLog.log(order.getId(), "DELIVER", line + noteOf(request), data("paid", paidBefore || paidNow, request));
+        orderRepository.save(order);
 
-        // Lưu ảnh chụp nếu có
-        if (request != null && request.getImgUrl() != null && !request.getImgUrl().trim().isEmpty()) {
-            DeliveryImage image = new DeliveryImage();
-            image.setImgUrl(request.getImgUrl().trim());
-            image.setDeliveryAssignment(assignment);
-            deliveryImageRepository.save(image);
-        }
-
-        // Cập nhật đơn hàng
-        Order order = assignment.getOrder();
-        if (order != null) {
-            order.setReturnedDate(LocalDateTime.now());
-            order.setStatus(OrderStatus.COMPLETED);
-
-            // Xác nhận chuyển khoản thanh toán
-            if (request != null && Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {
-                Payment payment = paymentRepository.findByOrderId(order.getId());
-                if (payment != null) {
-                    payment.setStatus(PaymentStatus.SUCCESS);
-                    payment.setPaymentDate(LocalDateTime.now());
-                    if (payment.getTransactionId() == null || payment.getTransactionId().isEmpty()) {
-                        payment.setTransactionId("BANK_TRANSFER_" + System.currentTimeMillis());
-                    }
-                    paymentRepository.save(payment);
-                }
-            }
-
-            StringBuilder noteBuilder = new StringBuilder();
-            if (order.getNote() != null && !order.getNote().isEmpty()) {
-                noteBuilder.append(order.getNote()).append("\n");
-            }
-            noteBuilder.append("[Giao hàng thành công lúc ").append(LocalDateTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"))).append("]");
-            if (request != null && Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {
-                noteBuilder.append(" - Đã xác nhận khách chuyển khoản vào tài khoản tiệm");
-            }
-            if (request != null && request.getNote() != null && !request.getNote().trim().isEmpty()) {
-                noteBuilder.append(" - Ghi chú: ").append(request.getNote().trim());
-            }
-            order.setNote(noteBuilder.toString());
-            orderRepository.save(order);
-        }
-
-        assignment = deliveryAssignmentRepository.save(assignment);
-        DeliveryAssignmentResponse response = mapToResponse(assignment);
-        response.setMessage("Xác nhận giao hàng thành công");
-        return response;
+        saveImage(a, request != null ? request.getImgUrl() : null);
+        a.setDeliveryStatus(DeliveryStatus.DELIVERED);
+        a.setDeliveredAt(LocalDateTime.now());
+        return done(a, "Xác nhận giao hàng thành công");
     }
 
     @Transactional
     public DeliveryAssignmentResponse reportFailure(Long id, Long staffId, DeliveryFailRequest request) {
-        DeliveryAssignment assignment = deliveryAssignmentRepository.findById(id).orElse(null);
-        if (assignment == null) {
-            return null;
-        }
-
-        if (staffId != null && assignment.getDeliveryStaff() != null && !assignment.getDeliveryStaff().getId().equals(staffId)) {
-            throw new IllegalArgumentException("Nhiệm vụ này thuộc về nhân viên khác, không được phép thao tác");
-        }
-
-        assignment.setDeliveryStatus(DeliveryStatus.FAILED);
-        Order order = assignment.getOrder();
-        String reason = (request != null && request.getReason() != null && !request.getReason().trim().isEmpty()) 
+        DeliveryAssignment a = shipperTask(id, staffId);
+        requireStep(a, DeliveryStatus.DELIVERING);
+        Order order = a.getOrder();
+        String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
                 ? request.getReason().trim() : "Khách không liên lạc được";
+        String extra = request != null ? noteOf(request.getNote()) : "";
+        java.util.Map<String, Object> info = data("reason", reason, null);
 
-        if (order != null) {
-            if ("RETURN".equalsIgnoreCase(assignment.getAssignmentType())) {
-                // Đếm số lần giao thất bại
-                long failCount = deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(order.getId(), "RETURN", DeliveryStatus.FAILED) + 1;
-                if (request != null && request.getAttemptCount() != null && request.getAttemptCount() > 0) {
-                    failCount = request.getAttemptCount();
-                }
-
-                StringBuilder noteBuilder = new StringBuilder();
-                if (order.getNote() != null && !order.getNote().isEmpty()) {
-                    noteBuilder.append(order.getNote()).append("\n");
-                }
-
-                if (failCount >= 2) {
-                    // Quy tắc giao hụt 2 lần -> hủy giao tận nhà, khách tự đến quầy lấy
-                    order.setStatus(OrderStatus.READY_FOR_PICKUP);
-                    order.setReceiverStreet(null);
-                    noteBuilder.append("[Giao hụt lần 2: ").append(reason)
-                            .append(" -> Tự động huỷ giao tận nhà, chuyển đơn sang KHÁCH TỰ ĐẾN QUẦY LẤY]");
-                } else {
-                    // Giao hụt lần 1 -> giữ đơn chờ hẹn ca sau
-                    noteBuilder.append("[Giao hụt lần 1: ").append(reason)
-                            .append(" -> Mang đồ về tiệm cất, chờ hẹn lại ca sau]");
-                }
-                order.setNote(noteBuilder.toString());
-                orderRepository.save(order);
+        if (isReturn(a)) {
+            requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
+            // Đếm các lần hụt TRƯỚC khi đánh dấu lượt này (nếu gán FAILED trước, Hibernate flush sẽ đếm luôn lượt hiện tại)
+            long failCount = failedReturns(order) + 1;
+            if (failCount >= 2) {
+                // R11: hụt lần 2 -> thôi giao tận nhà, đồ để ở tiệm, khách tự tới quầy lấy
+                order.setStatus(OrderStatus.READY_FOR_PICKUP);
+                order.setReceiverStreet(null);
+                order.setIsDelivery(false);
+                orderLog.log(order.getId(), "FAIL", "Giao hụt lần 2: " + reason + extra + ". Thôi giao tận nhà, khách tự tới quầy lấy", with(info, "attempt", 2));
             } else {
-                // Chiều lấy đồ (PICKUP) thất bại
-                StringBuilder noteBuilder = new StringBuilder();
-                if (order.getNote() != null && !order.getNote().isEmpty()) {
-                    noteBuilder.append(order.getNote()).append("\n");
-                }
-                noteBuilder.append("[Lấy đồ thất bại: ").append(reason).append(" -> Chờ tiệm liên hệ lại hẹn ca khác]");
-                order.setNote(noteBuilder.toString());
-                orderRepository.save(order);
+                // Hụt lần 1: mang đồ về tiệm, giữ địa chỉ để hẹn giao lại
+                order.setStatus(OrderStatus.FAILED);
+                orderLog.log(order.getId(), "FAIL", "Giao hụt lần 1: " + reason + extra + ". Đồ mang về tiệm, chờ hẹn giao lại", with(info, "attempt", 1));
+            }
+        } else {
+            // Lấy đồ thất bại: đơn vẫn chờ lấy, quay lại danh sách chưa phân công
+            requireOrder(order, "Đơn " + code(order) + " không còn chờ lấy đồ", OrderStatus.PENDING);
+            if (failedPickups(order) + 1 >= 2) {
+                // R16: lấy hụt lần 2 -> tiệm hủy đơn (đồ vẫn ở nhà khách, chưa thu tiền), khách đặt lại khi tiện
+                order.setStatus(OrderStatus.CANCELLED);
+                orderLog.log(order.getId(), "FAIL", "Lấy đồ hụt lần 2: " + reason + extra + ". Tiệm hủy đơn, khách đặt lại khi tiện", with(info, "attempt", 2));
+            } else {
+                orderLog.log(order.getId(), "FAIL", "Lấy đồ hụt lần 1: " + reason + extra + ". Chờ tiệm hẹn ca khác", with(info, "attempt", 1));
             }
         }
+        orderRepository.save(order);
 
-        assignment = deliveryAssignmentRepository.save(assignment);
-        DeliveryAssignmentResponse response = mapToResponse(assignment);
-        response.setMessage("Báo cáo giao nhận không thành công đã được ghi nhận");
-        return response;
+        a.setDeliveryStatus(DeliveryStatus.FAILED);
+        return done(a, "Báo cáo giao nhận không thành công đã được ghi nhận");
     }
+
+    // ===================== PHÂN CÔNG (QUẢN LÝ) =====================
 
     @Transactional
     public DeliveryAssignmentResponse createAssignment(CreateAssignmentRequest request) {
         if (request == null || request.getOrderId() == null) {
-            throw new IllegalArgumentException("Thông tin đơn hàng không được để trống");
+            throw new IllegalArgumentException("Chưa chọn đơn hàng");
         }
-
+        String type = request.getAssignmentType() == null ? "" : request.getAssignmentType().trim().toUpperCase();
+        if (!type.equals("PICKUP") && !type.equals("RETURN")) {
+            throw new IllegalArgumentException("Loại lượt chỉ được là PICKUP (lấy đồ) hoặc RETURN (giao đồ)");
+        }
         Order order = orderRepository.findById(request.getOrderId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng với id: " + request.getOrderId()));
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng #" + request.getOrderId()));
+        OrderStatus st = order.getStatus();
 
-        DeliveryAssignment assignment = new DeliveryAssignment();
-        assignment.setOrder(order);
-        assignment.setAssignmentType(request.getAssignmentType() != null ? request.getAssignmentType().toUpperCase() : "RETURN");
-        assignment.setDeliveryStatus(DeliveryStatus.ASSIGNED);
-        assignment.setExpectedDeliveryDate(request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : LocalDate.now());
-
-        if (request.getDeliveryStaffId() != null) {
-            Employee staff = employeeRepository.findById(request.getDeliveryStaffId()).orElse(null);
-            assignment.setDeliveryStaff(staff);
+        // Đơn đã kết thúc thì không cần giao nhận nữa
+        if (st == OrderStatus.COMPLETED || st == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn " + code(order) + " đã hoàn tất hoặc đã hủy, không phân công được");
+        }
+        // Mỗi đơn chỉ có 1 lượt cùng loại đang mở
+        if (deliveryAssignmentRepository.existsByOrderIdAndAssignmentTypeAndDeliveryStatusIn(order.getId(), type, OPEN)) {
+            throw new IllegalArgumentException("Đơn " + code(order) + " đã có lượt " + (type.equals("PICKUP") ? "lấy" : "giao") + " đang chờ làm");
         }
 
-        if (request.getDeliverySessionId() != null) {
-            DeliverySession session = deliverySessionRepository.findById(request.getDeliverySessionId()).orElse(null);
-            assignment.setDeliverySession(session);
+        if (type.equals("PICKUP")) {
+            // Lấy đồ: chỉ đơn hẹn lấy tận nhà, đang chờ lấy
+            if (!Boolean.TRUE.equals(order.getIsPickup()) || st != OrderStatus.PENDING) {
+                throw new IllegalArgumentException("Chỉ phân lượt lấy đồ cho đơn hẹn lấy tận nhà đang chờ lấy");
+            }
+        } else {
+            // Giao đồ: đồ phải giặt xong (hoặc vừa giao hụt), còn giao tận nhà và chưa hụt 2 lần (R11)
+            if (st != OrderStatus.READY_FOR_PICKUP && st != OrderStatus.FAILED) {
+                throw new IllegalArgumentException("Chỉ phân lượt giao cho đơn đã giặt xong hoặc vừa giao hụt");
+            }
+            if (failedReturns(order) >= 2) {
+                throw new IllegalArgumentException("Đơn " + code(order) + " đã giao hụt 2 lần, khách tự tới quầy lấy");
+            }
+            if (!order.homeDelivery() || order.getReceiverStreet() == null || order.getReceiverStreet().isBlank()) {
+                throw new IllegalArgumentException("Đơn " + code(order) + " không có địa chỉ giao tận nhà, khách tự tới quầy lấy");
+            }
         }
 
-        if (request.getDeliveryAreaId() != null) {
-            DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId()).orElse(null);
-            assignment.setDeliveryArea(area);
-        } else if (order.getDeliveryArea() != null) {
-            assignment.setDeliveryArea(order.getDeliveryArea());
+        // Ngày hẹn: mặc định hôm nay, không được ở quá khứ
+        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : LocalDate.now();
+        if (day.isBefore(LocalDate.now())) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        DeliverySession session = activeSession(request.getDeliverySessionId());
+        // Buổi đã kết thúc trong hôm nay thì shipper không đi kịp
+        if (day.equals(LocalDate.now()) && !session.getEndTime().isAfter(LocalTime.now())) {
+            throw new IllegalArgumentException("Buổi " + session.getName() + " hôm nay đã qua, chọn buổi hoặc ngày khác");
         }
+        reschedule(order, type.equals("PICKUP"), day, session, Boolean.TRUE.equals(request.getConfirmedWithCustomer()));
 
-        assignment = deliveryAssignmentRepository.save(assignment);
-        return mapToResponse(assignment);
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setOrder(order);
+        a.setAssignmentType(type);
+        a.setDeliveryStatus(DeliveryStatus.ASSIGNED);
+        a.setExpectedDeliveryDate(day);
+        a.setDeliveryStaff(activeShipper(request.getDeliveryStaffId()));
+        a.setDeliverySession(session);
+        a.setDeliveryArea(request.getDeliveryAreaId() == null ? order.getDeliveryArea()
+                : deliveryAreaRepository.findById(request.getDeliveryAreaId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khu vực giao #" + request.getDeliveryAreaId())));
+
+        // Phân giao lại sau lần hụt 1: đơn trở về "chờ giao"
+        if (st == OrderStatus.FAILED) {
+            order.setStatus(OrderStatus.READY_FOR_PICKUP);
+            orderRepository.save(order);
+        }
+        orderLog.log(order.getId(), "ASSIGN", "Phân công shipper" + shipperName(a) + (type.equals("PICKUP") ? " lấy đồ" : " giao đồ")
+                + " ngày " + day.format(DateTimeFormatter.ofPattern("dd/MM")) + ", buổi " + a.getDeliverySession().getName(),
+                java.util.Map.of("type", type, "date", day.toString(), "session", a.getDeliverySession().getName()));
+        return mapToResponse(deliveryAssignmentRepository.save(a));
     }
+
+    // ===================== HÀM PHỤ =====================
+
+    private static final List<DeliveryStatus> OPEN = List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING);
+
+    // Lượt shipper thao tác: phải tồn tại, gắn với đơn và đúng người được phân
+    private DeliveryAssignment shipperTask(Long id, Long staffId) {
+        DeliveryAssignment a = deliveryAssignmentRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt giao nhận #" + id));
+        if (staffId != null && (a.getDeliveryStaff() == null || !a.getDeliveryStaff().getId().equals(staffId))) {
+            throw new IllegalArgumentException("Lượt này không phải của bạn, không được thao tác");
+        }
+        if (a.getOrder() == null) throw new IllegalArgumentException("Lượt này không gắn với đơn nào");
+        if (a.getOrder().getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn " + code(a.getOrder()) + " đã bị hủy, không cần lấy/giao nữa");
+        }
+        return a;
+    }
+
+    // Lượt phải đúng bước: chưa đi thì chỉ "Bắt đầu", đang đi mới báo xong / không gặp; đã kết thúc thì thôi
+    private void requireStep(DeliveryAssignment a, DeliveryStatus expected) {
+        DeliveryStatus s = a.getDeliveryStatus();
+        if (s == DeliveryStatus.DELIVERED || s == DeliveryStatus.FAILED) {
+            throw new IllegalArgumentException("Lượt này đã kết thúc, không thao tác được nữa");
+        }
+        if (s != expected) {
+            throw new IllegalArgumentException(expected == DeliveryStatus.ASSIGNED ? "Lượt này đã bắt đầu rồi" : "Hãy bấm \"Bắt đầu đi\" trước");
+        }
+    }
+
+    // Đơn phải ở một trong các trạng thái cho phép
+    private void requireOrder(Order order, String message, OrderStatus... allowed) {
+        if (!Arrays.asList(allowed).contains(order.getStatus())) throw new IllegalArgumentException(message);
+    }
+
+    // Người nhận việc phải là shipper đang đi làm
+    private Employee activeShipper(Long id) {
+        if (id == null) throw new IllegalArgumentException("Chưa chọn shipper");
+        Employee e = employeeRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy nhân viên #" + id));
+        if (e.getRole() == null || !"SHIPPER".equalsIgnoreCase(e.getRole().getName())) {
+            throw new IllegalArgumentException(e.getName() + " không phải shipper");
+        }
+        if (!Boolean.TRUE.equals(e.getActive()) || e.getWorkStatus() == WorkStatus.INACTIVE) {
+            throw new IllegalArgumentException(e.getName() + " đã nghỉ làm, không phân việc được");
+        }
+        return e;
+    }
+
+    // Lượt đi khác lịch khách hẹn (đổi sớm hay muộn đều được) thì nhân viên phải xác nhận với khách trước.
+    // Xác nhận rồi thì cập nhật lịch hẹn của đơn để khách và chatbot thấy giờ mới, và ghi nhật ký
+    private void reschedule(Order order, boolean pickup, LocalDate day, DeliverySession session, boolean confirmed) {
+        LocalDate wantDay = pickup ? order.getPickupDate() : order.getReturnDate();
+        DeliverySession wantSession = pickup ? order.getPickupSession() : order.getReturnSession();
+        if (wantDay == null || wantSession == null) return;   // khách chưa hẹn giờ: đi buổi nào cũng được
+        if (wantDay.equals(day) && wantSession.getId().equals(session.getId())) return;
+
+        String from = slot(wantSession, wantDay), to = slot(session, day);
+        if (!confirmed) {
+            throw new IllegalArgumentException("Đơn " + code(order) + ": khách hẹn " + from + " nhưng lượt đi " + to
+                    + ". Hãy xác nhận với khách trước khi phân công");
+        }
+        if (pickup) { order.setPickupDate(day); order.setPickupSession(session); }
+        else { order.setReturnDate(day); order.setReturnSession(session); }
+        orderRepository.save(order);
+        orderLog.log(order.getId(), "RESCHEDULE", "Đổi lịch " + (pickup ? "lấy đồ" : "giao đồ") + " từ " + from + " sang " + to
+                + " (đã xác nhận với khách)", java.util.Map.of("from", from, "to", to));
+    }
+
+    private String slot(DeliverySession s, LocalDate d) {
+        return s.getName() + " " + d.format(DateTimeFormatter.ofPattern("dd/MM"));
+    }
+
+    // Buổi giao phải tồn tại và đang dùng
+    private DeliverySession activeSession(Long id) {
+        if (id == null) throw new IllegalArgumentException("Chưa chọn buổi giao");
+        DeliverySession s = deliverySessionRepository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy buổi giao #" + id));
+        if (!Boolean.TRUE.equals(s.getIsActive())) throw new IllegalArgumentException("Buổi " + s.getName() + " đang tạm ngưng");
+        return s;
+    }
+
+    // Ghi nhận khách chuyển khoản khi ship giao đồ
+    private void savePayment(Order order, Payment payment) {
+        if (payment == null) {
+            payment = new Payment();
+            payment.setOrder(order);
+            payment.setPaymentMethod(paymentMethodRepository.findAll().stream()
+                    .filter(m -> m.getName() != null && (m.getName().toLowerCase().contains("chuyển khoản") || m.getName().toLowerCase().contains("ngân hàng")))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Chưa có phương thức thanh toán chuyển khoản, báo quản lý thêm")));
+        }
+        payment.setAmount(order.getTotalPrice() != null ? order.getTotalPrice() : 0.0);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        payment.setPaymentDate(LocalDateTime.now());
+        if (payment.getTransactionId() == null || payment.getTransactionId().isEmpty()) {
+            payment.setTransactionId("BANK_TRANSFER_" + System.currentTimeMillis());
+        }
+        paymentRepository.save(payment);
+    }
+
+    private void saveImage(DeliveryAssignment a, String url) {
+        if (url == null || url.isBlank()) return;
+        DeliveryImage image = new DeliveryImage();
+        image.setImgUrl(url.trim());
+        image.setDeliveryAssignment(a);
+        deliveryImageRepository.save(image);
+    }
+
+    private DeliveryAssignmentResponse done(DeliveryAssignment a, String message) {
+        DeliveryAssignmentResponse res = mapToResponse(deliveryAssignmentRepository.save(a));
+        res.setMessage(message);
+        return res;
+    }
+
+    private long failedPickups(Order order) {
+        return deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(order.getId(), "PICKUP", DeliveryStatus.FAILED);
+    }
+
+    private long failedReturns(Order order) {
+        return deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(order.getId(), "RETURN", DeliveryStatus.FAILED);
+    }
+
+    private boolean isReturn(DeliveryAssignment a) { return "RETURN".equalsIgnoreCase(a.getAssignmentType()); }
+
+    // Ghi chú shipper nhập kèm thao tác -> nối vào câu nhật ký
+    private String noteOf(String note) { return note == null || note.isBlank() ? "" : ". Ghi chú: " + note.trim(); }
+    private String noteOf(Object request) {
+        String n = request instanceof PickupConfirmRequest p ? p.getNote() : request instanceof DeliverConfirmRequest d ? d.getNote() : null;
+        return noteOf(n);
+    }
+    private String shipperName(DeliveryAssignment a) {
+        return a.getDeliveryStaff() == null ? "" : " " + a.getDeliveryStaff().getName();
+    }
+    // Trường riêng của dòng nhật ký (bỏ qua giá trị null vì Map.of không nhận null)
+    private java.util.Map<String, Object> data(String key, Object value, Object request) {
+        java.util.Map<String, Object> m = new java.util.HashMap<>();
+        if (value != null) m.put(key, value);
+        String n = request instanceof PickupConfirmRequest p ? p.getNote() : request instanceof DeliverConfirmRequest d ? d.getNote() : null;
+        if (n != null && !n.isBlank()) m.put("note", n.trim());
+        return m;
+    }
+    private java.util.Map<String, Object> with(java.util.Map<String, Object> m, String key, Object value) {
+        java.util.Map<String, Object> c = new java.util.HashMap<>(m); c.put(key, value); return c;
+    }
+
+
+    private String code(Order o) { return String.format("DH-%04d", o.getId()); }
 
     private DeliveryAssignmentResponse mapToResponse(DeliveryAssignment da) {
         DeliveryAssignmentResponse res = new DeliveryAssignmentResponse();
@@ -318,6 +405,11 @@ public class DeliveryAssignmentService {
             res.setOrderStatus(o.getStatus());
             res.setTotalPrice(o.getTotalPrice());
             res.setOrderNote(o.getNote());
+            // Đồ trong đơn, vd "Giặt sấy thường × 7 KG": shipper biết trước mình đi lấy/giao những gì
+            res.setItems(orderDetailRepository.findByOrderId(o.getId()).stream()
+                    .map(d -> d.getService().getName() + " × " + new java.text.DecimalFormat("0.#").format(d.getQuantity())
+                            + ("KG".equals(d.getService().getUnit()) ? " kg" : " món"))
+                    .collect(Collectors.toList()));
             res.setReceiverName(o.getReceiverName());
             res.setReceiverPhone(o.getReceiverPhone());
 

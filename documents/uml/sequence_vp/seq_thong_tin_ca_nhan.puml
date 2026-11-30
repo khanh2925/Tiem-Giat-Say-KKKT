@@ -1,0 +1,98 @@
+@startuml seq_thong_tin_ca_nhan
+!include _header.puml
+actor "Khách hàng" as U
+boundary "TaiKhoan_GUI" as GUI
+control "ProfileController" as PC
+control "CustomerController" as CC
+control "AccountService" as AS
+control "CustomerService" as CS
+entity "UserRepository" as UR
+entity "AddressRepository" as AR
+database "MariaDB" as DB
+
+== 1. Xem tài khoản ==
+U -> GUI ++ : 1: Chọn "Tài khoản"
+GUI -> PC ++ : 1.1: GET /api/users/{id}
+PC -> AS ++ : 1.1.1: findById(id)
+AS -> UR ++ : 1.1.2: findById(id)
+UR -> DB ++ : 1.1.3: SELECT user
+DB --> UR -- : 1.1.4: bản ghi
+UR --> AS -- : 1.1.5: User
+AS --> PC -- : 1.1.6: AccountResponse
+PC --> GUI -- : 1.2: thông tin cá nhân
+GUI -> CC ++ : 1.3: GET /api/customers/{id}/addresses
+CC -> CS ++ : 1.3.1: addresses(customerId)
+CS -> AR ++ : 1.3.2: findByCustomerId(customerId)
+AR -> DB ++ : 1.3.3: SELECT address
+DB --> AR -- : 1.3.4: các bản ghi
+AR --> CS -- : 1.3.5: List<Address>
+CS --> CC -- : 1.3.6: List<AddressResponse>
+CC --> GUI -- : 1.4: sổ địa chỉ
+GUI --> U -- : 1.5: Hiển thị Thông tin cá nhân,\nSổ địa chỉ, Đổi mật khẩu
+
+== 2. Sửa thông tin / đổi mật khẩu ==
+U -> GUI ++ : 2: Sửa họ tên, SĐT, ngày sinh bấm "Lưu"\n(hoặc nhập mật khẩu hiện tại, mật khẩu mới,\nbấm "Đổi mật khẩu")
+alt Ô nhập sai (form)
+  GUI --> U : 2.1: Báo dưới ô, vd "Hai ô mật khẩu mới chưa khớp."
+else Hợp lệ
+  GUI -> PC ++ : 2.1: PUT /api/users/{id}/profile\n{name, phoneNumber, dateOfBirth}\nhoặc {oldPassword, password}
+  PC -> AS ++ : 2.1.1: updateProfile(id, request, self)\n(tự đổi mật khẩu thì bắt buộc mật khẩu cũ)
+  AS -> UR ++ : 2.1.2: existsByPhoneNumberAndIdNot(phone, id)
+  UR -> DB ++ : 2.1.3: SELECT user
+  DB --> UR -- : 2.1.4: có / không
+  UR --> AS -- : 2.1.5: true / false
+  alt SĐT đã dùng / sai dạng, mật khẩu cũ sai / thiếu, mật khẩu < 6 ký tự
+    AS --> PC : 2.1.6: IllegalArgumentException
+    PC --> GUI : 2.2: 400 "Số điện thoại đã được sử dụng"\n/ "Mật khẩu cũ không đúng"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    AS -> UR ++ : 2.1.6: save(user)
+    UR -> DB ++ : 2.1.7: UPDATE user (mật khẩu băm BCrypt)
+    DB --> UR -- : 2.1.8: OK
+    UR --> AS -- : 2.1.9: User
+    AS --> PC : 2.1.10: AccountResponse
+    PC --> GUI : 2.2: 200 OK
+    GUI --> U : 2.3: Báo "Đã lưu thông tin cá nhân."\nhoặc "Đã đổi mật khẩu. ..."
+  end
+  deactivate AS
+  deactivate PC
+end
+deactivate GUI
+
+== 3. Thêm / xóa địa chỉ ==
+U -> GUI ++ : 3: Bấm "Thêm", chọn khu vực, nhập số nhà, bấm "Lưu"
+GUI -> CC ++ : 3.1: POST /api/customers/{id}/addresses\n{address, deliveryAreaId, isDefault}
+CC -> CS ++ : 3.1.1: addAddress(customerId, request)
+CS -> CS : 3.1.2: kiểm tra địa chỉ, khu vực đang phục vụ
+alt Khu vực tạm ngưng / thiếu địa chỉ
+  CS --> CC : 3.1.3: IllegalArgumentException
+  CC --> GUI : 3.2: 400 "Khu vực ... đang tạm ngưng phục vụ"
+  GUI --> U : 3.3: Hiển thị lỗi
+else Hợp lệ
+  opt Đặt làm mặc định
+    CS -> AR ++ : 3.1.3: save(address cũ, isDefault = false)
+    AR -> DB ++ : 3.1.4: UPDATE address
+    DB --> AR -- : 3.1.5: OK
+    AR --> CS -- : 3.1.6: Address
+  end
+  CS -> AR ++ : 3.1.7: save(address)
+  AR -> DB ++ : 3.1.8: INSERT address
+  DB --> AR -- : 3.1.9: OK
+  AR --> CS -- : 3.1.10: Address
+  CS --> CC : 3.1.11: AddressResponse
+  CC --> GUI : 3.2: 201 Created
+  GUI --> U : 3.3: Báo "Đã thêm địa chỉ.", tải lại sổ
+end
+deactivate CS
+deactivate CC
+U -> GUI : 4: Bấm xóa địa chỉ, chọn "Xóa"
+GUI -> CC ++ : 4.1: DELETE /api/customers/{id}/addresses/{addressId}
+CC -> CS ++ : 4.1.1: deleteAddress(customerId, addressId)
+CS -> AR ++ : 4.1.2: findByIdAndCustomerId(...), delete(address)
+AR -> DB ++ : 4.1.3: DELETE address
+DB --> AR -- : 4.1.4: OK
+AR --> CS -- : 4.1.5: xong
+CS --> CC -- : 4.1.6: true
+CC --> GUI -- : 4.2: 204 No Content
+GUI --> U -- : 4.3: Báo "Đã xóa địa chỉ."
+@enduml

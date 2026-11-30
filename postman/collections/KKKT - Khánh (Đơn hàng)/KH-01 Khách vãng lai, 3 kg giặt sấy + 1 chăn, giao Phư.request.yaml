@@ -7,7 +7,7 @@ headers:
   Content-Type: application/json
 body:
   type: json
-  content: '{"customerName":"Khách lẻ","customerPhone":"0909123456","receivingStaffId":3,"deliveryAreaId":1,"receiverName":"Khách lẻ","receiverPhone":"0909123456","receiverStreet":"12 Nguyễn Văn Lượng","items":[{"serviceId":1,"quantity":3,"itemCondition":"Áo trắng có vết ố"},{"serviceId":2,"quantity":1}]}'
+  content: '{"customerName":"Khách lẻ","customerPhone":"0909123456","receivingStaffId":3,"deliveryAreaId":1,"receiverName":"Khách lẻ","receiverPhone":"0909123456","receiverStreet":"12 Nguyễn Văn Lượng","isDelivery":true,"returnDate":"{{ngayKia}}","returnSessionId":1,"items":[{"serviceId":1,"quantity":3,"itemCondition":"Áo trắng có vết ố"},{"serviceId":2,"quantity":1}]}'
 scripts:
   - type: afterResponse
     code: |-

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
@@ -8,13 +9,10 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliverySessionRepository;
 import java.util.List;
 
 @Service
+@RequiredArgsConstructor
 public class DeliverySessionService {
 
     private final DeliverySessionRepository repository;
-
-    public DeliverySessionService(DeliverySessionRepository repository) {
-        this.repository = repository;
-    }
 
     public List<DeliverySession> findAll() {
         return repository.findAll();

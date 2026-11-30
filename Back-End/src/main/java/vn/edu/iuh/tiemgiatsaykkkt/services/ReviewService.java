@@ -1,0 +1,142 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Review;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.ReviewRepository;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+
+// Đánh giá đơn hàng: khách chỉ đánh giá đơn đã hoàn thành của chính mình, mỗi đơn 1 lần
+@Service
+@RequiredArgsConstructor
+public class ReviewService {
+
+    private final ReviewRepository reviewRepository;
+    private final OrderRepository orderRepository;
+    private final CustomerRepository customerRepository;
+
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> findAll() {
+        return toResponseList(reviewRepository.findAllByOrderByCreatedAtDesc());
+    }
+
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> findByCustomer(Long customerId) {
+        return toResponseList(reviewRepository.findByCustomerIdOrderByCreatedAtDesc(customerId));
+    }
+
+    // Đánh giá công khai theo dịch vụ: ẩn SĐT của khách
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> findByService(Long serviceId) {
+        // Trang công khai: bỏ đánh giá đã bị ẩn
+        List<ReviewResponse> list = toResponseList(reviewRepository.findByServiceId(serviceId).stream()
+                .filter(r -> !Boolean.TRUE.equals(r.getHidden())).toList());
+        list.forEach(r -> r.setCustomerPhone(null));
+        return list;
+    }
+
+    @Transactional
+    public ReviewResponse create(ReviewRequest request) {
+        if (request.getOrderId() == null) {
+            throw new IllegalArgumentException("Thiếu mã đơn hàng");
+        }
+        if (request.getCustomerId() == null) {
+            throw new IllegalArgumentException("Thiếu mã khách hàng");
+        }
+        if (request.getRating() == null || request.getRating() < 1 || request.getRating() > 5) {
+            throw new IllegalArgumentException("Số sao phải từ 1 đến 5");
+        }
+
+        Order order = orderRepository.findById(request.getOrderId()).orElse(null);
+        if (order == null) {
+            throw new IllegalArgumentException("Không tìm thấy đơn hàng id = " + request.getOrderId());
+        }
+        Customer customer = customerRepository.findById(request.getCustomerId()).orElse(null);
+        if (customer == null) {
+            throw new IllegalArgumentException("Không tìm thấy khách hàng id = " + request.getCustomerId());
+        }
+        if (order.getCustomer() == null || !customer.getId().equals(order.getCustomer().getId())) {
+            throw new IllegalArgumentException("Bạn chỉ được đánh giá đơn hàng của chính mình");
+        }
+        if (order.getStatus() != OrderStatus.COMPLETED) {
+            throw new IllegalArgumentException("Chỉ được đánh giá đơn hàng đã hoàn thành");
+        }
+        if (reviewRepository.existsByOrderId(order.getId())) {
+            throw new IllegalArgumentException("Đơn hàng này đã được đánh giá rồi");
+        }
+
+        Review review = new Review();
+        review.setOrder(order);
+        review.setCustomer(customer);
+        review.setRating(request.getRating());
+        review.setComment(request.getComment() != null ? request.getComment().trim() : null);
+        review.setCreatedAt(LocalDateTime.now());
+
+        return toResponse(reviewRepository.save(review));
+    }
+
+    // Ẩn / hiện lại 1 đánh giá (UC18). Trả về null nếu không có đánh giá này
+    @Transactional
+    public ReviewResponse toggleHidden(Long id) {
+        Review review = reviewRepository.findById(id).orElse(null);
+        if (review == null) {
+            return null;
+        }
+        review.setHidden(!Boolean.TRUE.equals(review.getHidden()));
+        return toResponse(reviewRepository.save(review));
+    }
+
+    private ReviewResponse toResponse(Review review) {
+        ReviewResponse res = new ReviewResponse();
+        res.setId(review.getId());
+        res.setRating(review.getRating());
+        res.setComment(review.getComment());
+        res.setCreatedAt(review.getCreatedAt());
+        res.setHidden(Boolean.TRUE.equals(review.getHidden()));
+
+        Customer customer = review.getCustomer();
+        if (customer != null) {
+            res.setCustomerId(customer.getId());
+            res.setCustomerName(customer.getName());
+            res.setCustomerPhone(customer.getPhoneNumber());
+        }
+
+        Order order = review.getOrder();
+        if (order != null) {
+            res.setOrderId(order.getId());
+            // Gom tên các dịch vụ trong đơn, bỏ trùng, nối bằng ", "
+            Set<String> names = new LinkedHashSet<>();
+            if (order.getOrderDetails() != null) {
+                for (OrderDetail d : order.getOrderDetails()) {
+                    if (d.getService() != null && d.getService().getName() != null) {
+                        names.add(d.getService().getName());
+                    }
+                }
+            }
+            res.setServiceSummary(String.join(", ", names));
+        }
+        return res;
+    }
+
+    private List<ReviewResponse> toResponseList(List<Review> reviews) {
+        List<ReviewResponse> list = new ArrayList<>();
+        for (Review r : reviews) {
+            list.add(toResponse(r));
+        }
+        return list;
+    }
+}

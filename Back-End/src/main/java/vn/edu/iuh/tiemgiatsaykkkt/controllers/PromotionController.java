@@ -1,23 +1,22 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PromotionRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.PromotionResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.services.PromotionService;
+import java.util.Optional;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/promotions")
+@RequiredArgsConstructor
 public class PromotionController {
 
     private final PromotionService service;
-
-    public PromotionController(PromotionService service) {
-        this.service = service;
-    }
 
     // GET /api/promotions : xem toàn bộ danh sách khuyến mãi (cho Admin)
     @GetMapping
@@ -35,56 +34,32 @@ public class PromotionController {
     // GET /api/promotions/1 : xem chi tiết 1 khuyến mãi
     @GetMapping("/{id}")
     public ResponseEntity<PromotionResponse> getById(@PathVariable Long id) {
-        PromotionResponse response = service.findById(id);
-        if (response == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(response);
+        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));
     }
 
     // POST /api/promotions : tạo khuyến mãi mới
     @PostMapping
     public ResponseEntity<?> create(@RequestBody PromotionRequest request) {
-        try {
-            PromotionResponse created = service.create(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(created);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        PromotionResponse created = service.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     // PUT /api/promotions/1 : cập nhật khuyến mãi
     @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody PromotionRequest request) {
-        try {
-            PromotionResponse updated = service.update(id, request);
-            if (updated == null) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.ok(updated);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        return ResponseEntity.of(Optional.ofNullable(service.update(id, request)));
     }
 
     // PUT /api/promotions/1/toggle-active : bật / tắt nhanh trạng thái
     @PutMapping("/{id}/toggle-active")
     public ResponseEntity<PromotionResponse> toggleActive(@PathVariable Long id) {
-        PromotionResponse updated = service.toggleActive(id);
-        if (updated == null) {
-            return ResponseEntity.notFound().build();
-        }
-        return ResponseEntity.ok(updated);
+        return ResponseEntity.of(Optional.ofNullable(service.toggleActive(id)));
     }
 
     // DELETE /api/promotions/1 : xoá khuyến mãi
     @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Long id) {
-        try {
-            service.delete(id);
-            return ResponseEntity.noContent().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(e.getMessage());
-        }
+        service.delete(id);
+        return ResponseEntity.noContent().build();
     }
 }

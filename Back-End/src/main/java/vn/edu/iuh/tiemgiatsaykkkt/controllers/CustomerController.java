@@ -1,24 +1,29 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.AddressRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CustomerRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.CustomerService;
+import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 @RestController
 @RequestMapping("/api/customers")
+@RequiredArgsConstructor
 public class CustomerController {
     private final CustomerService service;
-    public CustomerController(CustomerService service) { this.service = service; }
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     @GetMapping public Object getAll(@RequestParam(required = false) String keyword) { return service.findAll(keyword); }
-    @GetMapping("/{id}") public ResponseEntity<?> get(@PathVariable Long id) { var result = service.findById(id); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result); }
-    @PostMapping public ResponseEntity<?> create(@RequestBody CustomerRequest request) { try { return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request)); } catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); } }
-    @PutMapping("/{id}") public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CustomerRequest request) { try { var result = service.update(id, request); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result); } catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); } }
+    @GetMapping("/{id}") public ResponseEntity<?> get(@PathVariable Long id) { me.checkCustomer(id); return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
+    @PostMapping public ResponseEntity<?> create(@RequestBody CustomerRequest request) { return ResponseEntity.status(HttpStatus.CREATED).body(service.create(request)); }
+    @PutMapping("/{id}") public ResponseEntity<?> update(@PathVariable Long id, @RequestBody CustomerRequest request) { return ResponseEntity.of(Optional.ofNullable(service.update(id, request))); }
     @DeleteMapping("/{id}") public ResponseEntity<Void> delete(@PathVariable Long id) { return service.deactivate(id) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
-    @GetMapping("/{id}/addresses") public Object addresses(@PathVariable Long id) { return service.addresses(id); }
-    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { try { return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); } catch (IllegalArgumentException e) { return ResponseEntity.badRequest().body(e.getMessage()); } }
-    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @GetMapping("/{id}/addresses") public Object addresses(@PathVariable Long id) { me.checkCustomer(id); return service.addresses(id); }
+    @PostMapping("/{id}/addresses") public ResponseEntity<?> addAddress(@PathVariable Long id, @RequestBody AddressRequest request) { me.checkOwner(id); return ResponseEntity.status(HttpStatus.CREATED).body(service.addAddress(id, request)); }
+    @PutMapping("/{id}/addresses/{addressId}/default") public ResponseEntity<Void> setDefault(@PathVariable Long id, @PathVariable Long addressId) { me.checkOwner(id); return service.setDefaultAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
+    @DeleteMapping("/{id}/addresses/{addressId}") public ResponseEntity<Void> deleteAddress(@PathVariable Long id, @PathVariable Long addressId) { me.checkOwner(id); return service.deleteAddress(id, addressId) ? ResponseEntity.noContent().build() : ResponseEntity.notFound().build(); }
 }

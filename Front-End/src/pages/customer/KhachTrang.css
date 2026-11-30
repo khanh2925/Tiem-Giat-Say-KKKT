@@ -1,0 +1,39 @@
+/* Bố cục chung các màn khách (tiền tố kh-, dl-). Nút, ô nhập, khung… do Ant Design vẽ; ở đây chỉ chia cột và chiều cao khung. */
+
+/* Lưới: danh sách trái + chi tiết phải; nội dung + cột tóm tắt phải; 3 khung Tài khoản; 2 cột trong chi tiết đơn */
+.kh-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 20px; }
+.kh-main { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 20px; }
+.kh-account { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.kh-2col { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+
+/* Khung <Card className="kh-pane">: cao hết ô lưới, phần thân cuộn bên trong */
+.kh-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.kh-pane > .ant-card-body { flex: 1; min-height: 0; overflow-y: auto; }
+.ant-btn.kh-back { display: none; }
+
+/* Đặt lịch: cột trái các khung chọn (gửi đồ | nhận lại, rồi địa chỉ & ghi chú) */
+.dl-left { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow-y: auto; }
+.dl-times { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.dl-note { flex: 1 0 auto; }
+.dl-self { height: 40px; padding: 0 8px 0 12px; border-radius: 8px; background: var(--paper-2, #F5F7FA); color: var(--ink-2); white-space: nowrap; overflow: hidden; }
+
+/* Máy tính: các khung cạnh nhau cao bằng nhau, kéo tới đáy màn hình (đầu trang 72 + lề trên 28 + chừa 24 ở đáy) */
+@media (min-width: 961px) {
+  .kh-fill { height: calc(100dvh - 124px); margin-bottom: -48px; }
+  /* Dòng cuối khung bên phải (dưới nút chốt) chừa chỗ cho nút nổi "Hỏi tiệm" */
+  .kh-fab-gap { min-height: 44px; padding-right: 130px; }
+  .kh-split.kh-fill > .kh-pane:last-child > .ant-card-body { padding-bottom: 72px; }
+}
+@media (max-width: 960px) {
+  .kh-split, .kh-main, .kh-account, .kh-2col { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 760px) {
+  /* Danh sách + chi tiết: chỉ hiện một bên, bấm một dòng mới mở chi tiết (có nút quay lại) */
+  .kh-toggle.has-detail .kh-listpane, .kh-toggle:not(.has-detail) .kh-detail { display: none; }
+  .ant-btn.kh-back { display: inline-flex; }
+  /* Tiêu đề khung chật: nút bên phải xuống hàng dưới */
+  .kh-pane > .ant-card-head .ant-card-head-wrapper { flex-wrap: wrap; }
+  .kh-pane > .ant-card-head .ant-card-head-title { flex: 1 0 auto; max-width: 100%; }
+  .kh-pane > .ant-card-head .ant-card-extra { margin-inline-start: 0; padding-bottom: 10px; }
+  .dl-times { grid-template-columns: minmax(0, 1fr); }
+}
