@@ -57,7 +57,7 @@ public class CustomerService {
         // Kiểm email đúng dạng + chưa dùng, SĐT, họ tên không rỗng, mật khẩu mới >= 6
         if (request.getEmail() != null) {
             String email = AccountService.normalizeEmail(request.getEmail());
-            if (!email.equalsIgnoreCase(customer.getEmail()) && userRepository.existsByEmailIgnoreCase(email))
+            if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, id))
                 throw new IllegalArgumentException("Email đã được sử dụng");
         }
         if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
@@ -144,7 +144,7 @@ public class CustomerService {
     }
 
     private void copy(CustomerRequest request, Customer customer) {
-        if (request.getEmail() != null) customer.setEmail(request.getEmail().trim());
+        if (request.getEmail() != null) customer.setEmail(AccountService.normalizeEmail(request.getEmail()));
         if (request.getPassword() != null && !request.getPassword().isBlank()) customer.setPassword(request.getPassword());
         if (request.getName() != null) customer.setName(request.getName().trim());
         if (request.getPhoneNumber() != null) customer.setPhoneNumber(AccountService.normalizePhone(request.getPhoneNumber()));

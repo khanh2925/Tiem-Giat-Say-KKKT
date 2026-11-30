@@ -11,9 +11,13 @@ import java.util.List;
 @Setter
 @NoArgsConstructor
 @Entity
+@Table(
+        name = "cart",
+        uniqueConstraints = @UniqueConstraint(name = "uk_cart_customer", columnNames = "customer_id")
+)
 public class Cart {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "customer_id") private Customer customer;
+    @OneToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "customer_id", nullable = false) private Customer customer;
     @OneToMany(mappedBy = "cart") private List<CartDetail> cartDetails;
 }

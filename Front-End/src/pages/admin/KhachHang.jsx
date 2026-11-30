@@ -164,19 +164,23 @@ function CustomerDetail({ customer, detail, onEdit, onLock }) {
 function CustomerModal({ customer, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const isNew = !customer.id;
 
   const save = async (v) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: v.name, phoneNumber: v.phoneNumber, email: v.email || '', password: v.password || '', dateOfBirth: v.dateOfBirth ? v.dateOfBirth.format('YYYY-MM-DD') : null };
     try {
       await (isNew ? api.post('/api/customers', body) : api.put('/api/customers/' + customer.id, body));
       message.success(isNew ? 'Đã thêm khách' : 'Đã lưu thông tin khách');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={isNew ? 'Thêm khách' : 'Sửa thông tin khách'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm khách' : 'Sửa thông tin khách'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{
         name: customer.name || '', phoneNumber: customer.phoneNumber || '', email: customer.email || '',
         dateOfBirth: customer.dateOfBirth ? dayjs(customer.dateOfBirth) : null

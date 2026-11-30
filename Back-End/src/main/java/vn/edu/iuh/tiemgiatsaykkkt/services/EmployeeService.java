@@ -25,35 +25,44 @@ public class EmployeeService {
     @Transactional(readOnly = true)
     public List<AccountResponse> findAll(String keyword) {
         List<Employee> employees = keyword == null || keyword.isBlank() ? employeeRepository.findAll()
-                : employeeRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrPhoneNumberContaining(keyword, keyword, keyword);
+                : employeeRepository.findByNameContainingIgnoreCaseOrEmailContainingIgnoreCaseOrPhoneNumberContaining(
+                        keyword, keyword, keyword);
         return employees.stream().map(this::toResponse).toList();
     }
 
     @Transactional(readOnly = true)
-    public AccountResponse findById(Long id) { return employeeRepository.findById(id).map(this::toResponse).orElse(null); }
+    public AccountResponse findById(Long id) {
+        return employeeRepository.findById(id).map(this::toResponse).orElse(null);
+    }
 
     @Transactional
     public AccountResponse create(EmployeeRequest request) {
         validateNew(request);
-        Employee employee = new Employee(); copy(request, employee);
+        Employee employee = new Employee();
+        copy(request, employee);
         employee.setWorkStatus(request.getWorkStatus() == null ? WorkStatus.PROBATION : request.getWorkStatus());
-        employee.setActive(employee.getWorkStatus() != WorkStatus.INACTIVE);   // đã nghỉ thì khoá đăng nhập
+        employee.setActive(employee.getWorkStatus() != WorkStatus.INACTIVE); // đã nghỉ thì khoá đăng nhập
         employee.setRole(role(request.getRoleId()));
         return toResponse(employeeRepository.save(employee));
     }
 
     @Transactional
     public AccountResponse update(Long id, EmployeeRequest request) {
-        Employee employee = employeeRepository.findById(id).orElse(null); if (employee == null) return null;
+        Employee employee = employeeRepository.findById(id).orElse(null);
+        if (employee == null)
+            return null;
         // Kiểm email, SĐT, mật khẩu mới (nếu có gửi)
         if (request.getEmail() != null) {
             String email = AccountService.normalizeEmail(request.getEmail());
-            if (!email.equalsIgnoreCase(employee.getEmail()) && userRepository.existsByEmailIgnoreCase(email))
+            if (userRepository.existsByEmailIgnoreCaseAndIdNot(email, id))
                 throw new IllegalArgumentException("Email đã được sử dụng");
         }
-        if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
-        if (request.getPassword() != null && !request.getPassword().isBlank()) AccountService.checkPassword(request.getPassword());
-        if (request.getName() != null && request.getName().isBlank()) throw new IllegalArgumentException("Họ tên không được để trống");
+        if (request.getPhoneNumber() != null)
+            validatePhoneNumber(request.getPhoneNumber(), id);
+        if (request.getPassword() != null && !request.getPassword().isBlank())
+            AccountService.checkPassword(request.getPassword());
+        if (request.getName() != null && request.getName().isBlank())
+            throw new IllegalArgumentException("Họ tên không được để trống");
         copy(request, employee);
         // Đồng bộ tình trạng làm việc với quyền đăng nhập: "Đã nghỉ" <=> bị khoá
         if (request.getWorkStatus() != null) {
@@ -61,60 +70,87 @@ public class EmployeeService {
             employee.setActive(request.getWorkStatus() != WorkStatus.INACTIVE);
         } else if (request.getActive() != null) {
             employee.setActive(request.getActive());
-            if (!request.getActive()) employee.setWorkStatus(WorkStatus.INACTIVE);
-            else if (employee.getWorkStatus() == WorkStatus.INACTIVE) employee.setWorkStatus(WorkStatus.ACTIVE);
+            if (!request.getActive())
+                employee.setWorkStatus(WorkStatus.INACTIVE);
+            else if (employee.getWorkStatus() == WorkStatus.INACTIVE)
+                employee.setWorkStatus(WorkStatus.ACTIVE);
         }
-        if (request.getRoleId() != null) employee.setRole(role(request.getRoleId()));
+        if (request.getRoleId() != null)
+            employee.setRole(role(request.getRoleId()));
         return toResponse(employeeRepository.save(employee));
     }
 
     @Transactional
     public boolean deactivate(Long id) {
-        Employee employee = employeeRepository.findById(id).orElse(null); if (employee == null) return false;
-        employee.setActive(false); employee.setWorkStatus(WorkStatus.INACTIVE); employeeRepository.save(employee); return true;
+        Employee employee = employeeRepository.findById(id).orElse(null);
+        if (employee == null)
+            return false;
+        employee.setActive(false);
+        employee.setWorkStatus(WorkStatus.INACTIVE);
+        employeeRepository.save(employee);
+        return true;
     }
 
     // Thêm mới: bắt buộc họ tên, email đúng dạng, mật khẩu >= 6, SĐT VN, vai trò
     private void validateNew(EmployeeRequest request) {
-        if (request.getName() == null || request.getName().isBlank()) throw new IllegalArgumentException("Họ tên không được để trống");
+        if (request.getName() == null || request.getName().isBlank())
+            throw new IllegalArgumentException("Họ tên không được để trống");
         if (userRepository.existsByEmailIgnoreCase(AccountService.normalizeEmail(request.getEmail())))
             throw new IllegalArgumentException("Email đã được sử dụng");
         AccountService.checkPassword(request.getPassword());
         validatePhoneNumber(request.getPhoneNumber(), null);
-        if (request.getRoleId() == null) throw new IllegalArgumentException("Vui lòng chọn vai trò cho nhân viên");
+        if (request.getRoleId() == null)
+            throw new IllegalArgumentException("Vui lòng chọn vai trò cho nhân viên");
     }
 
     private Role role(Long roleId) {
-        if (roleId == null) return null;
-        return roleRepository.findById(roleId).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy vai trò id = " + roleId));
+        if (roleId == null)
+            return null;
+        return roleRepository.findById(roleId)
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy vai trò id = " + roleId));
     }
 
     private void copy(EmployeeRequest request, Employee employee) {
-        if (request.getEmail() != null) employee.setEmail(request.getEmail().trim());
-        if (request.getPassword() != null && !request.getPassword().isBlank()) employee.setPassword(request.getPassword());
-        if (request.getName() != null) employee.setName(request.getName().trim());
-        if (request.getPhoneNumber() != null) employee.setPhoneNumber(AccountService.normalizePhone(request.getPhoneNumber()));
-        if (request.getDateOfBirth() != null) employee.setDateOfBirth(request.getDateOfBirth());
-        if (request.getJoinDate() != null) employee.setJoinDate(request.getJoinDate());
-        if (request.getAddress() != null) employee.setAddress(request.getAddress());
-        if (request.getShift() != null) employee.setShift(request.getShift());
+        if (request.getEmail() != null)
+            employee.setEmail(AccountService.normalizeEmail(request.getEmail()));
+        if (request.getPassword() != null && !request.getPassword().isBlank())
+            employee.setPassword(request.getPassword());
+        if (request.getName() != null)
+            employee.setName(request.getName().trim());
+        if (request.getPhoneNumber() != null)
+            employee.setPhoneNumber(AccountService.normalizePhone(request.getPhoneNumber()));
+        if (request.getDateOfBirth() != null)
+            employee.setDateOfBirth(request.getDateOfBirth());
+        if (request.getJoinDate() != null)
+            employee.setJoinDate(request.getJoinDate());
+        if (request.getAddress() != null)
+            employee.setAddress(request.getAddress());
+        if (request.getShift() != null)
+            employee.setShift(request.getShift());
     }
 
     private AccountResponse toResponse(Employee employee) {
         AccountResponse response = accountService.toResponse(employee);
-        response.setAccountType("EMPLOYEE"); response.setJoinDate(employee.getJoinDate()); response.setAddress(employee.getAddress());
-        response.setWorkStatus(employee.getWorkStatus()); response.setShift(employee.getShift());
-        if (employee.getRole() != null) { response.setRoleId(employee.getRole().getId()); response.setRoleName(employee.getRole().getName()); }
+        response.setAccountType("EMPLOYEE");
+        response.setJoinDate(employee.getJoinDate());
+        response.setAddress(employee.getAddress());
+        response.setWorkStatus(employee.getWorkStatus());
+        response.setShift(employee.getShift());
+        if (employee.getRole() != null) {
+            response.setRoleId(employee.getRole().getId());
+            response.setRoleName(employee.getRole().getName());
+        }
         return response;
     }
 
     private void validatePhoneNumber(String phoneNumber, Long currentUserId) {
         if (phoneNumber == null || phoneNumber.isBlank())
             throw new IllegalArgumentException("Số điện thoại là bắt buộc");
-        String normalized = AccountService.normalizePhone(phoneNumber);   // bỏ khoảng trắng/dấu chấm, kiểm 10 số
+        String normalized = AccountService.normalizePhone(phoneNumber); // bỏ khoảng trắng/dấu chấm, kiểm 10 số
         boolean alreadyUsed = currentUserId == null
                 ? userRepository.existsByPhoneNumber(normalized)
                 : userRepository.existsByPhoneNumberAndIdNot(normalized, currentUserId);
-        if (alreadyUsed) throw new IllegalArgumentException("Số điện thoại đã được sử dụng");
+        if (alreadyUsed)
+            throw new IllegalArgumentException("Số điện thoại đã được sử dụng");
     }
 }

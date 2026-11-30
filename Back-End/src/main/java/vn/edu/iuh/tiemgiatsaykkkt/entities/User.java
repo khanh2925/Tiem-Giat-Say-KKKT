@@ -12,17 +12,28 @@ import java.time.LocalDate;
 @Setter
 @NoArgsConstructor
 @Entity
+@Table(
+        name = "user",
+        uniqueConstraints = {
+                @UniqueConstraint(name = "uk_user_email", columnNames = "email"),
+                @UniqueConstraint(name = "uk_user_phone", columnNames = "phone_number")
+        }
+)
 @Inheritance(strategy = InheritanceType.JOINED)
 public class User {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @Column(nullable = false)
     private String email;
+    @Column(nullable = false)
     private String password;
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(name = "phone_number", nullable = false, length = 20)
     private String phoneNumber;
+    @Column(nullable = false)
     private String name;
     private LocalDate dateOfBirth;
-    private Boolean active;
+    @Column(nullable = false)
+    private Boolean active = true;
 
     // Mật khẩu luôn được băm BCrypt trước khi ghi DB (service chỉ cần setPassword mật khẩu gõ vào)
     @PrePersist
