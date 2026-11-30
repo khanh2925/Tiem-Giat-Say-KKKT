@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-11 Thêm dịch vụ thiếu tên hoặc giá âm (400)
+description: Kiểm tra validation @Valid trên ServiceRequest
+url: "{{baseUrl}}/api/services"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"","price":-1000,"unit":"KG","categoryId":1}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message tiếng Việt", function () { pm.expect(pm.response.json().message).to.be.a("string").and.not.empty; });
+    language: text/javascript
+order: 1200
