@@ -7,6 +7,7 @@ import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -16,6 +17,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Chatbot hỏi đáp của tiệm (phần Khôi).
@@ -54,11 +56,16 @@ public class ChatService {
         // customerId do server đặt vào toolContext: tool donCuaToi đọc từ đây, khách không tự khai id người khác được
         Map<String, Object> toolContext = new HashMap<>();
         toolContext.put("customerId", request.getCustomerId() == null ? 0L : request.getCustomerId());
+        // "hộp" rỗng: nếu bot gọi tool nhapDon thì đơn nháp được bỏ vào đây (DatDonTools)
+        AtomicReference<DonNhap> donNhap = new AtomicReference<>();
+        toolContext.put("donNhap", donNhap);
 
         final String conversationId = sessionId;
         // Chạy trong luồng riêng để đặt giới hạn thời gian: Gemini quá tải (503/429) thì thư viện
         // google-genai tự gọi lại mãi, không có giới hạn nào thì khách chỉ thấy "…" treo hoài
-        Future<String> call = executor.submit(() -> chatClient.prompt()
+        Future<String> call = executor.submit(() ->
+                    chatClient.prompt()
+                .system(AiConfig.SYSTEM_PROMPT + "\nHôm nay là " + LocalDate.now() + ".")   // để bot đổi "mai", "thứ 7" ra ngày
                 .user(request.getMessage())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .toolContext(toolContext)
@@ -80,6 +87,12 @@ public class ChatService {
             answer = BUSY_ANSWER;
         }
 
-        return new ChatResponse(answer, sessionId);
+        // Đơn nháp đã soạn xong (tool chạy rồi) mà Gemini chưa kịp viết câu trả lời thì vẫn đưa thẻ cho khách
+        if (donNhap.get() != null && BUSY_ANSWER.equals(answer)) {
+            answer = "Mình đã soạn đơn nháp bên dưới, bạn xem lại rồi bấm \"Đặt đơn này\" nhé.";
+        }
+        ChatResponse response = new ChatResponse(answer, sessionId);
+        response.setDonNhap(donNhap.get());   // null nếu lần này bot không soạn đơn
+        return response;
     }
 }
