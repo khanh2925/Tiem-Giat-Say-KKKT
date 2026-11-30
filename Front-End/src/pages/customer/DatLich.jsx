@@ -170,7 +170,7 @@ export default function DatLich() {
         receiverPhone: user.phoneNumber,
         receiverStreet: atHome ? addr?.address : null,
         deliveryAreaId: atHome ? addr?.deliveryAreaId : null,
-        promotionId: promoOk ? promoId : null,
+        promotionId: promoId ?? null,
         note: note.trim() || null,
         items: items.map(l => ({ serviceId: l.serviceId, quantity: l.quantity }))
       });

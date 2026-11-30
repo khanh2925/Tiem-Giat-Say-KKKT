@@ -137,7 +137,7 @@ export default function TaoDon() {
         returnDate,
         returnSessionId: returnSessionId ? Number(returnSessionId) : null,
         receivingStaffId: user.id,
-        promotionId: promoOk ? promotionId : null,
+        promotionId: promotionId ?? null,
         note: note.trim() || null,
         items: lines.map(l => ({ serviceId: l.service.id, quantity: l.quantity }))
       }));
