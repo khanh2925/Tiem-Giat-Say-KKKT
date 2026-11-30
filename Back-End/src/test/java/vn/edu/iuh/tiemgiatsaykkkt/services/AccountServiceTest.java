@@ -143,6 +143,14 @@ class AccountServiceTest {
         assertNotNull(accountService.updateProfile(1L, noOld, false));
     }
 
+    @Test
+    void registerNormalizesEmailToLowercase() {
+        RegisterRequest request = validRequest();
+        request.setEmail("  NewUser@Example.COM ");
+        when(customerRepository.save(any(Customer.class))).thenAnswer(call -> call.getArgument(0));
+        assertEquals("newuser@example.com", accountService.register(request).getEmail());
+    }
+
     private RegisterRequest validRequest() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("new@example.com");
