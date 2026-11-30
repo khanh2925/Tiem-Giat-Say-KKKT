@@ -37,7 +37,7 @@ CREATE TABLE `cart` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `customer_id` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
-  UNIQUE KEY `UK867x3yysb1f3jk41cv3vsoejj` (`customer_id`),
+  UNIQUE KEY `uk_cart_customer` (`customer_id`),
   CONSTRAINT `FKdebwvad6pp1ekiqy5jtixqbaj` FOREIGN KEY (`customer_id`) REFERENCES `customer` (`id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=5 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
@@ -50,6 +50,7 @@ CREATE TABLE `cart_detail` (
   `cart_id` bigint(20) DEFAULT NULL,
   `service_id` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_cart_detail_cart_service` (`cart_id`,`service_id`),
   KEY `FKrg4yopd2252nwj8bfcgq5f4jp` (`cart_id`),
   KEY `FKo55t0rxueup72ty56cqikb1hm` (`service_id`),
   CONSTRAINT `FKo55t0rxueup72ty56cqikb1hm` FOREIGN KEY (`service_id`) REFERENCES `service` (`id`),
@@ -105,7 +106,7 @@ DROP TABLE IF EXISTS `delivery_image`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `delivery_image` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `img_url` varchar(255) DEFAULT NULL,
+  `img_url` longtext DEFAULT NULL,
   `delivery_assignment_id` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `FK3a7ni7309n2h0bvyivkgyu4o4` (`delivery_assignment_id`),
@@ -163,7 +164,7 @@ DROP TABLE IF EXISTS `order_image`;
 CREATE TABLE `order_image` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `created_at` datetime(6) DEFAULT NULL,
-  `img_url` varchar(500) DEFAULT NULL,
+  `img_url` longtext DEFAULT NULL,
   `note` varchar(255) DEFAULT NULL,
   `order_id` bigint(20) DEFAULT NULL,
   PRIMARY KEY (`id`),
@@ -198,6 +199,8 @@ CREATE TABLE `orders` (
   `return_date` date DEFAULT NULL,
   `pickup_session_id` bigint(20) DEFAULT NULL,
   `return_session_id` bigint(20) DEFAULT NULL,
+  `created_at` datetime(6) DEFAULT NULL,
+  `ready_date` datetime(6) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `FK624gtjin3po807j3vix093tlf` (`customer_id`),
   KEY `FKs07s12wjhg9726718v8wak5dy` (`delivery_area_id`),
@@ -280,8 +283,9 @@ DROP TABLE IF EXISTS `role`;
 CREATE TABLE `role` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `description` varchar(255) DEFAULT NULL,
-  `name` varchar(255) DEFAULT NULL,
-  PRIMARY KEY (`id`)
+  `name` varchar(50) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_role_name` (`name`)
 ) ENGINE=InnoDB AUTO_INCREMENT=4 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `service`;
@@ -290,7 +294,7 @@ DROP TABLE IF EXISTS `service`;
 CREATE TABLE `service` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
   `description` varchar(255) DEFAULT NULL,
-  `image_url` varchar(500) DEFAULT NULL,
+  `image_url` longtext DEFAULT NULL,
   `is_active` bit(1) DEFAULT NULL,
   `name` varchar(255) DEFAULT NULL,
   `price` double NOT NULL,
@@ -315,7 +319,8 @@ DROP TABLE IF EXISTS `support_request`;
 /*!40101 SET character_set_client = utf8mb4 */;
 CREATE TABLE `support_request` (
   `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `content` varchar(255) DEFAULT NULL,
+  `content` text DEFAULT NULL,
+  `customer_reply` text DEFAULT NULL,
   `created_at` datetime(6) DEFAULT NULL,
   `resolved_at` datetime(6) DEFAULT NULL,
   `response` varchar(255) DEFAULT NULL,
@@ -344,7 +349,9 @@ CREATE TABLE `user` (
   `name` varchar(255) DEFAULT NULL,
   `password` varchar(255) DEFAULT NULL,
   `phone_number` varchar(20) NOT NULL,
-  PRIMARY KEY (`id`)
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_user_email` (`email`),
+  UNIQUE KEY `uk_user_phone` (`phone_number`)
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `user_event`;
