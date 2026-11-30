@@ -15,6 +15,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.Passwords;
 
 import java.util.List;
+import java.util.Locale;
 
 @Service
 @RequiredArgsConstructor
@@ -147,10 +148,10 @@ public class AccountService {
         return p;
     }
 
-    // Email bắt buộc, đúng dạng ten@mien.xx
+    // Email bắt buộc, đúng dạng ten@mien.xx (chuẩn hoá chữ thường để khớp ràng buộc UNIQUE ở DB)
     public static String normalizeEmail(String email) {
         if (email == null || email.isBlank()) throw new IllegalArgumentException("Email không được để trống");
-        String e = email.trim();
+        String e = email.trim().toLowerCase(Locale.ROOT);
         if (!e.matches("[^@\\s]+@[^@\\s]+\\.[^@\\s]+")) throw new IllegalArgumentException("Email không đúng định dạng");
         return e;
     }

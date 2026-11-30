@@ -1,0 +1,16 @@
+$kind: http-request
+name: TH-05 Đăng ký trùng email (409)
+url: "{{baseUrl}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"email":"{{adminEmail}}","password":"123456","phoneNumber":"0999999998","name":"Email trùng"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 409", function () { pm.response.to.have.status(409); });
+      pm.test("Message báo email đã được sử dụng", function () { pm.expect(pm.response.json().message).to.eql("Email đã được sử dụng"); });
+    language: text/javascript
+order: 600

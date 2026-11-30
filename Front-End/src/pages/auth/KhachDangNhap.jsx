@@ -65,6 +65,7 @@ export default function KhachDangNhap() {
   const isLogin = tab === 'login';
 
   const submit = async (v) => {
+    if (loading) return;
     setLoading(true);
     try {
       if (!isLogin) {
