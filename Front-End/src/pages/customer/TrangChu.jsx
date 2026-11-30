@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Tabs, Loading, Empty, ErrorBox, Stepper } from '../../components/common/ui';
 import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit } from '../../utils/format';
+import { vnd, unit, stepOf } from '../../utils/format';
 import ChiTietDichVu from './ChiTietDichVu';
 import './TrangChu.css';
 
@@ -184,7 +184,7 @@ export default function TrangChu() {
               </div>
               <div className="tc-tile-foot">
                 <span><b className="tc-price">{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
-                {qty ? <Stepper typing="blur" value={qty} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
+                {qty ? <Stepper typing="blur" value={qty} step={stepOf(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
                   : <Button size="small" loading={!!busyIds[s.id]} icon={<Icon name="plus" size={14} />} onClick={() => setQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
               </div>
             </Card>

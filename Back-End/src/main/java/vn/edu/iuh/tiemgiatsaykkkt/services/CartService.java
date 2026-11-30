@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
 
 import java.util.ArrayList;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class CartService {
@@ -47,7 +49,12 @@ public class CartService {
             CartDetail created = new CartDetail(); created.setCart(cart); created.setService(service); created.setQuantity(0); return created;
         });
         detail.setQuantity(detail.getQuantity() + request.getQuantity()); detailRepository.save(detail);
-        userEventService.record(EventType.ADD_TO_CART, service.getId(), customerId, null);   // ghi hành vi thêm giỏ
+        // Tracking MongoDB không được làm rollback giao dịch thêm giỏ hàng trên MariaDB
+        try {
+            userEventService.record(EventType.ADD_TO_CART, service.getId(), customerId, null);
+        } catch (RuntimeException ex) {
+            log.warn("Không ghi được sự kiện ADD_TO_CART vào MongoDB cho serviceId={}: {}", service.getId(), ex.getMessage());
+        }
         return toResponse(cart);
     }
 

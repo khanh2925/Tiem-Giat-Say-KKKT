@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit } from '../../utils/format';
+import { vnd, unit, stepOf } from '../../utils/format';
 import { AddressModal, OrderLines, SumRow } from './KhachChung';
 
 const { Text } = Typography;
@@ -257,7 +257,7 @@ export default function DatLich() {
             {items.map(l => (
               <Flex key={l.id} align="center" gap={8} wrap>
                 <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
-                <Stepper typing="blur" min={0} value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <Stepper typing="blur" min={0} step={stepOf(l.unit)} value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
               </Flex>
             ))}

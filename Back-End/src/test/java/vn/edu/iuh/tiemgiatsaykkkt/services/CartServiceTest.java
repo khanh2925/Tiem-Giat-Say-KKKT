@@ -23,6 +23,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -124,6 +125,38 @@ class CartServiceTest {
 
         cartService.addItem(1L, req);
 
+        verify(detailRepository).save(any(CartDetail.class));
+    }
+
+    @Test
+    void addItemStillSucceedsWhenMongoTrackingFails() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service service = new Service();
+        service.setId(3L);
+        service.setName("Giặt vest");
+        service.setUnit("ITEM");
+        service.setPrice(80000);
+        service.setIsActive(true);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(3L)).thenReturn(Optional.of(service));
+        when(detailRepository.findByCartIdAndServiceId(10L, 3L)).thenReturn(Optional.empty());
+        when(detailRepository.save(any(CartDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(detailRepository.findByCartId(10L)).thenReturn(List.of());
+        doThrow(new RuntimeException("MongoDB down")).when(userEventService).record(any(), any(), any(), any());
+
+        CartItemRequest req = new CartItemRequest();
+        req.setServiceId(3L);
+        req.setQuantity(1.0);
+
+        CartResponse response = cartService.addItem(1L, req);
+
+        assertEquals(10L, response.getId());
         verify(detailRepository).save(any(CartDetail.class));
     }
 }
