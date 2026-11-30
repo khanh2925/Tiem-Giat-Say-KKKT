@@ -9,6 +9,8 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.ServiceRepository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * Tìm dịch vụ theo nghĩa bằng vector store (phần Khánh).
@@ -32,10 +34,15 @@ public class ServiceSearchService {
                 .build();
 
         List<Document> documents = vectorStore.similaritySearch(request);
+        if (documents.isEmpty()) {
+            return List.of();
+        }
+        var servicesById = serviceRepository.findByIdIn(documents.stream()
+                        .map(ServiceSearchService::serviceId).distinct().toList()).stream()
+                .collect(Collectors.toMap(vn.edu.iuh.tiemgiatsaykkkt.entities.Service::getId, Function.identity()));
         List<ServiceSearchResponse> result = new ArrayList<>();
         for (Document doc : documents) {
-            Long serviceId = Long.parseLong(String.valueOf(doc.getMetadata().get("serviceId")));
-            vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = serviceRepository.findById(serviceId).orElse(null);
+            var s = servicesById.get(serviceId(doc));
             if (s == null) {
                 continue;
             }
@@ -49,5 +56,9 @@ public class ServiceSearchService {
             result.add(item);
         }
         return result;
+    }
+
+    private static Long serviceId(Document doc) {
+        return Long.valueOf(String.valueOf(doc.getMetadata().get("serviceId")));
     }
 }

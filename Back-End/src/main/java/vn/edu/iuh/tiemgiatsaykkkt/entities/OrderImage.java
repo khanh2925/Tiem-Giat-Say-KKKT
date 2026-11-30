@@ -18,5 +18,5 @@ public class OrderImage {
     private String imgUrl;
     private String note;              // ghi chú vấn đề thấy trong ảnh (rách, ố...)
     private LocalDateTime createdAt;
-    @ManyToOne private Order order;
+    @ManyToOne(fetch = FetchType.LAZY) private Order order;
 }

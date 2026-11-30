@@ -14,6 +14,6 @@ import java.util.List;
 public class Cart {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @OneToOne @JoinColumn(name = "customer_id") private Customer customer;
+    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "customer_id") private Customer customer;
     @OneToMany(mappedBy = "cart") private List<CartDetail> cartDetails;
 }

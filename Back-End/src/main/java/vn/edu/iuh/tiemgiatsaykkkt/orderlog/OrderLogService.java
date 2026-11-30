@@ -2,11 +2,16 @@ package vn.edu.iuh.tiemgiatsaykkkt.orderlog;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
@@ -22,6 +27,8 @@ public class OrderLogService {
 
     private final OrderLogRepository repository;
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final CurrentUser me;
 
     // Tên trạng thái hiện trên dòng thời gian (khớp Front-End constants/status.js)
@@ -33,6 +40,23 @@ public class OrderLogService {
 
     public List<OrderLog> findByOrder(Long orderId) {
         return repository.findByOrderIdOrderByAtAsc(orderId);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean canReadOrder(Long orderId) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            return false;
+        }
+        if (me.is("SHIPPER")) {
+            Long shipperId = me.id();
+            if (shipperId == null || !deliveryAssignmentRepository.existsByOrderIdAndDeliveryStaffId(orderId, shipperId)) {
+                throw new AccessDeniedException("Không phải đơn bạn lấy / giao");
+            }
+        } else {
+            me.checkCustomer(order.getCustomer() == null ? null : order.getCustomer().getId());
+        }
+        return true;
     }
 
     public void log(Long orderId, String type, String message) {
