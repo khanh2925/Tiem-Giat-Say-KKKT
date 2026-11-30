@@ -60,22 +60,38 @@ export default function TaoDon() {
   const [areas, setAreas] = useState([]);
   const [sessions, setSessions] = useState([]);
 
+  // Tải (và tải lại khi đặt lỗi) danh sách phường đang phục vụ + buổi giao
+  const loadDeliveryOptions = () => Promise.all([
+    api.get('/api/delivery-areas'),
+    api.get('/api/delivery-sessions')
+  ]).then(([areaList, sessionList]) => {
+    const activeAreas = areaList.filter(a => a.isActive);
+    setAreas(activeAreas);
+    setSessions(sessionList);
+    setAreaId(cur => (cur && activeAreas.some(a => a.id === cur) ? cur : null));
+    setBack(cur => {
+      if (!cur) return null;
+      const sesId = Number(cur.split('|')[1]);
+      return sessionList.some(s => s.id === sesId && s.isActive) ? cur : null;
+    });
+  }).catch(() => {});
+
   // Tải dịch vụ đang bán, khuyến mãi còn hạn, khu vực + buổi giao
   useEffect(() => {
     api.get('/api/services').then(setServices).catch(e => setLoadError(e.message));
     api.get('/api/promotions/active').then(setPromotions).catch(() => {});
-    api.get('/api/delivery-areas').then(list => setAreas(list.filter(a => a.isActive))).catch(() => {});
-    api.get('/api/delivery-sessions').then(setSessions).catch(() => {});
+    loadDeliveryOptions();
   }, []);
 
-  // Chọn giao tận nhà cho khách có tài khoản: điền sẵn địa chỉ mặc định (nếu ô còn trống)
+  // Chọn giao tận nhà cho khách có tài khoản: chỉ điền sẵn địa chỉ thuộc phường còn đang phục vụ (giống DatLich.jsx)
   useEffect(() => {
     if (!delivery || !customer || street) return;
     api.get(`/api/customers/${customer.id}/addresses`).then(list => {
-      const a = list.find(x => x.isDefault) || list[0];
+      const served = list.filter(x => areas.some(z => z.id === x.deliveryAreaId));
+      const a = served.find(x => x.isDefault) || served[0];
       if (a) { setStreet(a.address); setAreaId(a.deliveryAreaId); }
     }).catch(() => {});
-  }, [delivery, customer?.id]);
+  }, [delivery, customer?.id, areas]);
   const slots = backSlots(sessions);
   const backValue = back || slots.find(s => !s.disabled)?.value;   // mặc định buổi sớm nhất còn giao được
 
@@ -137,11 +153,14 @@ export default function TaoDon() {
         returnDate,
         returnSessionId: returnSessionId ? Number(returnSessionId) : null,
         receivingStaffId: user.id,
-        promotionId: promoOk ? promotionId : null,
+        promotionId: promotionId ?? null,
         note: note.trim() || null,
         items: lines.map(l => ({ serviceId: l.service.id, quantity: l.quantity }))
       }));
-    } catch (e) { setError(e.message); }
+    } catch (e) {
+      setError(e.message);
+      loadDeliveryOptions();
+    }
     setSaving(false);
   };
 

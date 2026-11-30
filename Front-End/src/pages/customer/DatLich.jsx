@@ -143,7 +143,13 @@ export default function DatLich() {
   const backText = delivery ? text(back.day, backSes) : 'Tự tới tiệm lấy';
   const placeText = atHome ? (addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : 'Chưa chọn địa chỉ') : 'Tại tiệm, 45 Lê Đức Thọ';
   const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
-  const canSubmit = items.length > 0 && (!atHome || area) && fromSes && !passed(fromSes, from.day) && backOk && !saving;
+  const blockReason = items.length === 0 ? 'Giỏ dịch vụ đang trống'
+    : atHome && !area ? 'Chưa có địa chỉ thuộc phường phục vụ'
+    : sessions.length === 0 ? 'Hiện không còn buổi giao nhận nào'
+    : !fromSes || passed(fromSes, from.day) ? 'Chưa chọn buổi gửi đồ hợp lệ'
+    : !backOk ? 'Buổi giao lại quá sát buổi lấy đồ'
+    : '';
+  const canSubmit = !blockReason && !saving;
 
   // Đổi số lượng 1 món trong giỏ (0 = xóa món); món tính theo cái thì làm tròn
   async function setQty(line, quantity) {
@@ -155,6 +161,27 @@ export default function DatLich() {
       else setCart(await api.put(url, { serviceId: line.serviceId, quantity }));
     } catch (e) { message.error(e.message); }
   }
+
+  // Tải lại danh sách phường và buổi khi đặt lỗi (trường hợp Admin vừa tắt phường/buổi lúc trang đang mở)
+  const reloadDeliveryOptions = () => Promise.all([
+    api.get('/api/delivery-areas?activeOnly=true'),
+    api.get('/api/delivery-sessions')
+  ]).then(([ar, se]) => {
+    const all = [...se].sort((x, y) => x.startTime.localeCompare(y.startTime));
+    const activeSe = all.filter(x => x.isActive);
+    setAreas(ar); setSessions(activeSe); setAllSes(all);
+    setAddrId(curId => {
+      const curAddr = addresses.find(a => a.id === curId);
+      if (curAddr && ar.some(z => z.id === curAddr.deliveryAreaId)) return curId;
+      const served = addresses.filter(x => ar.some(z => z.id === x.deliveryAreaId));
+      return (served.find(x => x.isDefault) || served[0])?.id ?? null;
+    });
+    const nextFrom = activeSe.some(s => s.id === from.sessionId && !passed(s, from.day))
+      ? from
+      : (() => { const today = activeSe.find(x => !passed(x, 0)); return { day: today ? 0 : 1, sessionId: (today || activeSe[0])?.id ?? null }; })();
+    setFrom(nextFrom);
+    setBack(curBack => (activeSe.some(s => s.id === curBack.sessionId) ? curBack : firstBack(nextFrom, activeSe, all)));
+  }).catch(() => {});
 
   // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ + giờ hẹn), xong thì xóa giỏ
   async function submit() {
@@ -170,13 +197,16 @@ export default function DatLich() {
         receiverPhone: user.phoneNumber,
         receiverStreet: atHome ? addr?.address : null,
         deliveryAreaId: atHome ? addr?.deliveryAreaId : null,
-        promotionId: promoOk ? promoId : null,
+        promotionId: promoId ?? null,
         note: note.trim() || null,
         items: items.map(l => ({ serviceId: l.serviceId, quantity: l.quantity }))
       });
       await api.del(`/api/carts/${user.id}/items`).catch(() => {});
       setDone(order);
-    } catch (e) { message.error(e.message); }
+    } catch (e) {
+      message.error(e.message);
+      reloadDeliveryOptions();
+    }
     setSaving(false);
   }
 
@@ -275,7 +305,7 @@ export default function DatLich() {
         <Flex vertical gap={10} style={{ marginTop: 'auto' }}>
           <TotalRow amount={grand} tentative />
           <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
-            {saving ? 'Đang đặt lịch…' : 'Xác nhận đặt lịch'}
+            {saving ? 'Đang đặt lịch…' : blockReason || 'Xác nhận đặt lịch'}
           </Button>
           <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>{delivery ? 'Trả tiền khi nhận đồ, chuyển khoản cho shipper.' : 'Trả tiền khi nhận đồ tại quầy.'}</Text>
         </Flex>
