@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/employees"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const email = pm.variables.get("shipperUsername").toLowerCase();
+          const shipper = pm.response.json().find((user) => user.roleName === "SHIPPER"
+              && user.active === true && user.email.toLowerCase() === email);
+          pm.expect(shipper, "Tài khoản shipper mẫu đang hoạt động").to.exist;
+          pm.expect(shipper.id).to.be.a("number").and.greaterThan(0);
+          pm.collectionVariables.set("shipperId", String(shipper.id));
+        });
+      }
+    language: text/javascript
+order: 1900

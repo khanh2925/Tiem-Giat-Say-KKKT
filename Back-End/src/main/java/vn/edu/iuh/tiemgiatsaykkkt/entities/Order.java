@@ -26,9 +26,9 @@ public class Order {
     private Boolean isPickup;          // shipper tới nhà lấy đồ (false: khách tự mang tới quầy)
     private Boolean isDelivery;        // giặt xong shipper giao tận nhà (false: khách tự tới quầy lấy). Đơn cũ null -> theo isPickup
     private LocalDate pickupDate;      // ngày hẹn lấy đồ / khách mang đồ tới
-    @ManyToOne private DeliverySession pickupSession;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliverySession pickupSession;
     private LocalDate returnDate;      // ngày hẹn giao lại (chỉ khi giao tận nhà)
-    @ManyToOne private DeliverySession returnSession;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliverySession returnSession;
     private LocalDateTime createdAt;   // thời điểm tạo đơn, cố định cho báo cáo thống kê
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
@@ -39,12 +39,12 @@ public class Order {
     private String receiverPhone;
     private String receiverStreet;     // số nhà, tên đường
     private double shippingFee;        // phí ship
-    @ManyToOne private DeliveryArea deliveryArea;   // null nếu nhận tại quầy
-    @ManyToOne private Customer customer;           // null nếu là khách vãng lai
-    @ManyToOne private Employee receivingStaff;
-    @ManyToOne private Promotion promotion;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliveryArea deliveryArea;   // null nếu nhận tại quầy
+    @ManyToOne(fetch = FetchType.LAZY) private Customer customer;           // null nếu là khách vãng lai
+    @ManyToOne(fetch = FetchType.LAZY) private Employee receivingStaff;
+    @ManyToOne(fetch = FetchType.LAZY) private Promotion promotion;
     @OneToMany(mappedBy = "order") private List<OrderDetail> orderDetails;
-    @OneToOne(mappedBy = "order") private Payment payment;
+    @OneToOne(fetch = FetchType.LAZY, mappedBy = "order") private Payment payment;
     @OneToMany(mappedBy = "order") private List<DeliveryAssignment> deliveryAssignments;
     @OneToMany(mappedBy = "order") private List<OrderImage> orderImages;   // ảnh tiếp nhận
 

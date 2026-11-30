@@ -13,8 +13,8 @@ import java.time.LocalDateTime;
 public class Review {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @OneToOne private Order order;
-    @ManyToOne private Customer customer;
+    @OneToOne(fetch = FetchType.LAZY) private Order order;
+    @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
     private int rating;
     private String comment;
     private LocalDateTime createdAt;

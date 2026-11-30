@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
@@ -62,7 +63,7 @@ public class DeliveryAssignmentController {
      * (lỗi nghiệp vụ -> 400, không tìm thấy -> 404: do GlobalExceptionHandler xử lý)
      */
     @PostMapping
-    public ResponseEntity<DeliveryAssignmentResponse> createAssignment(@RequestBody CreateAssignmentRequest request) {
+    public ResponseEntity<DeliveryAssignmentResponse> createAssignment(@Valid @RequestBody CreateAssignmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(deliveryAssignmentService.createAssignment(request));
     }
 
@@ -79,7 +80,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/pickup-success")
     public DeliveryAssignmentResponse confirmPickup(@PathVariable Long id, @RequestParam(required = false) Long staffId,
-                                                    @RequestBody(required = false) PickupConfirmRequest request) {
+                                                    @Valid @RequestBody(required = false) PickupConfirmRequest request) {
         return deliveryAssignmentService.confirmPickup(id, me.shipperId(staffId), request);
     }
 
@@ -88,7 +89,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/deliver-success")
     public DeliveryAssignmentResponse confirmDeliver(@PathVariable Long id, @RequestParam(required = false) Long staffId,
-                                                     @RequestBody(required = false) DeliverConfirmRequest request) {
+                                                     @Valid @RequestBody(required = false) DeliverConfirmRequest request) {
         return deliveryAssignmentService.confirmDeliver(id, me.shipperId(staffId), request);
     }
 
@@ -97,7 +98,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/failed")
     public DeliveryAssignmentResponse reportFailure(@PathVariable Long id, @RequestParam(required = false) Long staffId,
-                                                    @RequestBody(required = false) DeliveryFailRequest request) {
+                                                    @Valid @RequestBody(required = false) DeliveryFailRequest request) {
         return deliveryAssignmentService.reportFailure(id, me.shipperId(staffId), request);
     }
 

@@ -15,9 +15,9 @@ public class Payment {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
     private double amount;
-    @ManyToOne private PaymentMethod paymentMethod;
+    @ManyToOne(fetch = FetchType.LAZY) private PaymentMethod paymentMethod;
     private String transactionId;
     private LocalDateTime paymentDate;
     @Enumerated(EnumType.STRING) private PaymentStatus status;
-    @OneToOne @JoinColumn(name = "order_id") private Order order;
+    @OneToOne(fetch = FetchType.LAZY) @JoinColumn(name = "order_id") private Order order;
 }
