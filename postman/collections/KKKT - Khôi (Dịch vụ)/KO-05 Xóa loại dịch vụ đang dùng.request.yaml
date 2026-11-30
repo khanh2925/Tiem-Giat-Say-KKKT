@@ -1,0 +1,12 @@
+$kind: http-request
+name: KO-05 Xóa loại dịch vụ đang dùng (400)
+description: Quy tắc R14 - loại đang có dịch vụ dùng thì không được xóa
+url: "{{baseUrl}}/api/service-categories/1"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message lỗi R14", function () { pm.expect(pm.response.json().message).to.include("không xoá được"); });
+    language: text/javascript
+order: 600

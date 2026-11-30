@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-20 Đăng nhập khách hàng An
+description: Đổi sang phiên khách hàng để kiểm tra phân quyền và gửi đánh giá / hỗ trợ
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"username":"an@gmail.com","password":"123456"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("roleName = CUSTOMER", function () { pm.expect(pm.response.json().roleName).to.eql("CUSTOMER"); });
+    language: text/javascript
+order: 2100

@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-26 Nhân viên phản hồi yêu cầu hỗ trợ
+description: Nhân viên quầy trả lời và đổi trạng thái yêu cầu hỗ trợ
+url: "{{baseUrl}}/api/support-requests/{{supportId}}/respond"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"response":"Đơn của anh/chị dự kiến giao lúc 17h chiều nay ạ.","status":"RESOLVED"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Trạng thái RESOLVED", function () { pm.expect(pm.response.json().status).to.eql("RESOLVED"); });
+    language: text/javascript
+order: 2700

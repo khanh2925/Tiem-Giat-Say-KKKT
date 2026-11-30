@@ -1,0 +1,8 @@
+$kind: collection
+description: "Test API phần Khôi (Dịch vụ, Loại dịch vụ, Đánh giá, Hỗ trợ, Phương thức thanh toán). Trước khi chạy: chạy schema.sql + sample_data.sql hoặc khởi động Back-End, rồi bấm Run collection theo thứ tự KO-00 → KO-25."
+variables:
+  baseUrl: http://localhost:8080
+  categoryId: "1"
+  serviceId: "1"
+  paymentMethodId: "1"
+  supportId: "1"

@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-15 Thêm phương thức thanh toán
+description: Tạo phương thức thanh toán bằng PaymentMethodRequest DTO
+url: "{{baseUrl}}/api/payment-methods"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"VNPay Test","description":"Quét QR VNPay","isActive":true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Lưu paymentMethodId", function () { const id = pm.response.json().id; pm.expect(id).to.be.a("number"); pm.collectionVariables.set("paymentMethodId", id); });
+    language: text/javascript
+order: 1600

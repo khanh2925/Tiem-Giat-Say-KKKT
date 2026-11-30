@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-10 Thêm dịch vụ mới
+description: Tạo dịch vụ mới (Admin)
+url: "{{baseUrl}}/api/services"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"Giặt rèm Test Postman","description":"Giặt sạch rèm cửa","price":35000,"unit":"KG","categoryId":1,"isActive":true}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("Lưu serviceId", function () { const id = pm.response.json().id; pm.expect(id).to.be.a("number"); pm.collectionVariables.set("serviceId", id); });
+    language: text/javascript
+order: 1100

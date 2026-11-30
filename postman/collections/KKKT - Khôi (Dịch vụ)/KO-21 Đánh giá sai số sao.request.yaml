@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-21 Đánh giá sai số sao (400)
+description: Kiểm tra validation ReviewRequest rating ngoài khoảng 1-5
+url: "{{baseUrl}}/api/reviews"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"orderId":1,"customerId":1,"rating":6,"comment":"Quá tốt"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message số sao 1-5", function () { pm.expect(pm.response.json().message).to.include("1 đến 5"); });
+    language: text/javascript
+order: 2200
