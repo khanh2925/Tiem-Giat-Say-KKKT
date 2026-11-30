@@ -109,9 +109,12 @@ export default function ChiTietDon() {
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
-  const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId || null }), 'Đã thu tiền, đơn hoàn tất');
+  const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId?.trim() || null }), 'Đã thu tiền, đơn hoàn tất');
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
+    if (chosenMethod && chosenMethod.name !== 'Tiền mặt' && !pay.transactionId?.trim()) {
+      return message.error('Nhập mã giao dịch');
+    }
     if (!atCounter) return doPay();
     modal.confirm({ title: 'Khách tới quầy lấy đồ?', content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao, thu ${vnd(payAmount)}.`, okText: 'Thu tiền', cancelText: 'Hủy', onOk: doPay });
   };
@@ -235,7 +238,7 @@ export default function ChiTietDon() {
                     <Radio.Group optionType="button" buttonStyle="solid" value={pay.methodId} aria-label="Phương thức thanh toán"
                       options={methods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
                     {chosenMethod && chosenMethod.name !== 'Tiền mặt' && (
-                      <Input placeholder="Mã giao dịch (nếu có)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
+                      <Input placeholder="Mã giao dịch (bắt buộc)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                     )}
                     <Button type="primary" size="large" block className="btn-action" icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}{vnd(payAmount)}{order.status === 'SHIPPED' ? '' : ' và trả đồ'}
