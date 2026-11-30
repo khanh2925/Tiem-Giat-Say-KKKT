@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-assignments/history?fromDate={{pickupDate}}&toDate={{retryDate}}"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const orderId = Number(pm.collectionVariables.get("orderId"));
+          const rows = pm.response.json().filter((row) => row.orderId === orderId);
+          const statusOf = (key) => rows.find((row) => row.id === Number(pm.collectionVariables.get(key)))?.deliveryStatus;
+          pm.expect(statusOf("pickupId")).to.eql("DELIVERED");
+          pm.expect(statusOf("returnId")).to.eql("FAILED");
+          pm.expect(statusOf("retryId")).to.eql("DELIVERED");
+        });
+      }
+    language: text/javascript
+order: 4300

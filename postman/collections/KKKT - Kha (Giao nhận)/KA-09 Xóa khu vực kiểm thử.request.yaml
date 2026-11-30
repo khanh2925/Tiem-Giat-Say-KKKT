@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-areas/{{testAreaId}}"
+method: DELETE
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 204", () => pm.response.to.have.status(204));
+      if (pm.response.code === 204) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          pm.expect(pm.response.text()).to.eql("");
+        });
+      }
+    language: text/javascript
+order: 900

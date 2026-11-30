@@ -18,6 +18,6 @@ import java.util.List;
 public class Cart {
     @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-    @OneToOne(optional = false) @JoinColumn(name = "customer_id", nullable = false) private Customer customer;
+    @OneToOne(fetch = FetchType.LAZY, optional = false) @JoinColumn(name = "customer_id", nullable = false) private Customer customer;
     @OneToMany(mappedBy = "cart") private List<CartDetail> cartDetails;
 }

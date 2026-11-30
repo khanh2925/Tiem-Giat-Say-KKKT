@@ -1,0 +1,14 @@
+$kind: collection
+description: >-
+  Khởi động Back-End với database thử nghiệm đã nạp sample_data.sql. Kiểm tra baseUrl rồi chạy cả collection theo thứ tự
+  KA-01 đến KA-44. Giữ cookie jar để truyền phiên đăng nhập giữa các request. Tài khoản và mật khẩu là dữ liệu mẫu.
+  Collection lấy ID từ phản hồi và chọn ngày hẹn tương đối cho từng lần chạy. Khu vực và khuyến mãi kiểm thử được xóa
+  khi các bước thành công. Đơn hàng, lượt giao nhận và thanh toán mẫu được giữ để đối chiếu.
+variables:
+  baseUrl: "http://localhost:8080"
+  adminUsername: "admin@kkkt.vn"
+  staffUsername: "quay@kkkt.vn"
+  shipperUsername: "ship@kkkt.vn"
+  customerUsername: "an@gmail.com"
+  samplePassword: "123456"
+  serviceId: "1"
