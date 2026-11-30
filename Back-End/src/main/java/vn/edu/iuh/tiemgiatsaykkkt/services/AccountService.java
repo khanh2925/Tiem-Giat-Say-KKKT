@@ -65,8 +65,8 @@ public class AccountService {
     public AccountResponse updateProfile(Long id, ProfileUpdateRequest request, boolean requireOld) {
         User user = userRepository.findById(id).orElse(null);
         if (user == null) return null;
-        // Đổi mật khẩu: mật khẩu hiện tại phải khớp; mật khẩu mới >= 6 ký tự
-        if (request.getPassword() != null && !request.getPassword().isBlank()) {
+        // Đổi mật khẩu: mật khẩu hiện tại phải khớp; mật khẩu mới >= 6 ký tự và không toàn khoảng trắng
+        if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             if (requireOld && (request.getOldPassword() == null || request.getOldPassword().isBlank())) {
                 throw new IllegalArgumentException("Nhập mật khẩu hiện tại để đổi mật khẩu");
             }
@@ -156,10 +156,10 @@ public class AccountService {
         return e;
     }
 
-    // Mật khẩu tối thiểu 6 ký tự
+    // Mật khẩu tối thiểu 6 ký tự và không được toàn khoảng trắng
     public static void checkPassword(String password) {
-        if (password == null || password.length() < 6)
-            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự");
+        if (password == null || password.isBlank() || password.length() < 6)
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự và không được toàn khoảng trắng");
     }
 
     private String validatePhoneNumber(String phoneNumber, Long currentUserId) {
