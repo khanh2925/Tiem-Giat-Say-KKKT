@@ -62,6 +62,9 @@ public class GlobalExceptionHandler {
         Throwable root = e.getMostSpecificCause();
         String msg = (root != null && root.getMessage() != null ? root.getMessage() : "")
                 .toLowerCase(Locale.ROOT);
+        if (msg.contains("data too long")) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Nội dung hoặc ảnh quá dài"));
+        }
         if (msg.contains("uk_user_email") || (msg.contains("duplicate") && msg.contains("email"))) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Email đã được sử dụng"));
         }
