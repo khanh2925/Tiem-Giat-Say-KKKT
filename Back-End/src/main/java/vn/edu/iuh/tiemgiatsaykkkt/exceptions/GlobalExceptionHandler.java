@@ -3,6 +3,7 @@ package vn.edu.iuh.tiemgiatsaykkkt.exceptions;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -27,6 +28,12 @@ public class GlobalExceptionHandler {
             msg = "Dữ liệu gửi lên không hợp lệ";
         }
         return ResponseEntity.badRequest().body(Map.of("message", msg));
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, String>> unreadableRequest() {
+        return ResponseEntity.badRequest().body(Map.of("message",
+                "Nội dung yêu cầu bị thiếu hoặc dữ liệu JSON không đúng định dạng hoặc kiểu"));
     }
 
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400

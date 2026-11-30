@@ -23,7 +23,7 @@ public class SupportRequest {
     @Enumerated(EnumType.STRING) private SupportStatus status;
     private LocalDateTime createdAt;
     private LocalDateTime resolvedAt;
-    @ManyToOne private Customer customer;
-    @ManyToOne private Employee handledBy;   // null khi chưa xử lý
-    @ManyToOne private Order order;          // đơn liên quan, có thể null
+    @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
+    @ManyToOne(fetch = FetchType.LAZY) private Employee handledBy;   // null khi chưa xử lý
+    @ManyToOne(fetch = FetchType.LAZY) private Order order;          // đơn liên quan, có thể null
 }

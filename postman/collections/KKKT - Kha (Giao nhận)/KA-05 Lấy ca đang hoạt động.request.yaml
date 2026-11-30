@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-sessions?activeOnly=true"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const sessions = pm.response.json();
+          pm.expect(sessions).to.be.an("array").that.is.not.empty;
+          pm.expect(sessions.every((session) => session.isActive === true)).to.eql(true);
+          const session = sessions[0];
+          pm.expect(session.id).to.be.a("number").and.greaterThan(0);
+          pm.collectionVariables.set("sessionId", String(session.id));
+          pm.collectionVariables.set("sessionUpdate", JSON.stringify({ startTime: session.startTime, isActive: true }));
+        });
+      }
+    language: text/javascript
+order: 500

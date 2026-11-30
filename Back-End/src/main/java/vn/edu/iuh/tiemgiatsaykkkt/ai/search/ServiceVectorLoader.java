@@ -36,7 +36,7 @@ public class ServiceVectorLoader implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        List<vn.edu.iuh.tiemgiatsaykkkt.entities.Service> services = serviceRepository.findAll();
+        List<vn.edu.iuh.tiemgiatsaykkkt.entities.Service> services = serviceRepository.findAllWithCategory();
         long activeCount = services.stream().filter(s -> Boolean.TRUE.equals(s.getIsActive())).count();
         if (activeCount == 0) {
             return;

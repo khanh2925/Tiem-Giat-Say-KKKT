@@ -28,6 +28,7 @@ public class PaymentService {
     private final PaymentMethodRepository paymentMethodRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
 
+    @Transactional(readOnly = true)
     public PaymentResponse findByOrder(Long orderId) {
         Payment payment = paymentRepository.findByOrderId(orderId);
         if (payment == null) {

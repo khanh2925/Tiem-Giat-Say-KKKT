@@ -1,0 +1,23 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-assignments/{{retryId}}/deliver-success"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"isPaymentConfirmed":true,"note":"Kiểm thử A4"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const trip = pm.response.json();
+          pm.expect(trip.deliveryStatus).to.eql("DELIVERED");
+          pm.expect(trip.orderStatus).to.eql("COMPLETED");
+          pm.expect(trip.deliveredAt).to.be.a("string").and.not.empty;
+        });
+      }
+    language: text/javascript
+order: 4100

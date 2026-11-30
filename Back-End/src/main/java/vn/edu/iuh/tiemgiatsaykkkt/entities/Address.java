@@ -14,6 +14,6 @@ public class Address {
     private Long id;
     private String address;     // số nhà, tên đường
     private Boolean isDefault;
-    @ManyToOne private Customer customer;
-    @ManyToOne private DeliveryArea deliveryArea;
+    @ManyToOne(fetch = FetchType.LAZY) private Customer customer;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliveryArea deliveryArea;
 }

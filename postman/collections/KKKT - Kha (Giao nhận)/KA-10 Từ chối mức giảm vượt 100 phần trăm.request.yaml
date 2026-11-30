@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/promotions"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"name":"Khuyến mãi A4 {{runTag}}","startDate":"{{promotionStart}}","endDate":"{{promotionEnd}}","kg":3,"active":true,"discount":101}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      if (pm.response.code === 400) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          pm.expect(pm.response.json().message).to.include("Mức giảm phải từ 1 đến 100%");
+        });
+      }
+    language: text/javascript
+order: 1000
