@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -45,7 +46,7 @@ public class SupportRequestController {
 
     // POST /api/support-requests : khách gửi yêu cầu hỗ trợ
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody SupportRequestRequest request) {
+    public ResponseEntity<?> create(@Valid @RequestBody SupportRequestRequest request) {
         me.checkOwner(request.getCustomerId());
         SupportRequestResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
@@ -62,7 +63,7 @@ public class SupportRequestController {
 
     // PUT /api/support-requests/1/respond : nhân viên phản hồi + đổi trạng thái
     @PutMapping("/{id}/respond")
-    public ResponseEntity<?> respond(@PathVariable Long id, @RequestBody SupportRespondRequest request) {
+    public ResponseEntity<?> respond(@PathVariable Long id, @Valid @RequestBody SupportRespondRequest request) {
         request.setEmployeeId(me.id());   // người xử lý là nhân viên đang đăng nhập, không tin mã gửi lên
         return ResponseEntity.of(Optional.ofNullable(service.respond(id, request)));
     }
