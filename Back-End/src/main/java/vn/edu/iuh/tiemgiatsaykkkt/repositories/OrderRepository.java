@@ -11,9 +11,15 @@ import java.util.List;
 @Repository
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
-    // Spring Data tự sinh câu truy vấn theo tên hàm
+    // Nạp payment cùng truy vấn để Hibernate khỏi kiểm tra OneToOne ngược cho từng đơn.
+    @Override
+    @EntityGraph(attributePaths = "payment")
+    List<Order> findAll();
+
+    @EntityGraph(attributePaths = "payment")
     List<Order> findByCustomerId(Long customerId);
 
+    @EntityGraph(attributePaths = "payment")
     List<Order> findByStatus(OrderStatus status);
 
     // Tải sẵn customer, payment, orderDetails và service trong 1 truy vấn để tránh N+1 khi tổng hợp báo cáo

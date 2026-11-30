@@ -145,7 +145,7 @@ class ServiceCategoryServiceTest {
         ServiceRepository serviceRepo = mock(ServiceRepository.class);
         ServiceCategoryRepository catRepo = mock(ServiceCategoryRepository.class);
         CurrentUser me = mock(CurrentUser.class);
-        ServiceController controller = new ServiceController(serviceRepo, catRepo, me);
+        ServiceController controller = new ServiceController(new ServiceCatalogService(serviceRepo, catRepo), me);
 
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         s.setId(10L);
@@ -170,7 +170,7 @@ class ServiceCategoryServiceTest {
         ServiceRepository serviceRepo = mock(ServiceRepository.class);
         ServiceCategoryRepository catRepo = mock(ServiceCategoryRepository.class);
         CurrentUser me = mock(CurrentUser.class);
-        ServiceController controller = new ServiceController(serviceRepo, catRepo, me);
+        ServiceController controller = new ServiceController(new ServiceCatalogService(serviceRepo, catRepo), me);
 
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         s.setId(11L);
@@ -195,7 +195,7 @@ class ServiceCategoryServiceTest {
         ServiceRepository serviceRepo = mock(ServiceRepository.class);
         ServiceCategoryRepository catRepo = mock(ServiceCategoryRepository.class);
         CurrentUser me = mock(CurrentUser.class);
-        ServiceController controller = new ServiceController(serviceRepo, catRepo, me);
+        ServiceController controller = new ServiceController(new ServiceCatalogService(serviceRepo, catRepo), me);
 
         when(serviceRepo.findById(999L)).thenReturn(Optional.empty());
 

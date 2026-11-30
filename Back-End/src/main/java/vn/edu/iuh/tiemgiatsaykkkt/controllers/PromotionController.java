@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,14 +40,14 @@ public class PromotionController {
 
     // POST /api/promotions : tạo khuyến mãi mới
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody PromotionRequest request) {
+    public ResponseEntity<?> create(@Valid @RequestBody PromotionRequest request) {
         PromotionResponse created = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     // PUT /api/promotions/1 : cập nhật khuyến mãi
     @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody PromotionRequest request) {
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody PromotionRequest request) {
         return ResponseEntity.of(Optional.ofNullable(service.update(id, request)));
     }
 

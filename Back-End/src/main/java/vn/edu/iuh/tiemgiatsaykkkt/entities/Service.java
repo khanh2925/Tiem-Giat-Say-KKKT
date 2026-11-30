@@ -17,7 +17,7 @@ public class Service {
     private double price;
     private String unit;
     private Boolean isActive = false;
-    @ManyToOne private ServiceCategory category;
+    @ManyToOne(fetch = FetchType.LAZY) private ServiceCategory category;
     @Column(name = "image_url", columnDefinition = "LONGTEXT")
     private String imageUrl;        // ảnh minh hoạ: link (dữ liệu mẫu dùng Pexels) hoặc dataURL ảnh chọn từ máy
 }

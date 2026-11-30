@@ -20,9 +20,9 @@ public class DeliveryAssignment {
     private LocalDateTime deliveredAt;
     @Enumerated(EnumType.STRING) private DeliveryStatus deliveryStatus;
     private String assignmentType;   // PICKUP (lấy đồ), RETURN (trả đồ)
-    @ManyToOne private Order order;
-    @ManyToOne private Employee deliveryStaff;
-    @ManyToOne private DeliverySession deliverySession;
-    @ManyToOne private DeliveryArea deliveryArea;
+    @ManyToOne(fetch = FetchType.LAZY) private Order order;
+    @ManyToOne(fetch = FetchType.LAZY) private Employee deliveryStaff;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliverySession deliverySession;
+    @ManyToOne(fetch = FetchType.LAZY) private DeliveryArea deliveryArea;
     @OneToMany(mappedBy = "deliveryAssignment") private List<DeliveryImage> deliveryImages;
 }

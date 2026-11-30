@@ -16,5 +16,5 @@ public class Employee extends User {
     private String address;
     @Enumerated(EnumType.STRING) private WorkStatus workStatus;
     @Enumerated(EnumType.STRING) private WorkShift shift;
-    @ManyToOne private Role role;
+    @ManyToOne(fetch = FetchType.LAZY) private Role role;
 }
