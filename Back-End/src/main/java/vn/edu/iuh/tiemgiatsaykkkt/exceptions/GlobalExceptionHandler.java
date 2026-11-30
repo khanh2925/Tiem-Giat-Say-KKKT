@@ -4,15 +4,29 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Map;
+import java.util.stream.Collectors;
 
-// Bắt lỗi chung cho mọi controller: trả câu báo tiếng Việt (chuỗi thường), không trả stack trace.
-// Service chỉ cần throw IllegalArgumentException("…") là giao diện hiện đúng câu đó.
+// Bắt lỗi chung cho mọi controller: trả câu báo tiếng Việt, không trả stack trace.
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    // Lỗi validate (@Valid trên DTO) -> 400
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<String> validationError(MethodArgumentNotValidException e) {
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getDefaultMessage())
+                .filter(m -> m != null && !m.isBlank())
+                .collect(Collectors.joining("; "));
+        if (msg.isBlank()) {
+            msg = "Dữ liệu gửi lên không hợp lệ";
+        }
+        return ResponseEntity.badRequest().body(msg);
+    }
 
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
