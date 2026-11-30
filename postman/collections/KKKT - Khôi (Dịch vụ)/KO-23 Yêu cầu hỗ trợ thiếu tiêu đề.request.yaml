@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-23 Gửi yêu cầu hỗ trợ thiếu tiêu đề (400)
+description: Kiểm tra validation SupportRequestRequest
+url: "{{baseUrl}}/api/support-requests"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"customerId":1,"title":"","content":"Nội dung"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message", function () { pm.expect(pm.response.json().message).to.be.a("string").and.not.empty; });
+    language: text/javascript
+order: 2400

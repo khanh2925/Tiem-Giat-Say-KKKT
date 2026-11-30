@@ -1,0 +1,11 @@
+$kind: http-request
+name: KO-19 Ẩn/hiện đánh giá
+description: Gọi PUT /api/reviews/1/toggle-hidden
+url: "{{baseUrl}}/api/reviews/1/toggle-hidden"
+method: PUT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200 hoặc 404 nếu chưa có review 1", function () { pm.expect(pm.response.code).to.be.oneOf([200, 404]); });
+    language: text/javascript
+order: 2000
