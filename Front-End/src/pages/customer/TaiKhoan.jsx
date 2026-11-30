@@ -134,22 +134,26 @@ function AddressCard({ customerId }) {
 function PasswordCard({ userId }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
 
   const change = async ({ current, next }) => {
+    if (saving) return;
+    setSaving(true);
     try {
       await api.put(`/api/users/${userId}/profile`, { oldPassword: current, password: next });
       form.resetFields();
       message.success('Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.');
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
     <Card className="kh-pane" title="Đổi mật khẩu">
       <Form form={form} layout="vertical" requiredMark={false} onFinish={change}>
-        <Form.Item name="current" label="Mật khẩu hiện tại" rules={[{ required: true, message: 'Nhập mật khẩu hiện tại.' }]}>
+        <Form.Item name="current" label="Mật khẩu hiện tại" rules={[{ required: true, whitespace: true, message: 'Nhập mật khẩu hiện tại.' }]}>
           <Input.Password placeholder="Mật khẩu đang dùng" autoComplete="current-password" />
         </Form.Item>
-        <Form.Item name="next" label="Mật khẩu mới" rules={[{ required: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự.' }]}>
+        <Form.Item name="next" label="Mật khẩu mới" rules={[{ required: true, whitespace: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự và không toàn khoảng trắng.' }]}>
           <Input.Password placeholder="Nhập ít nhất 6 ký tự" autoComplete="new-password" />
         </Form.Item>
         <Form.Item name="again" label="Nhập lại mật khẩu mới" dependencies={['next']} rules={[
@@ -158,7 +162,7 @@ function PasswordCard({ userId }) {
         ]}>
           <Input.Password placeholder="Nhập lại mật khẩu vừa gõ" autoComplete="new-password" />
         </Form.Item>
-        <Button type="primary" htmlType="submit">Đổi mật khẩu</Button>
+        <Button type="primary" htmlType="submit" loading={saving}>Đổi mật khẩu</Button>
       </Form>
     </Card>
   );

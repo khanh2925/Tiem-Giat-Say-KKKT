@@ -11,6 +11,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.EmployeeRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.RoleRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.List;
 
@@ -21,6 +22,7 @@ public class EmployeeService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final AccountService accountService;
+    private final CurrentUser currentUser;
 
     @Transactional(readOnly = true)
     public List<AccountResponse> findAll(String keyword) {
@@ -59,24 +61,30 @@ public class EmployeeService {
         }
         if (request.getPhoneNumber() != null)
             validatePhoneNumber(request.getPhoneNumber(), id);
-        if (request.getPassword() != null && !request.getPassword().isBlank())
+        if (request.getPassword() != null && !request.getPassword().isEmpty())
             AccountService.checkPassword(request.getPassword());
         if (request.getName() != null && request.getName().isBlank())
             throw new IllegalArgumentException("Họ tên không được để trống");
-        copy(request, employee);
-        // Đồng bộ tình trạng làm việc với quyền đăng nhập: "Đã nghỉ" <=> bị khoá
+
+        // Tính trước trạng thái active và vai trò sau khi cập nhật để kiểm tra chặn tự khoá / khoá ADMIN cuối cùng
+        boolean targetActive = Boolean.TRUE.equals(employee.getActive());
+        WorkStatus targetStatus = employee.getWorkStatus();
         if (request.getWorkStatus() != null) {
-            employee.setWorkStatus(request.getWorkStatus());
-            employee.setActive(request.getWorkStatus() != WorkStatus.INACTIVE);
+            targetStatus = request.getWorkStatus();
+            targetActive = targetStatus != WorkStatus.INACTIVE;
         } else if (request.getActive() != null) {
-            employee.setActive(request.getActive());
-            if (!request.getActive())
-                employee.setWorkStatus(WorkStatus.INACTIVE);
-            else if (employee.getWorkStatus() == WorkStatus.INACTIVE)
-                employee.setWorkStatus(WorkStatus.ACTIVE);
+            targetActive = request.getActive();
+            if (!targetActive) targetStatus = WorkStatus.INACTIVE;
+            else if (targetStatus == WorkStatus.INACTIVE) targetStatus = WorkStatus.ACTIVE;
         }
+        Role targetRole = request.getRoleId() != null ? role(request.getRoleId()) : employee.getRole();
+        checkAdminProtection(employee, targetActive, targetRole);
+
+        copy(request, employee);
+        employee.setWorkStatus(targetStatus);
+        employee.setActive(targetActive);
         if (request.getRoleId() != null)
-            employee.setRole(role(request.getRoleId()));
+            employee.setRole(targetRole);
         return toResponse(employeeRepository.save(employee));
     }
 
@@ -85,10 +93,29 @@ public class EmployeeService {
         Employee employee = employeeRepository.findById(id).orElse(null);
         if (employee == null)
             return false;
+        checkAdminProtection(employee, false, employee.getRole());
         employee.setActive(false);
         employee.setWorkStatus(WorkStatus.INACTIVE);
         employeeRepository.save(employee);
         return true;
+    }
+
+    private void checkAdminProtection(Employee employee, boolean targetActive, Role targetRole) {
+        boolean isSelf = currentUser != null && employee.getId() != null && employee.getId().equals(currentUser.id());
+        boolean wasActiveAdmin = Boolean.TRUE.equals(employee.getActive())
+                && employee.getRole() != null && "ADMIN".equals(employee.getRole().getName());
+        boolean willBeAdmin = targetRole != null && "ADMIN".equals(targetRole.getName());
+
+        if (isSelf && !targetActive) {
+            throw new IllegalArgumentException("Không thể tự cho nghỉ hoặc khoá tài khoản của chính mình");
+        }
+        if (isSelf && wasActiveAdmin && !willBeAdmin) {
+            throw new IllegalArgumentException("Không thể tự hạ quyền quản trị của chính mình");
+        }
+        if (wasActiveAdmin && (!targetActive || !willBeAdmin)
+                && employeeRepository.countByActiveTrueAndRole_Name("ADMIN") <= 1) {
+            throw new IllegalArgumentException("Không thể khoá hoặc hạ quyền quản trị viên hoạt động cuối cùng");
+        }
     }
 
     // Thêm mới: bắt buộc họ tên, email đúng dạng, mật khẩu >= 6, SĐT VN, vai trò
@@ -113,7 +140,7 @@ public class EmployeeService {
     private void copy(EmployeeRequest request, Employee employee) {
         if (request.getEmail() != null)
             employee.setEmail(AccountService.normalizeEmail(request.getEmail()));
-        if (request.getPassword() != null && !request.getPassword().isBlank())
+        if (request.getPassword() != null && !request.getPassword().isEmpty())
             employee.setPassword(request.getPassword());
         if (request.getName() != null)
             employee.setName(request.getName().trim());
