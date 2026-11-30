@@ -151,6 +151,22 @@ class AccountServiceTest {
         assertEquals("newuser@example.com", accountService.register(request).getEmail());
     }
 
+    @Test
+    void registerAndProfileRejectWhitespaceOnlyPassword() {
+        RegisterRequest register = validRequest();
+        register.setPassword("      ");
+        assertThrows(IllegalArgumentException.class, () -> accountService.register(register));
+
+        Customer customer = new Customer();
+        customer.setId(1L);
+        customer.setPassword("123456");
+        when(userRepository.findById(1L)).thenReturn(Optional.of(customer));
+        ProfileUpdateRequest blankPass = new ProfileUpdateRequest();
+        blankPass.setOldPassword("123456");
+        blankPass.setPassword("      ");
+        assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, blankPass, true));
+    }
+
     private RegisterRequest validRequest() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("new@example.com");

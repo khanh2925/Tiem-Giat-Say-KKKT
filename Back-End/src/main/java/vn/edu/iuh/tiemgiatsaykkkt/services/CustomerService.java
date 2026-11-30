@@ -62,7 +62,7 @@ public class CustomerService {
         }
         if (request.getPhoneNumber() != null) validatePhoneNumber(request.getPhoneNumber(), id);
         if (request.getName() != null && request.getName().isBlank()) throw new IllegalArgumentException("Họ tên không được để trống");
-        if (request.getPassword() != null && !request.getPassword().isBlank()) AccountService.checkPassword(request.getPassword());
+        if (request.getPassword() != null && !request.getPassword().isEmpty()) AccountService.checkPassword(request.getPassword());
         copy(request, customer);
         if (request.getActive() != null) customer.setActive(request.getActive());
         return toResponse(customerRepository.save(customer));

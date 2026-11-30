@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { App, Button, Card, Col, DatePicker, Flex, Form, Input, List, Modal, Popconfirm, Row, Select, Space, Table, Tag, Typography } from 'antd';
 import dayjs from 'dayjs';
 import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, ErrorBox, FULL_H, TABLE_Y_TABS, NameAvatar } from '../../components/common/ui';
 import { WORK_SHIFT, WORK_STATUS, ROLE_LABEL } from '../../constants/status';
@@ -16,6 +17,7 @@ const FULL = FULL_H;
 
 // Nhân viên: bảng nhân viên bên trái, phân ca bên phải, thêm / sửa trong hộp thoại
 export default function NhanVien() {
+  const { user } = useAuth();
   const { message } = App.useApp();
   const [employees, setEmployees] = useState([]);
   const [keyword, setKeyword] = useState('');
@@ -65,12 +67,17 @@ export default function NhanVien() {
     { title: 'Vào làm', dataIndex: 'joinDate', width: 110, render: (d) => d && date(d) },
     { align: 'right', width: 190, render: (e) => {
       const quit = e.workStatus === 'INACTIVE';
+      const isSelf = user?.id === e.id;
       return (
         <Space>
           <Button size="small" icon={<Icon name="edit" size={14} />} onClick={() => setEditing(e)}>Sửa</Button>
-          <Popconfirm title={quit ? `Cho ${e.name} đi làm lại?` : `Cho ${e.name} nghỉ việc?`} onConfirm={() => toggleWork(e)}>
-            <Button size="small" danger={!quit}>{quit ? 'Đi làm lại' : 'Cho nghỉ'}</Button>
-          </Popconfirm>
+          {isSelf ? (
+            <Button size="small" disabled title="Không thể tự cho nghỉ tài khoản đang đăng nhập">Cho nghỉ</Button>
+          ) : (
+            <Popconfirm title={quit ? `Cho ${e.name} đi làm lại?` : `Cho ${e.name} nghỉ việc?`} onConfirm={() => toggleWork(e)}>
+              <Button size="small" danger={!quit}>{quit ? 'Đi làm lại' : 'Cho nghỉ'}</Button>
+            </Popconfirm>
+          )}
         </Space>
       );
     } }
@@ -109,10 +116,12 @@ export default function NhanVien() {
 
 // Hộp thoại thêm / sửa nhân viên: có id thì PUT, chưa có thì POST
 function EmployeeModal({ employee: e, onClose, onSaved }) {
+  const { user } = useAuth();
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
   const isNew = !e.id;
+  const isSelf = !isNew && user?.id === e.id;
   const item = (name, label, input, rules) => <Col span={12}><Form.Item name={name} label={label} rules={rules}>{input}</Form.Item></Col>;
 
   const save = async (v) => {
@@ -137,10 +146,13 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
           {item('name', 'Họ tên', <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
           {item('phoneNumber', 'Số điện thoại', <Input type="tel" />, [{ required: true, whitespace: true, message: 'Nhập số điện thoại' }])}
           {item('email', 'Email (dùng để đăng nhập)', <Input placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
-          {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [{ required: isNew, message: 'Nhập mật khẩu' }])}
-          {item('roleId', 'Vai trò', <Select options={ROLES.map(r => ({ value: r.id, label: ROLE_LABEL[r.name] }))} />)}
+          {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [
+            { required: isNew, whitespace: isNew, message: 'Nhập mật khẩu' },
+            { validator: (_, v) => (!v || (v.trim().length > 0 && v.length >= 6) ? Promise.resolve() : Promise.reject(new Error('Mật khẩu cần ít nhất 6 ký tự và không toàn khoảng trắng'))) }
+          ])}
+          {item('roleId', 'Vai trò', <Select disabled={isSelf} options={ROLES.map(r => ({ value: r.id, label: ROLE_LABEL[r.name] }))} />)}
           {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}
-          {item('workStatus', 'Tình trạng', <Select options={optionsOf(WORK_STATUS)} />)}
+          {item('workStatus', 'Tình trạng', <Select disabled={isSelf} options={optionsOf(WORK_STATUS)} />)}
           {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />)}
           <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input /></Form.Item></Col>
         </Row>

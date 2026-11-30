@@ -3,7 +3,7 @@ import { Button, Flex, Image, List, Rate, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import { Modal, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { vnd, date, unit } from '../../utils/format';
+import { vnd, date, unit, stepOf } from '../../utils/format';
 
 const { Text } = Typography;
 
@@ -31,7 +31,7 @@ export default function ChiTietDichVu({ service: s, qty, busy, onChange, onClose
       {/* Giá + thêm vào giỏ trên 1 hàng */}
       <Flex align="center" gap={12}>
         <span style={{ flex: 1 }}><b style={{ fontSize: 20 }}>{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
-        {qty ? <Stepper typing="blur" value={qty} unit={unit(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={onChange} />
+        {qty ? <Stepper typing="blur" value={qty} step={stepOf(s.unit)} unit={unit(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={onChange} />
           : <Button type="primary" loading={busy} icon={<Icon name="plus" size={16} />} onClick={() => onChange(1)}>Thêm vào giỏ</Button>}
       </Flex>
 
