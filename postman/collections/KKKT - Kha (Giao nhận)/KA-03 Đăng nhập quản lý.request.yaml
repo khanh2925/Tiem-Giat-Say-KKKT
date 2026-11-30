@@ -1,0 +1,35 @@
+$kind: http-request
+url: "{{baseUrl}}/api/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"username":"{{adminUsername}}","password":"{{samplePassword}}"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      if (pm.response.code === 200) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          const user = pm.response.json();
+          pm.expect(user.roleName).to.eql("ADMIN");
+          const vars = pm.collectionVariables;
+          ["areaId", "sessionId", "sessionUpdate", "testAreaId", "promotionId", "customerId",
+           "shipperId", "orderId", "pickupId", "returnId", "retryId"].forEach((key) => vars.unset(key));
+          const dateAfter = (days) => {
+            const date = new Date();
+            date.setUTCDate(date.getUTCDate() + days);
+            return date.toISOString().slice(0, 10);
+          };
+          vars.set("runTag", pm.variables.replaceIn("{{$guid}}"));
+          vars.set("promotionStart", dateAfter(-2));
+          vars.set("promotionEnd", dateAfter(4));
+          vars.set("pickupDate", dateAfter(2));
+          vars.set("returnDate", dateAfter(3));
+          vars.set("retryDate", dateAfter(4));
+        });
+      }
+    language: text/javascript
+order: 300

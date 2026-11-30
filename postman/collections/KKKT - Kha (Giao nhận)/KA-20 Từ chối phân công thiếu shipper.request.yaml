@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/api/delivery-assignments"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: |-
+    {"orderId":{{orderId}},"deliverySessionId":{{sessionId}},"assignmentType":"PICKUP"}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 400", () => pm.response.to.have.status(400));
+      if (pm.response.code === 400) {
+        pm.test("Nội dung phản hồi đúng", () => {
+          pm.expect(pm.response.json().message).to.include("Chưa chọn shipper");
+        });
+      }
+    language: text/javascript
+order: 2000
