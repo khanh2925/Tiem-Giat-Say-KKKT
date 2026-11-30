@@ -68,14 +68,15 @@ export default function TaoDon() {
     api.get('/api/delivery-sessions').then(setSessions).catch(() => {});
   }, []);
 
-  // Chọn giao tận nhà cho khách có tài khoản: điền sẵn địa chỉ mặc định (nếu ô còn trống)
+  // Chọn giao tận nhà cho khách có tài khoản: chỉ điền sẵn địa chỉ thuộc phường còn đang phục vụ (giống DatLich.jsx)
   useEffect(() => {
     if (!delivery || !customer || street) return;
     api.get(`/api/customers/${customer.id}/addresses`).then(list => {
-      const a = list.find(x => x.isDefault) || list[0];
+      const served = list.filter(x => areas.some(z => z.id === x.deliveryAreaId));
+      const a = served.find(x => x.isDefault) || served[0];
       if (a) { setStreet(a.address); setAreaId(a.deliveryAreaId); }
     }).catch(() => {});
-  }, [delivery, customer?.id]);
+  }, [delivery, customer?.id, areas]);
   const slots = backSlots(sessions);
   const backValue = back || slots.find(s => !s.disabled)?.value;   // mặc định buổi sớm nhất còn giao được
 
