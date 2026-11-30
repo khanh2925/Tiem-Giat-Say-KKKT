@@ -53,7 +53,9 @@ const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quanti
 // R15: đồ giặt xong nằm ở tiệm quá 30 ngày -> nhắc nhân viên gọi khách tới lấy
 // Giao hụt 2 lần: đơn đã thôi giao tận nhà, lẫn với đơn "Tự tới lấy" thường -> nhắc gọi khách tới quầy
 const holdTag = (o) => <>
-  {o.failedReturns >= 2 && <Tag color="warning" bordered={false} style={{ marginTop: 4 }}>Giao hụt 2 lần · gọi khách tới lấy</Tag>}
+  {o.failedReturns >= 1 && <Tag color="warning" bordered={false} style={{ marginTop: 4 }}>
+    Đã giao hụt {o.failedReturns} lần{o.failedReturns >= 2 && o.status === 'READY_FOR_PICKUP' && !(o.isDelivery ?? o.isPickup) ? ' · gọi khách tới lấy' : ''}
+  </Tag>}
   {o.overdue && <Tag color="error" bordered={false} style={{ marginTop: 4 }}>Quá hạn giữ đồ · {o.waitingDays} ngày</Tag>}
 </>;
 // Nhãn cách gửi / nhận đồ của đơn (thẻ ở bảng điều phối)
