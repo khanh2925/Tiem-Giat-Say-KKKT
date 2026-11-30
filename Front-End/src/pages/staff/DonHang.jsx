@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { App, Badge, Button, Card, Checkbox, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
+import { App, Badge, Button, Card, Checkbox, DatePicker, Flex, Segmented, Select, Table, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText, unit } from '../../utils/format';
+import { vnd, orderCode, dateTime, receivedInRange, shipText, unit } from '../../utils/format';
 import { useBase } from '../../context/AuthContext';
 import './NhanVien.css';
 
@@ -71,6 +71,7 @@ export default function DonHang() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [keyword, setKeyword] = useState('');
+  const [receivedRange, setReceivedRange] = useState(null);
   const [sort, setSort] = useState('NEW');
   const [picked, setPicked] = useState([]);   // trạng thái được tích trong nhóm đang xem (rỗng = mọi trạng thái)
   // Kiểu xem + nhóm lưu trên đường dẫn: kiểm đồ xong bấm Quay lại vẫn về đúng chỗ. Điện thoại mặc định xem dạng thẻ
@@ -96,7 +97,10 @@ export default function DonHang() {
 
   // Lọc theo ô tìm (mã / tên / SĐT), theo nhóm, rồi sắp xếp theo ưu tiên
   const q = norm(keyword);
-  const found = orders.filter(o => !q || norm(orderCode(o.id) + o.id + o.customerName + o.customerPhone).includes(q));
+  const from = receivedRange?.[0]?.format('YYYY-MM-DD');
+  const to = receivedRange?.[1]?.format('YYYY-MM-DD');
+  const found = orders.filter(o => receivedInRange(o.receivedDate, from, to) &&
+    (!q || norm(orderCode(o.id) + o.id + o.customerName + o.customerPhone).includes(q)));
   const boardCols = BOARD_COLUMNS.filter(st => !SIDE_COLUMNS.includes(st) || found.some(o => o.status === st));
   const group = GROUPS.find(g => g.key === tab);
   const inTab = found.filter(o => inGroup(o, group));
@@ -130,6 +134,7 @@ export default function DonHang() {
     <div className="page">
       <PageHeader title="Đơn hàng" onRefresh={load}>
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Mã đơn, tên hoặc SĐT khách" />
+        <DatePicker.RangePicker value={receivedRange} onChange={setReceivedRange} format="DD/MM/YYYY" placeholder={['Nhận từ ngày', 'Nhận đến ngày']} />
         <Segmented value={view} onChange={v => setParam('view', v)} aria-label="Kiểu xem" options={[
           { value: 'list', label: 'Danh sách' },
           { value: 'cards', label: 'Thẻ' },
