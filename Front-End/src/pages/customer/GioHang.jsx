@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Loading, Empty, ErrorBox, TotalRow, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit } from '../../utils/format';
+import { vnd, unit, stepOf } from '../../utils/format';
 import './KhachTrang.css';
 
 const { Text } = Typography;
@@ -25,10 +25,11 @@ export default function GioHang() {
     api.get('/api/services').then(list => setImages(Object.fromEntries(list.map(s => [s.id, s.imageUrl])))).catch(() => {});
   }, [base]);
 
-  // Đổi số lượng 1 dòng (PUT), số lượng tối thiểu là 1; món tính theo cái thì làm tròn số nguyên
+  // Đổi số lượng 1 dòng (PUT): tối thiểu 0.5 cho KG và 1 cho món; món tính theo cái làm tròn số nguyên
   async function setQty(line, quantity) {
     if (line.unit !== 'KG') quantity = Math.round(quantity);
-    if (quantity < 1 || quantity === line.quantity) return;
+    const minQty = stepOf(line.unit);
+    if (quantity < minQty || quantity === line.quantity) return;
     try { setCart(await api.put(`${base}/items/${line.id}`, { serviceId: line.serviceId, quantity })); }
     catch (e) { message.error(e.message); }
   }
@@ -48,8 +49,8 @@ export default function GioHang() {
     return <Card title="Giỏ dịch vụ"><Empty text="Giỏ đang trống."><Button type="primary" onClick={() => navigate('/')}>Chọn dịch vụ</Button></Empty></Card>;
   }
 
-  // Tổng khối lượng / số món (danh sách bên dưới đã thấy có mấy dịch vụ nên không đếm lại)
-  const kg = items.filter(l => l.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0);
+  // Tổng khối lượng / số món (làm tròn 1 chữ số thập phân tránh lỗi float IEEE-754)
+  const kg = Math.round(items.filter(l => l.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0) * 10) / 10;
   const pieces = items.filter(l => l.unit !== 'KG').reduce((sum, l) => sum + l.quantity, 0);
   const sub = [kg && kg + ' kg', pieces && pieces + ' món'].filter(Boolean).join(', ');
 
@@ -65,7 +66,7 @@ export default function GioHang() {
                 <Text type="secondary">{vnd(l.unitPrice)}/{unit(l.unit)}</Text>
               </Flex>
               <Flex gap={10} align="center" style={{ marginLeft: 'auto' }}>
-                <Stepper typing="blur" value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <Stepper typing="blur" value={l.quantity} step={stepOf(l.unit)} min={stepOf(l.unit)} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 84, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
                 <Popconfirm title={`Xóa ${l.serviceName} khỏi giỏ?`} okText="Xóa" cancelText="Hủy" onConfirm={() => remove(l)}>
                   <Button danger aria-label={'Xóa ' + l.serviceName} icon={<Icon name="trash" size={16} />} />

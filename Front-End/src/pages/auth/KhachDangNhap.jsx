@@ -108,7 +108,7 @@ export default function KhachDangNhap() {
             </Form.Item>
           </>
         )}
-        <Form.Item name="password" rules={[{ required: true, min: 6, message: 'Mật khẩu cần ít nhất 6 ký tự.' }]}>
+        <Form.Item name="password" rules={[{ required: true, whitespace: true, min: 6, message: 'Mật khẩu cần ít nhất 6 ký tự và không toàn khoảng trắng.' }]}>
           <Input.Password {...pill('Mật khẩu (ít nhất 6 ký tự)')} autoComplete={isLogin ? 'current-password' : 'new-password'} />
         </Form.Item>
 

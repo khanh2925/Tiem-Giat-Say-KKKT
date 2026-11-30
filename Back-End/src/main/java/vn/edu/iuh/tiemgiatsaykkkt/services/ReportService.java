@@ -45,8 +45,8 @@ public class ReportService {
         LocalDateTime startAt = start.atStartOfDay();
         LocalDateTime endAt = end.plusDays(1).atStartOfDay();
 
-        // Đơn thuộc khoảng theo mốc ngày của đơn (xem orderDate)
-        List<Order> orders = orderRepository.findAll().stream()
+        // Đơn thuộc khoảng theo mốc ngày tạo cố định của đơn (fallback cho dữ liệu cũ chưa có createdAt)
+        List<Order> orders = orderRepository.findAllForReport().stream()
                 .filter(order -> isWithin(orderDate(order), startAt, endAt))
                 .toList();
 
@@ -58,15 +58,11 @@ public class ReportService {
                 .filter(order -> order.getStatus() == OrderStatus.COMPLETED)
                 .count());
         response.setTotalCustomers(customerRepository.count());
-        response.setActiveCustomers(customerRepository.findAll().stream()
-                .filter(customer -> Boolean.TRUE.equals(customer.getActive()))
-                .count());
+        response.setActiveCustomers(customerRepository.countByActiveTrue());
 
-        // Doanh thu: chỉ tiền đã thu (SUCCESS), tính theo ngày thu tiền
-        List<Payment> paid = paymentRepository.findAll().stream()
-                .filter(payment -> payment.getStatus() == PaymentStatus.SUCCESS)
-                .filter(payment -> isWithin(payment.getPaymentDate(), startAt, endAt))
-                .toList();
+        // Doanh thu: lọc trực tiếp trên DB các thanh toán SUCCESS trong khoảng ngày
+        List<Payment> paid = paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
+                PaymentStatus.SUCCESS, startAt, endAt);
         response.setRevenue(paid.stream().mapToDouble(Payment::getAmount).sum());
         response.setPaidOrders(paid.size());
 
@@ -101,30 +97,31 @@ public class ReportService {
         return response;
     }
 
-    // Mốc ngày của đơn (Order chưa có cột ngày tạo): ngày nhận đồ -> ngày thu tiền -> ngày trả
-    // -> ngày hẹn lấy/giao sớm nhất; đơn chưa có mốc nào là đơn mới đang chờ, tính vào hôm nay
-    // (đơn huỷ không có mốc nào thì bỏ qua)
+    // Ưu tiên ngày tạo cố định createdAt (tránh đơn PENDING trôi sang hôm nay và đếm CANCELLED nhất quán);
+    // chỉ fallback sang các mốc cũ cho dữ liệu mẫu chưa có createdAt
     private LocalDateTime orderDate(Order order) {
+        if (order.getCreatedAt() != null) return order.getCreatedAt();
         if (order.getReceivedDate() != null) return order.getReceivedDate();
         Payment payment = order.getPayment();
         if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS && payment.getPaymentDate() != null)
             return payment.getPaymentDate();
         if (order.getReturnedDate() != null) return order.getReturnedDate();
+        if (order.getPickupDate() != null) return order.getPickupDate().atStartOfDay();
         return (order.getDeliveryAssignments() == null ? List.<DeliveryAssignment>of() : order.getDeliveryAssignments()).stream()
                 .map(DeliveryAssignment::getExpectedDeliveryDate)
                 .filter(Objects::nonNull)
                 .min(Comparator.naturalOrder())
                 .map(LocalDate::atStartOfDay)
-                .orElse(order.getStatus() == OrderStatus.CANCELLED ? null : LocalDateTime.now());
+                .orElse(null);
     }
 
     private List<ShipperDeliverySummaryResponse> summarizeShipperDeliveries(
             LocalDateTime startAt, LocalDateTime endAt) {
         Map<Long, ShipperDeliverySummaryResponse> summaries = new LinkedHashMap<>();
-        for (DeliveryAssignment assignment : deliveryAssignmentRepository.findAll()) {
-            if (assignment.getDeliveryStatus() != DeliveryStatus.DELIVERED
-                    || !isWithin(assignment.getDeliveredAt(), startAt, endAt)
-                    || assignment.getDeliveryStaff() == null) {
+        List<DeliveryAssignment> delivered = deliveryAssignmentRepository.findDeliveredWithStaffBetween(
+                DeliveryStatus.DELIVERED, startAt, endAt);
+        for (DeliveryAssignment assignment : delivered) {
+            if (assignment.getDeliveryStaff() == null) {
                 continue;
             }
 

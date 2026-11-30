@@ -29,6 +29,7 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY) private DeliverySession pickupSession;
     private LocalDate returnDate;      // ngày hẹn giao lại (chỉ khi giao tận nhà)
     @ManyToOne(fetch = FetchType.LAZY) private DeliverySession returnSession;
+    private LocalDateTime createdAt;   // thời điểm tạo đơn, cố định cho báo cáo thống kê
     private LocalDateTime receivedDate;
     private LocalDateTime returnedDate;
     private LocalDateTime readyDate;   // lúc giặt xong, bắt đầu tính ngày giữ đồ ở tiệm (R15)
@@ -46,6 +47,11 @@ public class Order {
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "order") private Payment payment;
     @OneToMany(mappedBy = "order") private List<DeliveryAssignment> deliveryAssignments;
     @OneToMany(mappedBy = "order") private List<OrderImage> orderImages;   // ảnh tiếp nhận
+
+    @PrePersist
+    void onCreate() {
+        if (createdAt == null) createdAt = LocalDateTime.now();
+    }
 
     // Đơn có giao tận nhà không (đơn tạo trước khi có cột is_delivery thì lấy theo isPickup)
     public boolean homeDelivery() {

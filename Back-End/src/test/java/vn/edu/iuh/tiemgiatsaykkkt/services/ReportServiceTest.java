@@ -6,7 +6,6 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReportSummaryResponse;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
@@ -27,6 +26,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,37 +50,30 @@ class ReportServiceTest {
         notReceived.setOrderDetails(List.of(detail(laundryService, 100)));
         Order cancelled = order(OrderStatus.CANCELLED, LocalDateTime.of(2026, 10, 12, 9, 0));
         cancelled.setOrderDetails(List.of(detail(laundryService, 50)));
-        when(orderRepository.findAll()).thenReturn(List.of(included, notReceived, cancelled));
+        when(orderRepository.findAllForReport()).thenReturn(List.of(included, notReceived, cancelled));
 
-        Customer activeCustomer = new Customer();
-        activeCustomer.setActive(true);
-        Customer inactiveCustomer = new Customer();
-        inactiveCustomer.setActive(false);
         when(customerRepository.count()).thenReturn(2L);
-        when(customerRepository.findAll()).thenReturn(List.of(activeCustomer, inactiveCustomer));
+        when(customerRepository.countByActiveTrue()).thenReturn(1L);
 
-        when(paymentRepository.findAll()).thenReturn(List.of(
-                payment(120_000, PaymentStatus.SUCCESS, LocalDateTime.of(2026, 10, 15, 10, 0)),
-                payment(900_000, PaymentStatus.PENDING, LocalDateTime.of(2026, 10, 15, 10, 0)),
-                payment(70_000, PaymentStatus.SUCCESS, LocalDateTime.of(2026, 9, 30, 10, 0)),
-                payment(50_000, PaymentStatus.SUCCESS, null)));
+        when(paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
+                eq(PaymentStatus.SUCCESS), any(), any()))
+                .thenReturn(List.of(payment(120_000, PaymentStatus.SUCCESS, LocalDateTime.of(2026, 10, 15, 10, 0))));
 
         Employee shipper = new Employee();
         shipper.setId(4L);
         shipper.setName("Anh Ship");
-        when(deliveryAssignmentRepository.findAll()).thenReturn(List.of(
-                assignment(shipper, "PICKUP", DeliveryStatus.DELIVERED,
-                        LocalDateTime.of(2026, 10, 11, 8, 0)),
-                assignment(shipper, "RETURN", DeliveryStatus.DELIVERED,
-                        LocalDateTime.of(2026, 10, 13, 17, 0)),
-                assignment(shipper, "RETURN", DeliveryStatus.FAILED,
-                        LocalDateTime.of(2026, 10, 14, 17, 0))));
+        when(deliveryAssignmentRepository.findDeliveredWithStaffBetween(
+                eq(DeliveryStatus.DELIVERED), any(), any()))
+                .thenReturn(List.of(
+                        assignment(shipper, "PICKUP", DeliveryStatus.DELIVERED, LocalDateTime.of(2026, 10, 11, 8, 0)),
+                        assignment(shipper, "RETURN", DeliveryStatus.DELIVERED, LocalDateTime.of(2026, 10, 13, 17, 0))));
 
         ReportSummaryResponse result = reportService.summary(
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
 
         assertEquals(2, result.getTotalOrders());
         assertEquals(1, result.getCompletedOrders());
+        assertEquals(1, result.getActiveCustomers());
         assertEquals(120_000, result.getRevenue());
         assertEquals(1L, result.getServiceOrders().get("Giặt sấy"));
         assertEquals(1, result.getPaidOrders());
@@ -96,16 +90,15 @@ class ReportServiceTest {
         Order oldOrder = order(OrderStatus.COMPLETED, first.minusDays(1));
         Order unpaidOrder = order(OrderStatus.PENDING_PAYMENT, first);
         unpaidOrder.setTotalPrice(9_000_000.0);
-        when(orderRepository.findAll()).thenReturn(List.of(oldOrder, unpaidOrder,
+        when(orderRepository.findAllForReport()).thenReturn(List.of(oldOrder, unpaidOrder,
                 order(OrderStatus.COMPLETED, nextMonth.minusNanos(1)),
                 order(OrderStatus.PENDING, nextMonth), order(OrderStatus.PENDING, null)));
+
         Payment latePayment = payment(100_000, PaymentStatus.SUCCESS, first);
         latePayment.setOrder(oldOrder);
-        when(paymentRepository.findAll()).thenReturn(List.of(latePayment,
-                payment(20_000, PaymentStatus.SUCCESS, nextMonth.minusNanos(1)),
-                payment(300_000, PaymentStatus.SUCCESS, nextMonth),
-                payment(400_000, PaymentStatus.SUCCESS, first.minusNanos(1)),
-                payment(500_000, PaymentStatus.FAILED, first)));
+        when(paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
+                eq(PaymentStatus.SUCCESS), eq(first), eq(nextMonth)))
+                .thenReturn(List.of(latePayment, payment(20_000, PaymentStatus.SUCCESS, nextMonth.minusNanos(1))));
 
         ReportSummaryResponse result = reportService.summary(first.toLocalDate(),
                 nextMonth.minusDays(1).toLocalDate());
@@ -125,7 +118,7 @@ class ReportServiceTest {
         first.setOrderDetails(List.of(detail(popular, 3)));
         Order second = order(OrderStatus.COMPLETED, LocalDateTime.of(2026, 10, 11, 9, 0));
         second.setOrderDetails(List.of(detail(popular, 2), detail(pieces, 50), detail(pieces, 10)));
-        when(orderRepository.findAll()).thenReturn(List.of(first, second));
+        when(orderRepository.findAllForReport()).thenReturn(List.of(first, second));
 
         ReportSummaryResponse result = reportService.summary(
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
@@ -137,36 +130,42 @@ class ReportServiceTest {
     }
 
     @Test
-    void ordersWithoutReceivedDateUsePaymentDateOrCountAsToday() {
-        LocalDate today = LocalDate.now();
-        Order newPending = order(OrderStatus.PENDING, null);
-        Order paidNoReceive = order(OrderStatus.COMPLETED, null);
-        Payment payment = payment(50_000, PaymentStatus.SUCCESS, today.atTime(10, 0));
-        paidNoReceive.setPayment(payment);
-        Order cancelledNoDate = order(OrderStatus.CANCELLED, null);
-        when(orderRepository.findAll()).thenReturn(List.of(newPending, paidNoReceive, cancelledNoDate));
-        when(paymentRepository.findAll()).thenReturn(List.of(payment));
+    void createdAtFixesPendingOrdersInCreationPeriodAndCountsCancelledConsistently() {
+        LocalDate oct10 = LocalDate.of(2026, 10, 10);
+        LocalDate today = LocalDate.of(2026, 11, 30);
 
-        ReportSummaryResponse result = reportService.summary(today, today);
+        Order pendingOct = new Order();
+        pendingOct.setStatus(OrderStatus.PENDING);
+        pendingOct.setCreatedAt(oct10.atTime(9, 0));
 
-        assertEquals(2, result.getTotalOrders());
-        assertEquals(1L, result.getOrdersByStatus().get(OrderStatus.PENDING.name()));
-        assertEquals(50_000, result.getRevenue());
+        Order cancelledOct = new Order();
+        cancelledOct.setStatus(OrderStatus.CANCELLED);
+        cancelledOct.setCreatedAt(oct10.atTime(11, 0));
+
+        when(orderRepository.findAllForReport()).thenReturn(List.of(pendingOct, cancelledOct));
+
+        ReportSummaryResponse octReport = reportService.summary(oct10, oct10);
+        assertEquals(2, octReport.getTotalOrders());
+        assertEquals(1L, octReport.getOrdersByStatus().get(OrderStatus.PENDING.name()));
+        assertEquals(1L, octReport.getOrdersByStatus().get(OrderStatus.CANCELLED.name()));
+
+        // Đơn PENDING tạo tháng 10 không bị trôi sang ngày hôm nay
+        ReportSummaryResponse todayReport = reportService.summary(today, today);
+        assertEquals(0, todayReport.getTotalOrders());
     }
 
     @Test
-    void shipperSummaryExcludesFailedUndatedAndOutOfPeriodAssignments() {
+    void shipperSummaryIgnoresNullStaffAndCountsPickupAndReturn() {
         Employee shipper = new Employee();
         shipper.setId(4L);
         shipper.setName("Anh Ship");
         LocalDateTime first = LocalDateTime.of(2026, 10, 1, 0, 0);
-        when(deliveryAssignmentRepository.findAll()).thenReturn(List.of(
-                assignment(shipper, "PICKUP", DeliveryStatus.DELIVERED, first),
-                assignment(shipper, "RETURN", DeliveryStatus.DELIVERED, first.plusMonths(1).minusNanos(1)),
-                assignment(shipper, "RETURN", DeliveryStatus.DELIVERED, first.plusMonths(1)),
-                assignment(shipper, "PICKUP", DeliveryStatus.DELIVERED, null),
-                assignment(shipper, "RETURN", DeliveryStatus.FAILED, first),
-                assignment(null, "PICKUP", DeliveryStatus.DELIVERED, first)));
+        when(deliveryAssignmentRepository.findDeliveredWithStaffBetween(
+                eq(DeliveryStatus.DELIVERED), any(), any()))
+                .thenReturn(List.of(
+                        assignment(shipper, "PICKUP", DeliveryStatus.DELIVERED, first),
+                        assignment(shipper, "RETURN", DeliveryStatus.DELIVERED, first.plusDays(1)),
+                        assignment(null, "PICKUP", DeliveryStatus.DELIVERED, first)));
 
         ReportSummaryResponse result = reportService.summary(
                 LocalDate.of(2026, 10, 1), LocalDate.of(2026, 10, 31));
