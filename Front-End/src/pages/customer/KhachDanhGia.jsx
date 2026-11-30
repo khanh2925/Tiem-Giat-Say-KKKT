@@ -112,7 +112,7 @@ function ReviewForm({ order, userId, onSent }) {
           <Checkbox.Group options={QUICK} />
         </Form.Item>
         <Form.Item name="comment" label="Góp ý thêm (không bắt buộc)">
-          <Input.TextArea rows={2} placeholder="Điều bạn hài lòng hoặc chưa hài lòng" />
+          <Input.TextArea rows={2} maxLength={255} showCount placeholder="Điều bạn hài lòng hoặc chưa hài lòng" />
         </Form.Item>
         {stars > 0 && stars <= 2 && (
           <Alert type="warning" showIcon style={{ marginBottom: 14 }} message={<>Đồ có vấn đề cần tiệm xử lý? <Link to="/ho-tro">Tạo yêu cầu hỗ trợ</Link> để tiệm liên hệ lại.</>} />
