@@ -130,7 +130,7 @@ export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing
     <Space.Compact>
       <Button size={size} aria-label="Giảm" disabled={value <= min} onClick={() => onChange(Math.max(min, round(value - step)))}>−{stepText}</Button>
       {typing
-        ? <InputNumber size={size} min={0} step={step} controls={false} aria-label={label} style={{ width: 64, textAlign: 'center' }} suffix={u}
+        ? <InputNumber size={size} min={0} step={step} controls={false} aria-label={label} style={{ width: u ? 96 : 64, textAlign: 'center' }} suffix={u}
             parser={(val) => (val ? String(val).replace(',', '.') : '')}
             {...(typing === 'blur'
               ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
