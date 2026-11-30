@@ -35,6 +35,7 @@ export default function TrangChu() {
   const [results, setResults] = useState(null); // kết quả tìm theo nghĩa: [{ serviceId, score }]
   const [searching, setSearching] = useState(false);
   const [openId, setOpenId] = useState(null);   // dịch vụ đang mở hộp chi tiết
+  const [busyIds, setBusyIds] = useState({});   // chặn bấm đúp gửi trùng request thêm/sửa cùng 1 dịch vụ
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -80,15 +81,19 @@ export default function TrangChu() {
   // Đặt số lượng 1 dịch vụ trong giỏ: 0 = bỏ khỏi giỏ, chưa có thì thêm; món tính theo cái làm tròn số nguyên
   async function setQty(s, q) {
     if (!me) return navigate('/khach/dang-nhap');
+    if (busyIds[s.id]) return;
     const line = cart?.items.find(i => i.serviceId === s.id);
     const base = `/api/carts/${me.id}/items`;
     if (s.unit !== 'KG') q = Math.round(q);
+    setBusyIds(prev => ({ ...prev, [s.id]: true }));
     try {
       if (q <= 0) { if (line) { await api.del(`${base}/${line.id}`); setCart(await api.get(`/api/carts/${me.id}`)); } }
       else if (!line) { setCart(await api.post(base, { serviceId: s.id, quantity: q })); message.success('Đã thêm ' + s.name + ' vào giỏ'); }
       else if (q !== line.quantity) setCart(await api.put(`${base}/${line.id}`, { serviceId: s.id, quantity: q }));
     } catch (e) {
       message.error(e.message);
+    } finally {
+      setBusyIds(prev => ({ ...prev, [s.id]: false }));
     }
   }
 
@@ -180,7 +185,7 @@ export default function TrangChu() {
               <div className="tc-tile-foot">
                 <span><b className="tc-price">{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
                 {qty ? <Stepper typing="blur" value={qty} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
-                  : <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
+                  : <Button size="small" loading={!!busyIds[s.id]} icon={<Icon name="plus" size={14} />} onClick={() => setQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
               </div>
             </Card>
           );
@@ -204,7 +209,7 @@ export default function TrangChu() {
       )}
 
       {byId[openId] && (
-        <ChiTietDichVu service={byId[openId]} qty={qtyOf(openId)} onChange={q => setQty(byId[openId], q)} onClose={() => setOpenId(null)} />
+        <ChiTietDichVu service={byId[openId]} qty={qtyOf(openId)} busy={!!busyIds[openId]} onChange={q => setQty(byId[openId], q)} onClose={() => setOpenId(null)} />
       )}
     </Flex>
   );
