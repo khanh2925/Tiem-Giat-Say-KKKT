@@ -11,13 +11,13 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import java.util.Map;
 import java.util.stream.Collectors;
 
-// Bắt lỗi chung cho mọi controller: trả câu báo tiếng Việt, không trả stack trace.
+// Bắt lỗi chung cho mọi controller: trả JSON {"message": "..."} tiếng Việt, không trả stack trace.
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     // Lỗi validate (@Valid trên DTO) -> 400
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<String> validationError(MethodArgumentNotValidException e) {
+    public ResponseEntity<Map<String, String>> validationError(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
                 .map(err -> err.getDefaultMessage())
                 .filter(m -> m != null && !m.isBlank())
@@ -25,13 +25,14 @@ public class GlobalExceptionHandler {
         if (msg.isBlank()) {
             msg = "Dữ liệu gửi lên không hợp lệ";
         }
-        return ResponseEntity.badRequest().body(msg);
+        return ResponseEntity.badRequest().body(Map.of("message", msg));
     }
 
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
-    public ResponseEntity<String> badRequest(RuntimeException e) {
-        return ResponseEntity.badRequest().body(e.getMessage());
+    public ResponseEntity<Map<String, String>> badRequest(RuntimeException e) {
+        String msg = e.getMessage() != null ? e.getMessage() : "Yêu cầu không hợp lệ";
+        return ResponseEntity.badRequest().body(Map.of("message", msg));
     }
 
     // Không tìm thấy -> 404 {"message": "..."}
@@ -42,14 +43,15 @@ public class GlobalExceptionHandler {
 
     // Đụng vào dữ liệu không phải của mình (CurrentUser.checkCustomer / checkSelf) -> 403
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<String> forbidden(AccessDeniedException e) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Tài khoản của bạn không có quyền làm việc này.");
+    public ResponseEntity<Map<String, String>> forbidden(AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", "Tài khoản của bạn không có quyền làm việc này."));
     }
 
     // Xóa bản ghi đang được chỗ khác dùng (khóa ngoại), hoặc trùng dữ liệu duy nhất -> 409
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<String> conflict(DataIntegrityViolationException e) {
+    public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("Dữ liệu đang được dùng ở chỗ khác hoặc bị trùng, không lưu/xóa được. Hãy tạm ngưng thay vì xóa.");
+                .body(Map.of("message", "Dữ liệu đang được dùng ở chỗ khác hoặc bị trùng, không lưu/xóa được. Hãy tạm ngưng thay vì xóa."));
     }
 }
