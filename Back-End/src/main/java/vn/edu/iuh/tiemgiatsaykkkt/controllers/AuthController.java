@@ -3,6 +3,7 @@ package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,10 +38,12 @@ public class AuthController {
     // POST /api/auth/login {username, password} -> thông tin tài khoản + roleName (ADMIN/STAFF/SHIPPER/CUSTOMER)
     // Đúng mật khẩu thì lưu người dùng vào phiên mới (cookie JSESSIONID); các API sau dựa vào phiên này để phân quyền
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest request, HttpServletRequest req, HttpServletResponse res) {
+    public ResponseEntity<?> login(@Valid @RequestBody LoginRequest request, HttpServletRequest req, HttpServletResponse res) {
         AccountResponse user;
         try { user = service.login(request); }
-        catch (IllegalArgumentException e) { return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(e.getMessage()); }
+        catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("message", e.getMessage()));
+        }
 
         HttpSession old = req.getSession(false);
         if (old != null) old.invalidate();                  // bỏ phiên cũ, cấp phiên mới (chống chiếm phiên)
@@ -61,7 +64,7 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public ResponseEntity<?> register(@RequestBody RegisterRequest request) {
+    public ResponseEntity<?> register(@Valid @RequestBody RegisterRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.register(request));
     }
 }

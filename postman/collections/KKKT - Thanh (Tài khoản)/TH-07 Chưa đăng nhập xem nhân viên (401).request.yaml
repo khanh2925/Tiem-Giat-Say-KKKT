@@ -1,0 +1,11 @@
+$kind: http-request
+name: TH-07 Chưa đăng nhập xem nhân viên (401)
+url: "{{baseUrl}}/api/employees"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 401", function () { pm.response.to.have.status(401); });
+      pm.test("Lỗi có message", function () { pm.expect(pm.response.json().message).to.be.a("string").and.not.empty; });
+    language: text/javascript
+order: 800

@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +26,7 @@ public class ProfileController {
     public ResponseEntity<?> get(@PathVariable Long id) { me.checkSelf(id); return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
 
     @PutMapping("/{id}/profile")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
+    public ResponseEntity<?> update(@PathVariable Long id, @Valid @RequestBody ProfileUpdateRequest request) {
         me.checkSelf(id);
         // Tự đổi mật khẩu của mình thì phải đúng mật khẩu hiện tại; quản lý đặt lại cho người khác thì không cần
         boolean self = id.equals(me.id());

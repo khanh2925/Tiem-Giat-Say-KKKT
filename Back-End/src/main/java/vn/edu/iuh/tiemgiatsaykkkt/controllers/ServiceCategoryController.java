@@ -1,13 +1,16 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ServiceCategoryRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceCategoryResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.ServiceCategory;
 import vn.edu.iuh.tiemgiatsaykkkt.services.ServiceCategoryService;
-import java.util.Optional;
 
 import java.util.List;
+import java.util.Optional;
 
 @RestController
 @RequestMapping("/api/service-categories")
@@ -18,30 +21,35 @@ public class ServiceCategoryController {
 
     // GET /api/service-categories : xem danh sách
     @GetMapping
-    public List<ServiceCategory> getAll() {
-        return service.findAll();
+    public List<ServiceCategoryResponse> getAll() {
+        return service.findAll().stream().map(ServiceCategoryController::toResponse).toList();
     }
 
     // GET /api/service-categories/1 : xem 1 danh mục
     @GetMapping("/{id}")
-    public ResponseEntity<ServiceCategory> getById(@PathVariable Long id) {
-        return ResponseEntity.of(Optional.ofNullable(service.findById(id)));   // không có -> 404
+    public ResponseEntity<ServiceCategoryResponse> getById(@PathVariable Long id) {
+        return ResponseEntity.of(Optional.ofNullable(service.findById(id)).map(ServiceCategoryController::toResponse));
     }
 
     // POST /api/service-categories : thêm mới, body JSON {"name": "Giặt sấy"}
     @PostMapping
-    public ServiceCategory create(@RequestBody ServiceCategory category) {
-        return service.save(category);
+    public ServiceCategoryResponse create(@Valid @RequestBody ServiceCategoryRequest request) {
+        ServiceCategory category = new ServiceCategory();
+        category.setName(request.getName());
+        return toResponse(service.save(category));
     }
 
     // PUT /api/service-categories/1 : sửa
     @PutMapping("/{id}")
-    public ResponseEntity<ServiceCategory> update(@PathVariable Long id, @RequestBody ServiceCategory category) {
+    public ResponseEntity<ServiceCategoryResponse> update(@PathVariable Long id,
+                                                          @Valid @RequestBody ServiceCategoryRequest request) {
         if (service.findById(id) == null) {
             return ResponseEntity.notFound().build();
         }
+        ServiceCategory category = new ServiceCategory();
         category.setId(id);
-        return ResponseEntity.ok(service.save(category));
+        category.setName(request.getName());
+        return ResponseEntity.ok(toResponse(service.save(category)));
     }
 
     // DELETE /api/service-categories/1 : xóa
@@ -51,6 +59,13 @@ public class ServiceCategoryController {
             return ResponseEntity.notFound().build();
         }
         service.delete(id);
-        return ResponseEntity.noContent().build();        // 204
+        return ResponseEntity.noContent().build();
+    }
+
+    private static ServiceCategoryResponse toResponse(ServiceCategory c) {
+        ServiceCategoryResponse res = new ServiceCategoryResponse();
+        res.setId(c.getId());
+        res.setName(c.getName());
+        return res;
     }
 }

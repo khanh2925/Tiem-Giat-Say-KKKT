@@ -1,0 +1,12 @@
+$kind: http-request
+name: KO-12 Bật/tắt dịch vụ
+description: Gọi PUT /api/services/{id}/toggle-active
+url: "{{baseUrl}}/api/services/{{serviceId}}/toggle-active"
+method: PUT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Đã chuyển sang tạm ngưng", function () { pm.expect(pm.response.json().isActive).to.be.false; });
+    language: text/javascript
+order: 1300

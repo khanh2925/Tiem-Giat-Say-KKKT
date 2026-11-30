@@ -1,0 +1,17 @@
+$kind: http-request
+name: TH-03 Đăng ký tài khoản mới
+description: Nếu chạy lại collection, đổi newEmail và newPhone trong collection variables.
+url: "{{baseUrl}}/api/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"email":"{{newEmail}}","password":"123456","phoneNumber":"{{newPhone}}","name":"Thanh kiểm thử"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 201", function () { pm.response.to.have.status(201); });
+      pm.test("Tạo đúng tài khoản", function () { pm.expect(pm.response.json().email).to.eql(pm.variables.get("newEmail")); });
+    language: text/javascript
+order: 400

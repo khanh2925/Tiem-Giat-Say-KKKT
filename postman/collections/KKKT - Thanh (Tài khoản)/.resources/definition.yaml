@@ -1,0 +1,9 @@
+$kind: collection
+description: "Kiểm thử API tài khoản, khách hàng, nhân viên và phân quyền. Chạy schema.sql + sample_data.sql trước. Request đăng ký hợp lệ dùng email/số điện thoại mới; đổi giá trị nếu chạy lại sau khi đã đăng ký."
+variables:
+  baseUrl: http://localhost:8080
+  adminEmail: admin@kkkt.vn
+  customerEmail: an@gmail.com
+  password: "123456"
+  newEmail: thanh.tai.khoan@example.com
+  newPhone: "0999999999"

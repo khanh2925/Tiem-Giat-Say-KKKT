@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-16 Thêm phương thức thanh toán thiếu tên (400)
+description: Kiểm tra validation trên PaymentMethodRequest
+url: "{{baseUrl}}/api/payment-methods"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"","description":"Thiếu tên"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 400", function () { pm.response.to.have.status(400); });
+      pm.test("Có message", function () { pm.expect(pm.response.json().message).to.be.a("string").and.not.empty; });
+    language: text/javascript
+order: 1700

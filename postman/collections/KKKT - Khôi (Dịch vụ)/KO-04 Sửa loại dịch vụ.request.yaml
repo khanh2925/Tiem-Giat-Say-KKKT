@@ -1,0 +1,17 @@
+$kind: http-request
+name: KO-04 Sửa loại dịch vụ
+description: Cập nhật tên loại dịch vụ vừa tạo
+url: "{{baseUrl}}/api/service-categories/{{categoryId}}"
+method: PUT
+headers:
+  Content-Type: application/json
+body:
+  type: json
+  content: '{"name":"Giặt gấu bông Updated"}'
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("Đã đổi tên", function () { pm.expect(pm.response.json().name).to.eql("Giặt gấu bông Updated"); });
+    language: text/javascript
+order: 500

@@ -4,21 +4,36 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
-// Bắt lỗi chung cho mọi controller: trả câu báo tiếng Việt (chuỗi thường), không trả stack trace.
-// Service chỉ cần throw IllegalArgumentException("…") là giao diện hiện đúng câu đó.
+// Bắt lỗi chung cho mọi controller: trả JSON {"message": "..."} tiếng Việt, không trả stack trace.
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    // Lỗi validate (@Valid trên DTO) -> 400
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> validationError(MethodArgumentNotValidException e) {
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .map(err -> err.getDefaultMessage())
+                .filter(m -> m != null && !m.isBlank())
+                .collect(Collectors.joining("; "));
+        if (msg.isBlank()) {
+            msg = "Dữ liệu gửi lên không hợp lệ";
+        }
+        return ResponseEntity.badRequest().body(Map.of("message", msg));
+    }
+
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
-    public ResponseEntity<String> badRequest(RuntimeException e) {
-        return ResponseEntity.badRequest().body(e.getMessage());
+    public ResponseEntity<Map<String, String>> badRequest(RuntimeException e) {
+        String msg = e.getMessage() != null ? e.getMessage() : "Yêu cầu không hợp lệ";
+        return ResponseEntity.badRequest().body(Map.of("message", msg));
     }
 
     // Không tìm thấy -> 404 {"message": "..."}
@@ -29,32 +44,35 @@ public class GlobalExceptionHandler {
 
     // Đụng vào dữ liệu không phải của mình (CurrentUser.checkCustomer / checkSelf) -> 403
     @ExceptionHandler(AccessDeniedException.class)
-    public ResponseEntity<String> forbidden(AccessDeniedException e) {
-        return ResponseEntity.status(HttpStatus.FORBIDDEN).body("Tài khoản của bạn không có quyền làm việc này.");
+    public ResponseEntity<Map<String, String>> forbidden(AccessDeniedException e) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .body(Map.of("message", "Tài khoản của bạn không có quyền làm việc này."));
     }
 
     // Xóa bản ghi đang được chỗ khác dùng (khóa ngoại), hoặc trùng dữ liệu duy nhất -> 409
     @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<String> conflict(DataIntegrityViolationException e) {
+    public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
         Throwable root = e.getMostSpecificCause();
         String msg = (root != null && root.getMessage() != null ? root.getMessage() : "")
                 .toLowerCase(Locale.ROOT);
         if (msg.contains("uk_user_email") || (msg.contains("duplicate") && msg.contains("email"))) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Email đã được sử dụng");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Email đã được sử dụng"));
         }
         if (msg.contains("uk_user_phone") || (msg.contains("duplicate") && msg.contains("phone_number"))) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Số điện thoại đã được sử dụng");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Số điện thoại đã được sử dụng"));
         }
         if (msg.contains("uk_cart_detail_cart_service") || (msg.contains("duplicate") && msg.contains("cart_detail"))) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Dịch vụ này đang được cập nhật trong giỏ, vui lòng thử lại.");
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "Dịch vụ này đang được cập nhật trong giỏ, vui lòng thử lại."));
         }
         if (msg.contains("uk_cart_customer")) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Giỏ dịch vụ đang được khởi tạo, vui lòng thử lại.");
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("message", "Giỏ dịch vụ đang được khởi tạo, vui lòng thử lại."));
         }
         if (msg.contains("uk_role_name")) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body("Tên vai trò đã tồn tại.");
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", "Tên vai trò đã tồn tại."));
         }
         return ResponseEntity.status(HttpStatus.CONFLICT)
-                .body("Dữ liệu đang được dùng ở chỗ khác hoặc bị trùng, không lưu/xóa được. Hãy tạm ngưng thay vì xóa.");
+                .body(Map.of("message", "Dữ liệu đang được dùng ở chỗ khác hoặc bị trùng, không lưu/xóa được. Hãy tạm ngưng thay vì xóa."));
     }
 }
