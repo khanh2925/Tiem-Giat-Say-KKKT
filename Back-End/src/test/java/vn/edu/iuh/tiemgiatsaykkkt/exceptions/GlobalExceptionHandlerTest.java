@@ -66,4 +66,15 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
         assertEquals("Tên vai trò đã tồn tại.", res.getBody().get("message"));
     }
+
+    @Test
+    void mapsDataTooLongToBadRequest() {
+        DataIntegrityViolationException ex = new DataIntegrityViolationException(
+                "could not execute statement",
+                new RuntimeException("Data too long for column 'comment' at row 1")
+        );
+        ResponseEntity<Map<String, String>> res = handler.conflict(ex);
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals("Nội dung hoặc ảnh quá dài", res.getBody().get("message"));
+    }
 }
