@@ -4,6 +4,7 @@ package vn.edu.iuh.tiemgiatsaykkkt.ai.chat;
 public class ChatResponse {
     private String answer;
     private String sessionId;
+    private DonNhap donNhap;   // đơn nháp bot vừa soạn (null nếu không có), khung chat hiện nút "Đặt đơn này"
 
     public ChatResponse() {
     }
@@ -17,4 +18,6 @@ public class ChatResponse {
     public void setAnswer(String answer) { this.answer = answer; }
     public String getSessionId() { return sessionId; }
     public void setSessionId(String sessionId) { this.sessionId = sessionId; }
+    public DonNhap getDonNhap() { return donNhap; }
+    public void setDonNhap(DonNhap donNhap) { this.donNhap = donNhap; }
 }
