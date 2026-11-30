@@ -1,0 +1,12 @@
+$kind: http-request
+description: "Thu tiền xong thì đơn tự hoàn tất (R9), không cần bấm hoàn thành"
+url: "{{baseUrl}}/api/orders/1"
+method: GET
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("Status 200", function () { pm.response.to.have.status(200); });
+      pm.test("status = COMPLETED", function () { pm.expect(pm.response.json().status).to.eql("COMPLETED"); });
+      pm.test("Có returnedDate", function () { pm.expect(pm.response.json().returnedDate).to.not.be.null; });
+    language: text/javascript
+order: 26000

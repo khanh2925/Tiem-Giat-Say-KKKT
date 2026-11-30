@@ -3,6 +3,7 @@
 > Tổng hợp từ: sơ đồ use case đã chốt, tài liệu "Nghiệp vụ theo từng actor" (chốt 04/10/2026), và các quyết định khi dựng Back-End (23/10/2026).
 > Tên use case trong file này giữ **đúng tên trên sơ đồ use case**.
 > Mục 7 ghi những chỗ tài liệu và code hiện tại **chưa khớp**, cần nhóm chốt.
+> Mục 9 ghi **lịch sử thay đổi nghiệp vụ** (ngày, quy tắc / use case bị đổi, chỗ sửa trong code) để truy vết.
 
 ## Mục lục
 
@@ -14,6 +15,7 @@
 6. [Trạng thái đơn hàng, giao nhận, thanh toán](#6-trạng-thái-đơn-hàng-giao-nhận-thanh-toán)
 7. [Chỗ chưa khớp giữa tài liệu và code / cần chốt](#7-chỗ-chưa-khớp-giữa-tài-liệu-và-code--cần-chốt)
 8. [Phân công theo use case](#8-phân-công-theo-use-case)
+9. [Lịch sử thay đổi nghiệp vụ](#9-lịch-sử-thay-đổi-nghiệp-vụ)
 
 ---
 
@@ -35,19 +37,22 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | # | Quy tắc |
 |---|---|
 | R1 | Ai gửi đồ cũng phải có **tên và số điện thoại**. Khách tới quầy chưa có tài khoản vẫn được tạo **hồ sơ khách hàng**. |
-| R2 | **Số điện thoại là duy nhất.** Khách đã gửi đồ tại quầy, sau đó đăng ký bằng đúng số đó thì thấy luôn các đơn cũ. |
+| R2 | **Số điện thoại là duy nhất** (mỗi tài khoản một số). Đơn của khách vãng lai chỉ lưu tên + SĐT trong đơn để tiệm gọi khách và để tra cứu kèm mã đơn; **không tự gắn** vào tài khoản trùng số (chưa xác minh SĐT bằng OTP nên tránh người khác nhận vơ đơn). |
 | R3 | Chỉ giao nhận trong các **phường** Quản lý khai báo. Hệ thống làm theo phường, không đo bán kính. Khách ngoài khu vực chỉ chọn được "tự mang tới quầy". |
-| R4 | Phí ship **tính theo lượt**: lấy đồ là 1 lượt, giao đồ là 1 lượt. Mặc định đồng giá mọi phường, Quản lý sửa được. Sửa phí thì đơn mới tính giá mới, đơn cũ giữ giá cũ. |
-| R5 | Khách chọn **ngày và buổi** (sáng, chiều, tối), không chọn giờ chính xác. Buổi giao phải cách buổi lấy **ít nhất 2 buổi** (Quản lý sửa được con số này). |
+| R4 | Phí ship **tính theo lượt**: lấy đồ là 1 lượt, giao đồ là 1 lượt. Mặc định đồng giá mọi phường, Quản lý sửa được. Sửa phí thì đơn mới tính giá mới, đơn cũ giữ giá cũ. Khách **bỏ một chiều tận nhà** (tự mang đồ tới thay vì chờ ship lấy, hoặc tự tới quầy lấy thay vì chờ ship giao) thì đơn **trừ phí chiều đó** (thay đổi 14/11, xem mục 9). |
+| R5 | Khách chọn **ngày và buổi** (sáng, chiều, tối), không chọn giờ chính xác. Buổi giao phải cách buổi lấy **ít nhất 2 buổi** (Quản lý sửa được con số này); đếm cả buổi đang tắt, vd tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày. |
 | R6 | Buổi giao khách chọn chỉ là **dự kiến**. Tiệm không kịp thì nhân viên gọi khách hẹn lại và sửa buổi giao. |
 | R7 | **Giá lúc đặt là tạm tính.** Giá chính thức có sau khi tiệm cân, kiểm đồ. |
 | R8 | Thêm hoặc bỏ dịch vụ khi tiếp nhận đồ **chỉ làm sau khi đã gọi điện xác nhận với khách**. Mỗi lần thay đổi, hệ thống ghi một dòng lịch sử vào ghi chú đơn. |
-| R9 | Khách **trả tiền một lần, khi nhận lại đồ**. Tại quầy: tiền mặt hoặc chuyển khoản. Giao tận nhà: chuyển khoản lúc nhận đồ, **ship không nhận tiền mặt**. Không có cổng thanh toán online. |
+| R9 | Khách **trả tiền một lần, khi nhận lại đồ**. Tại quầy: tiền mặt hoặc chuyển khoản. Giao tận nhà: chuyển khoản lúc nhận đồ, **ship không nhận tiền mặt**. Không có cổng thanh toán online. Đơn **đang được ship giao** thì quầy không thu (đồ đang ở chỗ ship). |
 | R10 | **Phân công ship do người ở tiệm làm bằng tay.** Hệ thống chỉ gom đơn theo phường và gợi ý ship đang giữ ít đơn nhất. |
 | R11 | **Giao hụt 2 lần** thì thôi giao, đồ để tại tiệm, khách tự tới quầy lấy. |
 | R12 | Đơn lưu **giá dịch vụ tại thời điểm đặt** (đơn giá trong chi tiết đơn). Quản lý đổi giá dịch vụ không làm thay đổi đơn cũ. |
 | R13 | Hệ thống ghi lại **ai tạo đơn, ai xử lý, ai thu tiền, ai giao**. Mỗi nhân viên một tài khoản. |
 | R14 | Dịch vụ, phường, buổi, phương thức thanh toán đã được dùng thì **chỉ tạm ngưng**, không xoá. |
+| R15 | Đồ giặt xong tiệm **giữ tối đa 30 ngày**. Quá hạn, màn nhân viên gắn nhãn đỏ "Quá hạn giữ đồ" để gọi khách tới lấy; hệ thống không tự xử lý đồ. |
+| R16 | **Lấy hụt 2 lần** (ship tới nhà không gặp khách) thì tiệm huỷ đơn; đồ vẫn ở nhà khách, chưa thu tiền, khách đặt lại khi tiện. |
+| R17 | **Đã bắt đầu giặt thì không huỷ đơn**. Chỉ huỷ khi đơn còn chờ lấy đồ hoặc đang kiểm đồ; từ "Đang giặt" trở đi khách nhận lại đồ và thanh toán. |
 
 ---
 
@@ -61,7 +66,7 @@ Công nghệ: React + TypeScript (Front-End), Spring Boot REST API + Spring Data
 | Khách hàng | Người đã có tài khoản | Kế thừa mọi việc của Khách vãng lai, thêm đặt hàng, theo dõi đơn, đánh giá, gửi hỗ trợ. |
 | Nhân viên | **Nhân viên cửa hàng**: đứng quầy và xử lý đồ | Không tách quyền đứng quầy và xử lý đồ, vì tiệm thật thường một người làm cả hai. |
 | Nhân viên vận chuyển | Ship | Chỉ thấy đơn được phân cho mình. |
-| Quản lý | Chủ tiệm | Các mục quản lý, báo cáo, thiết lập giao nhận. **Làm được mọi việc của Nhân viên.** |
+| Quản lý | Chủ tiệm | Các mục quản lý, báo cáo, thiết lập giao nhận, tra cứu. **Không làm việc của Nhân viên** (tạo đơn tại quầy, xử lý đơn, phân công ship, trả lời hỗ trợ); chỉ xem danh sách đơn, khách để quản lý. |
 
 Hệ thống có 3 loại tài khoản nội bộ: Quản lý, Nhân viên cửa hàng, Nhân viên vận chuyển. Một người có thể vừa là nhân viên cửa hàng vừa là ship.
 
@@ -92,7 +97,7 @@ Hệ thống có 3 loại tài khoản nội bộ: Quản lý, Nhân viên cửa
 | | Quản lý khách hàng | Quản lý | «include» Đăng nhập |
 | | Quản lý giao nhận | Quản lý | «include» Đăng nhập |
 | Tra cứu | Tra cứu | Khách vãng lai, Khách hàng, Nhân viên, NV vận chuyển | «include» Đăng nhập (trừ phần Khách vãng lai xem công khai) |
-| | Tra cứu đơn hàng | Khách hàng, Nhân viên | «extend» Tra cứu |
+| | Tra cứu đơn hàng | Khách hàng, Nhân viên, Quản lý (chỉ xem) | «extend» Tra cứu |
 | | Tra cứu khách hàng | Nhân viên | «extend» Tra cứu |
 | | Tra cứu nhân viên | Quản lý | «extend» Tra cứu |
 | | Tra cứu khuyến mãi | Mọi người | «extend» Tra cứu |
@@ -202,10 +207,11 @@ LẤY HÀNG (1)
 
 ### 4.5 Quản lý
 
-- Làm được mọi việc của Nhân viên (kể cả phân công ship).
+- Chỉ làm việc của Quản lý như sơ đồ use case; **không** tạo đơn tại quầy, xử lý đơn, kiểm đồ, thu tiền, phân công ship hay trả lời hỗ trợ (đó là việc của Nhân viên). Backend trả 403 nếu tài khoản quản lý gọi các API đó.
+- **Tra cứu**: đơn hàng (chỉ xem, không mở màn xử lý), nhân viên, dịch vụ, khuyến mãi (UC26 Tra cứu nhân viên mở rộng Tra cứu).
 - Quản lý danh mục: loại dịch vụ, dịch vụ, phương thức thanh toán, khuyến mãi.
 - Quản lý con người: nhân viên (tạo tài khoản, chọn loại), khách hàng.
-- Quản lý đánh giá.
+- Quản lý đánh giá: chỉ ẩn/hiện, không xóa.
 - **Quản lý giao nhận**: khu vực (phường), phí ship, buổi giao nhận.
 - Báo cáo và thống kê.
 
@@ -309,9 +315,10 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 | Chốt giá chính thức | Tổng = Σ(số lượng × đơn giá) + phí ship − khuyến mãi | Tính lại từ đầu mỗi lần sửa |
 | Đổi trạng thái | Đang giặt → Đã xong → … (mục 6) | Không cho lùi trạng thái |
 | Phân công ship | Xem 4.3.1 | R10 |
-| Thu tiền tại quầy | Chọn phương thức, bấm "đã thu", trả đồ | R9, ghi người thu |
+| Thu tiền tại quầy | Chọn phương thức, bấm "đã thu", trả đồ | R9, ghi người thu. Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, trừ phí chiều giao (R4), đóng lượt ship giao còn mở |
+| Khách tự mang đồ tới | Đơn hẹn ship lấy nhưng khách mang tới quầy: bấm "Khách tự mang tới" | Trừ phí chiều lấy (R4), đóng lượt ship lấy còn mở |
 | Hẹn lại buổi giao | Sửa ngày/buổi giao khi không kịp | R6 |
-| Huỷ đơn | Khách không giặt nữa | Không huỷ đơn đã thanh toán |
+| Huỷ đơn | Khách không giặt nữa | Không huỷ đơn đã thanh toán. Huỷ thì đóng các lượt ship còn mở |
 
 - **Dữ liệu**: Order, OrderDetail, OrderImage, Payment, DeliveryAssignment.
 
@@ -327,7 +334,7 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 #### UC12. Lấy hàng (từ nhà khách về tiệm)
 - **Luồng chính**: bấm "Bắt đầu chuyến" → tới nhà khách → nhận đồ, đếm số túi, ghi mã đơn lên túi → bấm "Đã lấy", nhập số túi → mang về tiệm giao cho nhân viên cửa hàng cân.
 - **Luồng phụ**: khách muốn đổi dịch vụ → ship ghi chú, về tiệm nhân viên sửa đơn.
-- **Lỗi**: khách vắng/không nghe máy → "Không lấy được" + lý do → đơn quay về "chưa phân công".
+- **Lỗi**: khách vắng/không nghe máy → "Không lấy được" + lý do → đơn quay về "chưa phân công". Hụt lần 2 → tiệm huỷ đơn (R16).
 - **Quy tắc**: ship không cân, không báo giá, không thu tiền chiều lấy.
 - **Dữ liệu**: DeliveryAssignment (loại PICKUP), Order.
 
@@ -345,7 +352,7 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 
 #### UC15. Quản lý dịch vụ
 - Thêm, sửa, tạm ngưng dịch vụ: tên, mô tả, giá, đơn vị (KG hoặc ITEM), loại dịch vụ, trạng thái.
-- **Quy tắc**: giá > 0. Đổi giá không ảnh hưởng đơn cũ (R12). Dịch vụ đã dùng chỉ tạm ngưng (R14). Dịch vụ tạm ngưng không hiện cho khách.
+- **Quy tắc**: giá > 0; **tên không trùng** dịch vụ khác (không phân biệt hoa thường); đơn vị chỉ `KG` hoặc `ITEM`. Ảnh chọn từ máy (thu nhỏ còn 480px) hoặc dán link. Đổi giá không ảnh hưởng đơn cũ (R12). Dịch vụ đã dùng chỉ tạm ngưng (R14). Dịch vụ tạm ngưng không hiện cho khách.
 - **Dữ liệu**: Service, ServiceCategory.
 
 #### UC16. Quản lý nhân viên
@@ -359,7 +366,8 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 - **Dữ liệu**: PaymentMethod.
 
 #### UC18. Quản lý đánh giá
-- Xem tất cả đánh giá, lọc theo số sao; ẩn hoặc xoá đánh giá vi phạm (spam, ngôn từ không phù hợp).
+- Xem tất cả đánh giá, lọc theo số sao; **ẩn** đánh giá vi phạm (spam, ngôn từ không phù hợp), bấm lại thì hiện lại.
+- **Không xoá** đánh giá: giữ lịch sử để đối chiếu khi khách khiếu nại, và để khách không đánh giá lại được đơn đã đánh giá. Đánh giá bị ẩn không hiện cho khách khác, không tính vào điểm trung bình; khách viết đánh giá vẫn thấy kèm thông báo đã bị ẩn.
 - **Dữ liệu**: Review.
 
 #### UC19. Báo cáo và thống kê
@@ -376,6 +384,7 @@ Mỗi use case ghi: **Actor**, **Mục đích**, **Điều kiện trước**, **
 
 #### UC21. Quản lý khách hàng
 - Xem danh sách khách, xem chi tiết (thông tin, địa chỉ, lịch sử đơn), sửa thông tin, khoá/mở tài khoản.
+- **Quy tắc**: khách bị khoá không đăng nhập được và **không đặt đơn online được** (kể cả còn phiên đăng nhập cũ).
 - **Dữ liệu**: Customer, Address, Order.
 
 #### UC22. Quản lý giao nhận
@@ -450,14 +459,14 @@ Khách đặt online (PENDING)
 
 | # | Vấn đề | Tài liệu 04/10 | Code hiện tại | Đề xuất |
 |---|---|---|---|---|
-| C1 | **Thời điểm thanh toán** | Trả một lần khi **nhận lại đồ** (R9) | `PaymentService` cho trả ngay sau khi tiếp nhận, trả xong đơn chuyển `PROCESSING` | Đổi: chỉ cho thanh toán khi `READY_FOR_PICKUP` hoặc `DELIVERING`; trả xong → `COMPLETED`. `checkEditable` giữ nguyên |
-| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | Tạo đơn tại quầy: tìm Customer theo số điện thoại, chưa có thì tạo hồ sơ (chưa có mật khẩu). Cần User cho phép `password` null |
-| C3 | **Phí ship theo lượt** | Lấy 1 lượt + giao 1 lượt | Đơn chỉ cộng 1 lần `feePerTurn` | Tính theo số chiều tận nhà (0, 1 hoặc 2 lượt). Cần thêm trường ghi đơn có lấy tận nhà / giao tận nhà |
-| C4 | **Ngày + buổi lấy/giao** | Khách chọn lúc đặt, giao cách lấy ≥ 2 buổi | Order chưa có ngày/buổi; buổi chỉ nằm ở DeliveryAssignment | Thêm vào Order: ngày lấy, buổi lấy, ngày giao, buổi giao |
+| C1 | **Thời điểm thanh toán** | Trả một lần khi **nhận lại đồ** (R9) | `PaymentService` cho trả ngay sau khi tiếp nhận, trả xong đơn chuyển `PROCESSING` | **Đã sửa 14/11**: chỉ thu khi `READY_FOR_PICKUP`, `DELIVERING`, `SHIPPED`; thu xong → `COMPLETED` |
+| C2 | **Khách vãng lai tại quầy** | Không có khách vãng lai, ai cũng có hồ sơ theo số điện thoại (R1, R2) | Đơn tại quầy cho `customer = null`, chỉ lưu tên + số điện thoại trong Order | **Chốt 29/11**: khách có tài khoản thì nhân viên chọn khách ở màn Tạo đơn (tìm SĐT khớp 1 khách thì tự chọn); khách vãng lai chỉ lưu tên + SĐT trong đơn, không tự gắn vào tài khoản (kể cả khi đăng ký sau). Còn: tạo hồ sơ cho khách mới (VIEC_CON_LAI K4) |
+| C3 | **Phí ship theo lượt** | Lấy 1 lượt + giao 1 lượt | Đơn chỉ cộng 1 lần `feePerTurn` | **Đã sửa 14/11**: `isPickup` (lấy tận nhà) + `isDelivery` (giao tận nhà) riêng; phí = phí phường × số chiều tận nhà |
+| C4 | **Ngày + buổi lấy/giao** | Khách chọn lúc đặt, giao cách lấy ≥ 2 buổi | Order chưa có ngày/buổi; buổi chỉ nằm ở DeliveryAssignment | **Đã sửa 14/11**: Order có `pickupDate`, `pickupSession`, `returnDate`, `returnSession`; backend kiểm buổi giao cách buổi lấy ≥ 2 buổi |
 | C5 | **Tên trạng thái `PENDING_PAYMENT`** | — | Dùng cho "đã nhận đồ, đang tiếp nhận" | Cân nhắc đổi tên cho dễ hiểu (vd `RECEIVED`) |
-| C6 | **Phân công ship thuộc use case nào** | Nằm trong Quản lý đơn hàng (Nhân viên) | Phân công giao cho Kha cùng Quản lý giao nhận | Giữ người làm là Kha, nhưng ghi rõ trong báo cáo đây là chức năng của Quản lý đơn hàng |
-| C7 | **Khuyến mãi áp vào đơn** | Chưa nói | `calculateTotal` chưa trừ khuyến mãi | Chốt: giảm % hay số tiền, điều kiện kg tối thiểu tính trên dịch vụ nào |
-| C8 | **Thứ tự chuyển trạng thái** | Không lùi trạng thái | `updateStatus` cho đổi tự do | Chặn bước lùi, chặn huỷ đơn đã thanh toán |
+| C6 | **Phân công ship thuộc use case nào** | Nằm trong Quản lý đơn hàng (Nhân viên) | Phân công giao cho Kha cùng Quản lý giao nhận | Giữ người làm là Kha, nhưng ghi rõ trong báo cáo đây là chức năng của Quản lý đơn hàng. **Đã sửa 14/11**: nhân viên quầy có mục Giao nhận (chỉ phân công; khu vực, buổi vẫn của Quản lý). **16/11**: chỉ nhân viên quầy phân công, quản lý không phân công nữa |
+| C7 | **Khuyến mãi áp vào đơn** | Chưa nói | `calculateTotal` chưa trừ khuyến mãi | **Đã sửa 14/11**: giảm % tiền dịch vụ (không giảm ship), chỉ đếm dịch vụ tính theo kg; lưu `discount_amount`, tính lại mỗi lần sửa đơn |
+| C8 | **Thứ tự chuyển trạng thái** | Không lùi trạng thái | `updateStatus` cho đổi tự do | **Đã sửa 14/11**: `updateStatus` chỉ cho đi tới bước kế; chưa thu tiền không hoàn tất; đã thu không hủy |
 | C9 | **Sơ đồ use case** | Đổi "Nhân viên" → "Nhân viên cửa hàng", đổi tên "Khách vãng lai" | Sơ đồ hiện tại vẫn dùng tên cũ | Chốt một lần rồi sửa cả sơ đồ và tài liệu |
 | C10 | Quan hệ Order – Payment | Mỗi đơn một lần trả | Code `@OneToOne`, class diagram vẽ 1–* | Thống nhất `1–1` |
 
@@ -473,3 +482,24 @@ Khách đặt online (PENDING)
 | Chu Anh Khôi | Quản lý loại dịch vụ, Quản lý dịch vụ, Tra cứu dịch vụ, Đánh giá, Quản lý đánh giá, Tra cứu đánh giá, Tạo yêu cầu hỗ trợ, Xử lý yêu cầu hỗ trợ, Tra cứu yêu cầu hỗ trợ |
 
 Đăng nhập, Đăng xuất làm chung khi tích hợp phân quyền.
+
+---
+
+## 9. Lịch sử thay đổi nghiệp vụ
+
+Mỗi lần đổi quy tắc hoặc use case thì thêm 1 dòng ở đây (mới nhất ở trên), ghi rõ chỗ sửa trong code để truy vết.
+
+| Ngày | Quy tắc / UC | Thay đổi | Chỗ sửa trong code |
+|---|---|---|---|
+| 15/11/2026 | UC01, UC02, phân quyền theo vai trò | API được bảo vệ phía server: đăng nhập theo phiên, mỗi vai chỉ gọi được API của mình (quản lý / quầy / shipper / khách); khách chỉ xem, sửa dữ liệu của chính mình; shipper chỉ thao tác lượt của mình. Tra cứu đơn không cần đăng nhập phải đúng mã + SĐT (server kiểm). Mật khẩu lưu BCrypt | `security/` (`SecurityConfig`, `CurrentUser`, `Passwords`, `PasswordMigration`), `AuthController` (login lưu phiên, `logout`), `GET /api/orders/lookup`; `services/api.js` (hết phiên thì về trang đăng nhập); Postman thêm KH-00, KH-34 → KH-39 |
+| 14/11/2026 | R4, R9 (dữ liệu mẫu, test) | Dữ liệu mẫu sửa cho khớp nghiệp vụ: cờ lấy / giao tận nhà khớp phí ship, chỉ đơn đã hoàn thành mới có thanh toán, đơn 5 có lượt ship giao đang chờ. Bộ Postman phần Khánh cập nhật theo nghiệp vụ mới (đặt online có ngày + buổi, thu tiền khi giặt xong, thu xong tự hoàn tất): 35 request, 73 kiểm tra đạt | `database/sample-data/sample_data.sql`; `postman/collections/KKKT - Khánh (Đơn hàng)` (thêm KH-21b, KH-21c; KH-26 đổi thành kiểm tra tự hoàn tất) |
+| 14/11/2026 | UC18, R14 | Quản lý **chỉ ẩn** đánh giá vi phạm, **không xoá** (giữ lịch sử, khách không đánh giá lại được đơn cũ). Đánh giá bị ẩn không hiện ở trang dịch vụ, không tính điểm trung bình; khách viết vẫn thấy kèm thông báo | `Review.hidden`, `PUT /api/reviews/{id}/toggle-hidden`; bỏ `DELETE /api/reviews/{id}`; `admin/DanhGia.jsx`, `customer/KhachDanhGia.jsx` |
+| 14/11/2026 | UC15 | Dịch vụ không trùng tên, đơn vị chỉ KG / ITEM; ảnh chọn từ máy | `ServiceController.applyRequest`, `ServiceRepository.findFirstByNameIgnoreCase`; `Service.imageUrl` đổi sang LONGTEXT; `admin/DichVu.jsx` |
+| 14/11/2026 | UC21, UC06 | Khách bị khoá không đặt đơn online được | `OrderService.createOnlineOrder` |
+| 16/11/2026 | 3.1, 4.5, C6 | Tách Quản lý và Nhân viên đúng sơ đồ use case: quản lý không còn tạo đơn, xử lý đơn, kiểm đồ, phân công ship, trả lời hỗ trợ (menu và API, API trả 403); Giao nhận của quản lý chỉ còn khu vực, phí, buổi; Tra cứu của quản lý: nhân viên, dịch vụ, khuyến mãi. Sơ đồ use case thêm đường Quản lý – Tra cứu | `SecurityConfig`, `App.jsx`, `AdminLayout.jsx`, `admin/GiaoNhan.jsx`, `staff/TraCuu.jsx`, `admin/KhachHang.jsx`, `documents/use-case/UseCase_KKKT.drawio` |
+| 14/11/2026 | R4, R9, UC10 | Khách tới quầy lấy đơn hẹn giao tận nhà: thôi giao, trừ phí chiều giao, đóng lượt ship giao. Khách tự mang đồ tới đơn hẹn ship lấy: trừ phí chiều lấy, đóng lượt ship lấy. Quầy không thu khi đơn đang được ship giao | `PaymentService.pay`, `OrderService.updateStatus`, `Order.dropLeg`, `DeliveryAssignmentRepository.closeOpen`; `staff/ChiTietDon.jsx`, `staff/DonHang.jsx` |
+| 14/11/2026 | UC10, UC12, UC13 | Huỷ đơn hoặc tiệm làm thay ship thì lượt ship còn mở được đóng (chưa đi thì xoá, đang đi thì đánh dấu không thành), không còn lượt "treo" | `DeliveryAssignmentRepository.closeOpen` |
+| 14/11/2026 | R10, 4.3.1, C6 | Nhân viên quầy được phân công ship; màn phân công gom đơn theo phường, tick nhiều đơn rồi phân một lần | `App.jsx`, `AdminLayout.jsx`, `admin/GiaoNhan.jsx` |
+| 14/11/2026 | R4, R5, UC06 (C3, C4) | Đặt hàng chọn riêng cách gửi đồ và cách nhận lại, lưu ngày + buổi lấy / giao, phí theo số chiều tận nhà | `Order` (`isDelivery`, `pickupDate/Session`, `returnDate/Session`), `OrderService`, `customer/DatLich.jsx` |
+| 14/11/2026 | R9, C1, C7, C8 | Thu tiền khi nhận lại đồ; khuyến mãi trừ vào đơn; trạng thái đi từng bước | `PaymentService`, `OrderService` (xem mục 7) |
+| 28/11/2026 | R15, R16, R17, UC10, UC12 | Giữ đồ tối đa 30 ngày (nhãn "Quá hạn giữ đồ" ở màn nhân viên); lấy hụt 2 lần thì huỷ đơn; từ "Đang giặt" trở đi không huỷ đơn | `Order.readyDate`, `OrderService.updateStatus` (`HOLD_DAYS`), `DeliveryAssignmentService.reportFailure`; `staff/DonHang.jsx`, `staff/ChiTietDon.jsx` |

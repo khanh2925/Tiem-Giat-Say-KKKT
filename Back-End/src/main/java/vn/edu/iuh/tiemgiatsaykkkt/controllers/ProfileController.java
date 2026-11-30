@@ -1,15 +1,19 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ProfileUpdateRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.services.AccountService;
+import java.util.Optional;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 @RestController
 @RequestMapping("/api/users")
+@RequiredArgsConstructor
 public class ProfileController {
     private final AccountService service;
-    public ProfileController(AccountService service) { this.service = service; }
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     // GET /api/users: lấy danh sách tất cả tài khoản
     @GetMapping
@@ -18,10 +22,13 @@ public class ProfileController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<?> get(@PathVariable Long id) { var result = service.findById(id); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result); }
+    public ResponseEntity<?> get(@PathVariable Long id) { me.checkSelf(id); return ResponseEntity.of(Optional.ofNullable(service.findById(id))); }
 
     @PutMapping("/{id}/profile")
     public ResponseEntity<?> update(@PathVariable Long id, @RequestBody ProfileUpdateRequest request) {
-        var result = service.updateProfile(id, request); return result == null ? ResponseEntity.notFound().build() : ResponseEntity.ok(result);
+        me.checkSelf(id);
+        // Tự đổi mật khẩu của mình thì phải đúng mật khẩu hiện tại; quản lý đặt lại cho người khác thì không cần
+        boolean self = id.equals(me.id());
+        return ResponseEntity.of(Optional.ofNullable(service.updateProfile(id, request, self)));
     }
 }

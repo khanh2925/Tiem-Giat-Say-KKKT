@@ -1,0 +1,68 @@
+@startuml seq_quan_ly_nhan_vien
+!include _header.puml
+actor "Quản lý" as U
+boundary "NhanVien_GUI" as GUI
+control "EmployeeController" as CTRL
+control "EmployeeService" as SVC
+entity "UserRepository" as UR
+entity "EmployeeRepository" as ER
+database "MariaDB" as DB
+
+== 1. Xem nhân viên ==
+U -> GUI ++ : 1: Chọn "Nhân viên"
+GUI -> CTRL ++ : 1.1: GET /api/employees
+CTRL -> SVC ++ : 1.1.1: findAll(keyword = null)
+SVC -> ER ++ : 1.1.2: findAll()
+ER -> DB ++ : 1.1.3: SELECT employee
+DB --> ER -- : 1.1.4: các bản ghi
+ER --> SVC -- : 1.1.5: List<Employee>
+SVC --> CTRL -- : 1.1.6: List<AccountResponse>
+CTRL --> GUI -- : 1.2: danh sách nhân viên
+GUI --> U -- : 1.3: Hiển thị bảng theo vai trò, ca làm\nvà khung "Phân ca"
+
+== 2. Thêm / sửa nhân viên ==
+U -> GUI ++ : 2: Bấm "Thêm nhân viên" hoặc "Sửa",\nnhập thông tin, bấm "Lưu"
+alt Thiếu họ tên / SĐT / email / mật khẩu
+  GUI --> U : 2.1: Báo dưới ô, vd "Nhập số điện thoại"
+else Hợp lệ
+  GUI -> CTRL ++ : 2.1: POST /api/employees\nhoặc PUT /api/employees/{id}
+  CTRL -> SVC ++ : 2.1.1: create(request) / update(id, request)
+  SVC -> UR ++ : 2.1.2: existsByEmailIgnoreCase(email)\nexistsByPhoneNumber(AndIdNot)(phone)
+  UR -> DB ++ : 2.1.3: SELECT user
+  DB --> UR -- : 2.1.4: có / không
+  UR --> SVC -- : 2.1.5: true / false
+  alt Email / SĐT đã dùng, mật khẩu < 6 ký tự, thiếu vai trò
+    SVC --> CTRL : 2.1.6: IllegalArgumentException
+    CTRL --> GUI : 2.2: 400 "Số điện thoại đã được sử dụng"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    SVC -> SVC : 2.1.6: gán vai trò, ca; "Đã nghỉ" thì active = false
+    SVC -> ER ++ : 2.1.7: save(employee)
+    ER -> DB ++ : 2.1.8: INSERT / UPDATE user, employee
+    DB --> ER -- : 2.1.9: OK
+    ER --> SVC -- : 2.1.10: Employee
+    SVC --> CTRL : 2.1.11: AccountResponse
+    CTRL --> GUI : 2.2: 201 / 200
+    GUI --> U : 2.3: Báo "Đã thêm nhân viên" /\n"Đã lưu thông tin nhân viên"
+  end
+  deactivate SVC
+  deactivate CTRL
+end
+deactivate GUI
+
+== 3. Cho nghỉ việc ==
+U -> GUI ++ : 3: Bấm "Cho nghỉ", xác nhận
+GUI -> CTRL ++ : 3.1: DELETE /api/employees/{id}
+CTRL -> SVC ++ : 3.1.1: deactivate(id)
+SVC -> ER ++ : 3.1.2: findById(id)
+ER -> DB ++ : 3.1.3: SELECT employee
+DB --> ER -- : 3.1.4: bản ghi
+ER --> SVC -- : 3.1.5: Employee
+SVC -> ER ++ : 3.1.6: save(employee) active = false,\nworkStatus = INACTIVE
+ER -> DB ++ : 3.1.7: UPDATE user, employee
+DB --> ER -- : 3.1.8: OK
+ER --> SVC -- : 3.1.9: Employee
+SVC --> CTRL -- : 3.1.10: true
+CTRL --> GUI -- : 3.2: 204 No Content
+GUI --> U -- : 3.3: Báo "Đã chuyển sang Đã nghỉ", tải lại bảng
+@enduml

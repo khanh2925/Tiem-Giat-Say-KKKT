@@ -1,0 +1,67 @@
+@startuml seq_danh_gia
+!include _header.puml
+actor "Khách hàng" as U
+boundary "KhachDanhGia_GUI" as GUI
+control "ReviewController" as CTRL
+control "ReviewService" as SVC
+entity "OrderRepository" as OR
+entity "CustomerRepository" as CR
+entity "ReviewRepository" as RR
+database "MariaDB" as DB
+
+== 1. Xem đơn cần đánh giá ==
+U -> GUI ++ : 1: Chọn "Đánh giá đơn"
+note right of GUI
+Đơn của khách lấy song song qua
+GET /api/orders/customer/{customerId},
+giao diện chỉ giữ đơn COMPLETED
+end note
+GUI -> CTRL ++ : 1.1: GET /api/reviews/customer/{customerId}
+CTRL -> CTRL : 1.1.1: me.checkCustomer(customerId)
+CTRL -> SVC ++ : 1.1.2: findByCustomer(customerId)
+SVC -> RR ++ : 1.1.3: findByCustomerIdOrderByCreatedAtDesc(customerId)
+RR -> DB ++ : 1.1.4: SELECT review
+DB --> RR -- : 1.1.5: các bản ghi
+RR --> SVC -- : 1.1.6: List<Review>
+SVC --> CTRL -- : 1.1.7: List<ReviewResponse>
+CTRL --> GUI -- : 1.2: đánh giá đã gửi
+GUI --> U -- : 1.3: Hiển thị tab "Chờ đánh giá" / "Đã đánh giá"
+
+== 2. Gửi đánh giá ==
+U -> GUI ++ : 2: Chọn đơn, chọn sao, góp ý,\nbấm "Gửi đánh giá"
+alt Chưa chọn số sao
+  GUI --> U : 2.1: Báo "Chọn số sao trước khi gửi."
+else Đã chọn sao
+  GUI -> CTRL ++ : 2.1: POST /api/reviews\n{orderId, customerId, rating, comment}
+  CTRL -> CTRL : 2.1.1: me.checkCustomer(customerId)
+  CTRL -> SVC ++ : 2.1.2: create(request)
+  SVC -> OR ++ : 2.1.3: findById(orderId)
+  OR -> DB ++ : 2.1.4: SELECT orders
+  DB --> OR -- : 2.1.5: bản ghi
+  OR --> SVC -- : 2.1.6: Order
+  SVC -> CR ++ : 2.1.7: findById(customerId)
+  CR -> DB ++ : 2.1.8: SELECT customer
+  DB --> CR -- : 2.1.9: bản ghi
+  CR --> SVC -- : 2.1.10: Customer
+  SVC -> RR ++ : 2.1.11: existsByOrderId(orderId)
+  RR -> DB ++ : 2.1.12: SELECT review
+  DB --> RR -- : 2.1.13: có / không
+  RR --> SVC -- : 2.1.14: true / false
+  alt Không phải đơn của mình / chưa hoàn thành / đã đánh giá
+    SVC --> CTRL : 2.1.15: IllegalArgumentException
+    CTRL --> GUI : 2.2: 400 "Đơn hàng này đã được đánh giá rồi"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    SVC -> RR ++ : 2.1.15: save(review)
+    RR -> DB ++ : 2.1.16: INSERT review
+    DB --> RR -- : 2.1.17: OK
+    RR --> SVC -- : 2.1.18: Review
+    SVC --> CTRL : 2.1.19: ReviewResponse
+    CTRL --> GUI : 2.2: 201 Created
+    GUI --> U : 2.3: Chuyển tab "Đã đánh giá",\nbáo "Cảm ơn bạn! ..."
+  end
+  deactivate SVC
+  deactivate CTRL
+end
+deactivate GUI
+@enduml

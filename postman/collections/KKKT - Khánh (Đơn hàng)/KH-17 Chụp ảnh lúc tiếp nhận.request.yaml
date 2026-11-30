@@ -11,6 +11,6 @@ scripts:
   - type: afterResponse
     code: |-
       pm.test("Status 201", function () { pm.response.to.have.status(201); });
-      pm.test("Số ảnh = 1", function () { pm.expect(pm.response.json().images.length).to.eql(1); });
+      pm.test("Có ảnh vừa chụp kèm ghi chú", function () { pm.expect(pm.response.json().images.map(i => i.note)).to.include("Vết bẩn ở cổ áo sơ mi"); });
     language: text/javascript
 order: 17000

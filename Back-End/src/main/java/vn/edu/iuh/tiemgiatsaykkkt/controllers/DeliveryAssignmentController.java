@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +12,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PickupConfirmRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAssignmentResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAssignmentService;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.time.LocalDate;
 import java.util.Collections;
@@ -18,14 +20,11 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/delivery-assignments")
-@CrossOrigin(origins = "*")
+@RequiredArgsConstructor
 public class DeliveryAssignmentController {
 
     private final DeliveryAssignmentService deliveryAssignmentService;
-
-    public DeliveryAssignmentController(DeliveryAssignmentService deliveryAssignmentService) {
-        this.deliveryAssignmentService = deliveryAssignmentService;
-    }
+    private final CurrentUser me;   // người đang đăng nhập (kiểm dữ liệu của mình)
 
     /**
      * Lấy danh sách nhiệm vụ lấy/giao của shipper
@@ -38,7 +37,7 @@ public class DeliveryAssignmentController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) DeliveryStatus status
     ) {
-        List<DeliveryAssignmentResponse> tasks = deliveryAssignmentService.findMyTasks(staffId, date, sessionId, type, status);
+        List<DeliveryAssignmentResponse> tasks = deliveryAssignmentService.findMyTasks(me.shipperId(staffId), date, sessionId, type, status);
         return ResponseEntity.ok(tasks);
     }
 
@@ -51,99 +50,55 @@ public class DeliveryAssignmentController {
         if (res == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
         }
+        // Shipper chỉ xem được lượt của chính mình (quầy / quản lý xem mọi lượt)
+        if (me.is("SHIPPER") && !java.util.Objects.equals(res.getShipperId(), me.id())) {
+            throw new org.springframework.security.access.AccessDeniedException("Không phải lượt của bạn");
+        }
         return ResponseEntity.ok(res);
     }
 
     /**
      * Tạo mới một lượt phân công giao/lấy cho Shipper
+     * (lỗi nghiệp vụ -> 400, không tìm thấy -> 404: do GlobalExceptionHandler xử lý)
      */
     @PostMapping
-    public ResponseEntity<?> createAssignment(@RequestBody CreateAssignmentRequest request) {
-        try {
-            DeliveryAssignmentResponse res = deliveryAssignmentService.createAssignment(request);
-            return ResponseEntity.status(HttpStatus.CREATED).body(res);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("error", e.getMessage()));
-        }
+    public ResponseEntity<DeliveryAssignmentResponse> createAssignment(@RequestBody CreateAssignmentRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(deliveryAssignmentService.createAssignment(request));
     }
 
     /**
      * Shipper bấm Bắt đầu chuyến (chuyển sang DELIVERING)
      */
     @PutMapping("/{id}/start")
-    public ResponseEntity<?> startTrip(
-            @PathVariable Long id,
-            @RequestParam(required = false) Long staffId
-    ) {
-        try {
-            DeliveryAssignmentResponse res = deliveryAssignmentService.startTrip(id, staffId);
-            if (res == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
-            }
-            return ResponseEntity.ok(res);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("error", e.getMessage()));
-        }
+    public DeliveryAssignmentResponse startTrip(@PathVariable Long id, @RequestParam(required = false) Long staffId) {
+        return deliveryAssignmentService.startTrip(id, me.shipperId(staffId));
     }
 
     /**
      * Shipper xác nhận lấy đồ thành công tại nhà khách
      */
     @PutMapping("/{id}/pickup-success")
-    public ResponseEntity<?> confirmPickup(
-            @PathVariable Long id,
-            @RequestParam(required = false) Long staffId,
-            @RequestBody(required = false) PickupConfirmRequest request
-    ) {
-        try {
-            DeliveryAssignmentResponse res = deliveryAssignmentService.confirmPickup(id, staffId, request);
-            if (res == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
-            }
-            return ResponseEntity.ok(res);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("error", e.getMessage()));
-        }
+    public DeliveryAssignmentResponse confirmPickup(@PathVariable Long id, @RequestParam(required = false) Long staffId,
+                                                    @RequestBody(required = false) PickupConfirmRequest request) {
+        return deliveryAssignmentService.confirmPickup(id, me.shipperId(staffId), request);
     }
 
     /**
      * Shipper xác nhận giao đồ thành công & khách đã chuyển khoản
      */
     @PutMapping("/{id}/deliver-success")
-    public ResponseEntity<?> confirmDeliver(
-            @PathVariable Long id,
-            @RequestParam(required = false) Long staffId,
-            @RequestBody(required = false) DeliverConfirmRequest request
-    ) {
-        try {
-            DeliveryAssignmentResponse res = deliveryAssignmentService.confirmDeliver(id, staffId, request);
-            if (res == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
-            }
-            return ResponseEntity.ok(res);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("error", e.getMessage()));
-        }
+    public DeliveryAssignmentResponse confirmDeliver(@PathVariable Long id, @RequestParam(required = false) Long staffId,
+                                                     @RequestBody(required = false) DeliverConfirmRequest request) {
+        return deliveryAssignmentService.confirmDeliver(id, me.shipperId(staffId), request);
     }
 
     /**
      * Báo cáo lấy/giao không thành công kèm lý do
      */
     @PutMapping("/{id}/failed")
-    public ResponseEntity<?> reportFailure(
-            @PathVariable Long id,
-            @RequestParam(required = false) Long staffId,
-            @RequestBody(required = false) DeliveryFailRequest request
-    ) {
-        try {
-            DeliveryAssignmentResponse res = deliveryAssignmentService.reportFailure(id, staffId, request);
-            if (res == null) {
-                return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Collections.singletonMap("error", "Không tìm thấy lượt phân công với id: " + id));
-            }
-            return ResponseEntity.ok(res);
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Collections.singletonMap("error", e.getMessage()));
-        }
+    public DeliveryAssignmentResponse reportFailure(@PathVariable Long id, @RequestParam(required = false) Long staffId,
+                                                    @RequestBody(required = false) DeliveryFailRequest request) {
+        return deliveryAssignmentService.reportFailure(id, me.shipperId(staffId), request);
     }
 
     /**
@@ -158,7 +113,7 @@ public class DeliveryAssignmentController {
             @RequestParam(required = false) String type,
             @RequestParam(required = false) DeliveryStatus status
     ) {
-        List<DeliveryAssignmentResponse> history = deliveryAssignmentService.findHistory(staffId, fromDate, toDate, sessionId, type, status);
+        List<DeliveryAssignmentResponse> history = deliveryAssignmentService.findHistory(me.shipperId(staffId), fromDate, toDate, sessionId, type, status);
         return ResponseEntity.ok(history);
     }
 }

@@ -1,0 +1,102 @@
+@startuml seq_quan_ly_giao_nhan
+!include _header.puml
+actor "Quản lý" as U
+boundary "GiaoNhan_GUI" as GUI
+control "DeliveryAreaController" as ACTRL
+control "DeliveryAreaService" as ASVC
+entity "DeliveryAreaRepository" as AR
+control "DeliverySessionController" as SCTRL
+control "DeliverySessionService" as SSVC
+entity "DeliverySessionRepository" as SR
+database "MariaDB" as DB
+
+== 1. Xem khu vực và buổi giao ==
+U -> GUI ++ : 1: Chọn "Giao nhận"
+GUI -> ACTRL ++ : 1.1: GET /api/delivery-areas
+ACTRL -> ASVC ++ : 1.1.1: findAll()
+ASVC -> AR ++ : 1.1.2: findAll()
+AR -> DB ++ : 1.1.3: SELECT delivery_area
+DB --> AR -- : 1.1.4: các bản ghi
+AR --> ASVC -- : 1.1.5: List<DeliveryArea>
+ASVC --> ACTRL -- : 1.1.6: List<DeliveryArea>
+ACTRL --> GUI -- : 1.2: danh sách khu vực
+GUI -> SCTRL ++ : 1.3: GET /api/delivery-sessions
+SCTRL -> SSVC ++ : 1.3.1: findAll()
+SSVC -> SR ++ : 1.3.2: findAll()
+SR -> DB ++ : 1.3.3: SELECT delivery_session
+DB --> SR -- : 1.3.4: các bản ghi
+SR --> SSVC -- : 1.3.5: List<DeliverySession>
+SSVC --> SCTRL -- : 1.3.6: List<DeliverySession>
+SCTRL --> GUI -- : 1.4: danh sách buổi
+GUI --> U -- : 1.5: Tab "Khu vực & phí", "Buổi giao"
+
+== 2. Thêm / sửa khu vực ==
+U -> GUI ++ : 2: Nhập "Tên khu vực", "Phí mỗi lượt", bấm "Lưu"
+alt Thiếu tên / phí âm
+  GUI --> U : 2.1: "Nhập tên khu vực" / "Phí mỗi lượt không được âm"
+else Hợp lệ
+  GUI -> ACTRL ++ : 2.1: POST /api/delivery-areas\nhoặc PUT /api/delivery-areas/{id}
+  ACTRL -> ASVC ++ : 2.1.1: save(area) / update(id, area)
+  ASVC -> AR ++ : 2.1.2: existsByNameIgnoreCase(name)\n/ existsByNameIgnoreCaseAndIdNot(name, id)
+  AR -> DB ++ : 2.1.3: SELECT delivery_area
+  DB --> AR -- : 2.1.4: có / không
+  AR --> ASVC -- : 2.1.5: boolean
+  alt Trùng tên
+    ASVC --> ACTRL : 2.1.6: IllegalArgumentException
+    ACTRL --> GUI : 2.2: 400 "Tên khu vực '...' đã tồn tại"
+    GUI --> U : 2.3: Hiển thị lỗi
+  else Hợp lệ
+    ASVC -> AR ++ : 2.1.6: save(area)
+    AR -> DB ++ : 2.1.7: INSERT / UPDATE delivery_area
+    DB --> AR -- : 2.1.8: OK
+    AR --> ASVC -- : 2.1.9: DeliveryArea
+    ASVC --> ACTRL : 2.1.10: DeliveryArea
+    ACTRL --> GUI : 2.2: 201 / 200 DeliveryArea
+    GUI --> U : 2.3: "Đã thêm khu vực" / "Đã lưu ...", tải lại
+  end
+  deactivate ASVC
+  deactivate ACTRL
+end
+deactivate GUI
+
+== 3. Sửa giờ buổi giao ==
+U -> GUI ++ : 3: Chọn "Giờ bắt đầu", "Giờ kết thúc", bấm "Lưu"
+GUI -> SCTRL ++ : 3.1: PUT /api/delivery-sessions/{id}
+SCTRL -> SSVC ++ : 3.1.1: update(id, session)
+SSVC -> SR ++ : 3.1.2: findById(id)
+SR -> DB ++ : 3.1.3: SELECT delivery_session
+DB --> SR -- : 3.1.4: bản ghi
+SR --> SSVC -- : 3.1.5: Optional<DeliverySession>
+alt Giờ bắt đầu sau giờ kết thúc
+  SSVC --> SCTRL : 3.1.6: IllegalArgumentException
+  SCTRL --> GUI : 3.2: 400 "Giờ bắt đầu phải trước giờ kết thúc ca"
+  GUI --> U : 3.3: Hiển thị lỗi
+else Hợp lệ
+  SSVC -> SR ++ : 3.1.6: save(session)
+  SR -> DB ++ : 3.1.7: UPDATE delivery_session
+  DB --> SR -- : 3.1.8: OK
+  SR --> SSVC -- : 3.1.9: DeliverySession
+  SSVC --> SCTRL : 3.1.10: DeliverySession
+  SCTRL --> GUI : 3.2: 200 OK
+  GUI --> U : 3.3: "Đã lưu buổi ...", tải lại
+end
+deactivate SSVC
+deactivate SCTRL
+deactivate GUI
+
+== 4. Tạm ngưng / dùng lại khu vực hoặc buổi ==
+U -> GUI ++ : 4: Bấm "Tạm ngưng" / "Dùng lại", xác nhận
+GUI -> ACTRL ++ : 4.1: PUT /api/delivery-areas/{id}/toggle-active\n(buổi: PUT /api/delivery-sessions/{id}/toggle-active)
+ACTRL -> ASVC ++ : 4.1.1: toggleActive(id)
+ASVC -> AR ++ : 4.1.2: findById(id)
+AR -> DB ++ : 4.1.3: SELECT delivery_area
+DB --> AR -- : 4.1.4: bản ghi
+AR --> ASVC -- : 4.1.5: Optional<DeliveryArea>
+ASVC -> AR ++ : 4.1.6: save(area) - isActive đảo ngược
+AR -> DB ++ : 4.1.7: UPDATE delivery_area
+DB --> AR -- : 4.1.8: OK
+AR --> ASVC -- : 4.1.9: DeliveryArea
+ASVC --> ACTRL -- : 4.1.10: DeliveryArea
+ACTRL --> GUI -- : 4.2: 200 OK
+GUI --> U -- : 4.3: Tải lại, nhãn "Đang dùng" / "Tạm ngưng"
+@enduml

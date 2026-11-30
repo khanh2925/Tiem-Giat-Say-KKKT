@@ -1,0 +1,34 @@
+@startuml seq_lich_su_giao_nhan
+!include _header.puml
+actor "Nhân viên\ngiao nhận" as U
+boundary "Shipper_GUI" as GUI
+control "DeliveryAssignmentController" as CTRL
+control "DeliveryAssignmentService" as SVC
+entity "DeliveryAssignmentRepository" as DAR
+database "MariaDB" as DB
+
+== 1. Tải lịch sử giao nhận ==
+U -> GUI ++ : 1: Chọn "Việc giao nhận"
+GUI -> CTRL ++ : 1.1: GET /api/delivery-assignments/history?staffId
+CTRL -> CTRL : 1.1.1: me.shipperId(staffId)\n(shipper chỉ xem lượt của mình)
+CTRL -> SVC ++ : 1.1.2: findHistory(staffId, fromDate, toDate,\nsessionId, type, status)
+SVC -> DAR ++ : 1.1.3: findHistory(staffId, ...)
+DAR -> DB ++ : 1.1.4: SELECT delivery_assignment\nORDER BY expected_delivery_date DESC, id DESC
+DB --> DAR -- : 1.1.5: các lượt
+DAR --> SVC -- : 1.1.6: List<DeliveryAssignment>
+SVC -> SVC : 1.1.7: mapToResponse (khách, địa chỉ,\nđồ trong đơn, giờ xong)
+SVC --> CTRL -- : 1.1.8: List<DeliveryAssignmentResponse>
+CTRL --> GUI -- : 1.2: danh sách lượt
+GUI -> GUI : 1.3: giữ lượt đã kết thúc (DELIVERED / FAILED)
+GUI --> U -- : 1.4: Tab "Lịch sử" kèm số lượt
+
+== 2. Lọc và tìm kiếm ==
+U -> GUI ++ : 2: Chọn tab "Lịch sử", chọn "Tất cả" / "Xong" / "Thất bại",\nnhập "Mã đơn, tên, SĐT, địa chỉ"
+GUI -> GUI : 2.1: lọc theo kết quả và từ khóa
+alt Không có lượt khớp
+  GUI --> U : 2.2: "Không có lượt nào khớp bộ lọc."
+else Có lượt khớp
+  GUI --> U : 2.2: Thẻ lượt: mã đơn, loại việc, trạng thái,\nkhách, địa chỉ, đồ, giờ xong
+end
+deactivate GUI
+@enduml

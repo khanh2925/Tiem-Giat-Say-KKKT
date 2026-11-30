@@ -44,13 +44,15 @@ INSERT INTO role (id, name, description) VALUES
 (2, 'STAFF',   'Nhân viên tiếp nhận tại quầy'),
 (3, 'SHIPPER', 'Nhân viên lấy và giao đồ');
 
+-- Mật khẩu mọi tài khoản mẫu là 123456, lưu dạng mã BCrypt (app không lưu mật khẩu chữ thường).
+-- Lỡ nạp mật khẩu chữ thường thì lần bật app kế tiếp PasswordMigration sẽ tự băm lại.
 INSERT INTO `user` (id, email, password, phone_number, name, date_of_birth, active) VALUES
-(1, 'an@gmail.com',       '123456', '0901000001', 'Nguyễn Văn An',    '2002-05-10', 1),
-(2, 'binh@gmail.com',     '123456', '0901000002', 'Trần Thị Bình',    '2001-08-20', 1),
-(3, 'quay@kkkt.vn',       '123456', '0902000001', 'Lê Nhân Viên',     '2000-01-15', 1),
-(4, 'ship@kkkt.vn',       '123456', '0902000002', 'Phạm Giao Hàng',   '1999-11-30', 1),
-(5, 'admin@kkkt.vn',      '123456', '0902000003', 'Nguyễn Quản Trị',  '1995-06-12', 1),
-(6, 'chi@gmail.com',      '123456', '0901000003', 'Lê Minh Chi',       '2003-03-25', 1);
+(1, 'an@gmail.com',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000001', 'Nguyễn Văn An',    '2002-05-10', 1),
+(2, 'binh@gmail.com',     '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000002', 'Trần Thị Bình',    '2001-08-20', 1),
+(3, 'quay@kkkt.vn',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000001', 'Lê Nhân Viên',     '2000-01-15', 1),
+(4, 'ship@kkkt.vn',       '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000002', 'Phạm Giao Hàng',   '1999-11-30', 1),
+(5, 'admin@kkkt.vn',      '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000003', 'Nguyễn Quản Trị',  '1995-06-12', 1),
+(6, 'chi@gmail.com',      '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000003', 'Lê Minh Chi',       '2003-03-25', 1);
 
 INSERT INTO customer (id) VALUES
 (1), (2), (6);
@@ -187,39 +189,49 @@ INSERT INTO cart_detail (id, quantity, cart_id, service_id) VALUES
 -- Các NULL bên dưới là có chủ đích:
 --   * returned_date chưa có khi đơn chưa hoàn thành.
 --   * customer_id không có đối với khách vãng lai.
+--   * discount_amount = 0 cho các đơn không đủ điều kiện khuyến mãi (< 10 kg).
+--   * is_pickup / is_delivery: shipper tới lấy / shipper giao về; phí ship = phí phường × số chiều tận nhà (R4).
+--   * Chỉ đơn đã hoàn thành mới có thanh toán: khách trả tiền một lần khi nhận lại đồ (R9).
+--
+-- Tính toán lại chuẩn:
+--   Đơn 1: shipper lấy, khách tới quầy nhận. 3kg×15k=45k + chăn 1×50k=50k → subtotal=95k, ship=15k (1 chiều), 3kg<10kg → discount=0  → total=110k
+--   Đơn 2: khách tự mang tới, tự tới lấy. vest 1×80k → subtotal=80k, ship=0, 0kg<10kg → discount=0  → total=80k
+--   Đơn 3: shipper lấy (Phường 3), khách tới quầy nhận. 5kg×15k=75k → subtotal=75k, ship=20k (1 chiều), 5kg<10kg → discount=0  → total=95k
+--   Đơn 4: khách mang tới, shipper giao về, đã thu chuyển khoản. 2vest×80k=160k, ship=15k, promotion_id=2 (inactive) → discount=0  → total=175k
+--   Đơn 5: khách mang tới, giặt xong đã phân shipper giao về, chưa thu. 3kg×15k=45k + ủi 1×10k=10k → subtotal=55k, ship=15k (1 chiều), 3kg<10kg → discount=0  → total=70k
 INSERT INTO orders (
-    id, status, total_price, shipping_fee, note, is_pickup,
+    id, status, total_price, discount_amount, shipping_fee, note, is_pickup, is_delivery,
     received_date, returned_date,
     customer_name, customer_phone,
     receiver_name, receiver_phone, receiver_street,
     delivery_area_id, customer_id, receiving_staff_id, promotion_id
 ) VALUES
-(1, 'PENDING_PAYMENT', 110000, 15000,
-    'Đã tiếp nhận đồ, đang chờ khách thanh toán', 0,
+(1, 'PENDING_PAYMENT', 110000, 0, 15000,
+    'Shipper đã lấy đồ về tiệm, đang kiểm đồ', 1, 0,
     '2026-10-22 09:00:00', NULL,
     'Khách lẻ', '0909123456',
     'Khách lẻ', '0909123456', '12 Nguyễn Văn Lượng',
     1, NULL, 3, 1),
-(2, 'PENDING', 80000, 0,
-    'Khách đặt online, chờ cửa hàng nhận đồ', 1,
+(2, 'PENDING', 80000, 0, 0,
+    'Khách đặt online, tự mang đồ tới tiệm', 0, 0,
     NULL, NULL,
     'Nguyễn Văn An', '0901000001',
     'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
     1, 1, 3, 1),
-(3, 'PROCESSING', 95000, 20000,
-    '[21/10 08:30] Đã nhận đồ và xác nhận dịch vụ với khách', 0,
+(3, 'PROCESSING', 95000, 0, 20000,
+    '[21/10 08:30] Đã nhận đồ và xác nhận dịch vụ với khách', 1, 0,
     '2026-10-21 08:30:00', NULL,
     'Trần Thị Bình', '0901000002',
     'Trần Thị Bình', '0901000002', '45 Phan Văn Trị',
     2, 2, 3, 1),
-(4, 'COMPLETED', 160000, 0,
-    'Đơn đã hoàn thành và khách đã nhận đồ', 0,
+(4, 'COMPLETED', 175000, 0, 15000,
+    'Đơn đã hoàn thành và khách đã nhận đồ', 0, 1,
     '2026-10-18 10:00:00', '2026-10-20 17:00:00',
     'Nguyễn Văn An', '0901000001',
     'Nguyễn Văn An', '0901000001', '12 Nguyễn Văn Lượng',
     1, 1, 3, 2),
-(5, 'READY_FOR_PICKUP', 60000, 15000,
-    'Đã giặt xong, chờ nhân viên giao trả', 0,
+(5, 'READY_FOR_PICKUP', 70000, 0, 15000,
+    'Đã giặt xong, chờ shipper giao trả', 0, 1,
     '2026-10-23 08:00:00', NULL,
     'Lê Minh Chi', '0901000003',
     'Lê Minh Chi', '0901000003', '88 Lê Đức Thọ',
@@ -247,9 +259,7 @@ INSERT INTO payment (
     id, order_id, payment_method_id, amount,
     transaction_id, payment_date, status
 ) VALUES
-(1, 3, 1,  95000, 'CASH-ORDER-3',   '2026-10-21 08:40:00', 'SUCCESS'),
-(2, 4, 2, 160000, 'FT000-ORDER-4',  '2026-10-18 10:10:00', 'SUCCESS'),
-(3, 5, 3,  60000, 'EWALLET-ORDER-5','2026-10-23 08:10:00', 'SUCCESS');
+(2, 4, 2, 175000, 'FT000-ORDER-4',  '2026-10-20 17:00:00', 'SUCCESS');
 
 -- =========================================================
 -- 6. PHÂN CÔNG GIAO NHẬN VÀ ẢNH GIAO NHẬN
@@ -266,14 +276,13 @@ INSERT INTO delivery_assignment (
     'PICKUP', 3, 4, 1, 2),
 (3, '2026-10-20', '2026-10-20 17:00:00', 'DELIVERED',
     'RETURN', 4, 4, 2, 1),
-(4, '2026-10-25', '2026-10-25 15:30:00', 'DELIVERED',
+(4, '2026-10-25', NULL, 'ASSIGNED',
     'RETURN', 5, 4, 2, 1);
 
 INSERT INTO delivery_image (id, img_url, delivery_assignment_id) VALUES
 (1, 'https://example.com/delivery/1/pickup.jpg', 1),
 (2, 'https://example.com/delivery/2/pickup.jpg', 2),
-(3, 'https://example.com/delivery/3/returned.jpg', 3),
-(4, 'https://example.com/delivery/4/returned.jpg', 4);
+(3, 'https://example.com/delivery/3/returned.jpg', 3);
 
 -- =========================================================
 -- 7. ĐÁNH GIÁ VÀ HỖ TRỢ KHÁCH HÀNG

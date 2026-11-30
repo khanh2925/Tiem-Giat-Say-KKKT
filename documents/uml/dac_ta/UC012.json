@@ -1,0 +1,81 @@
+{
+  "code": "UC012",
+  "name": "Quản lý khách hàng",
+  "owner": "Thanh",
+  "moTa": "Cho phép quản lý xem, tìm kiếm khách hàng, xem số đơn, số tiền đã chi, đơn gần đây và địa chỉ của từng khách; thêm khách mới, sửa thông tin và khoá hoặc mở khoá tài khoản khách.",
+  "actorChinh": "Quản lý",
+  "actorPhu": "Không",
+  "tienDieuKien": "Người dùng đã đăng nhập với vai trò Quản lý (ADMIN).",
+  "hauDieuKien": "Thông tin khách được lưu vào cơ sở dữ liệu (khách mới ở trạng thái hoạt động, mật khẩu băm BCrypt; đơn tại quầy cũ cùng số điện thoại không tự gắn vào khách). Khoá thì tài khoản chuyển “Đã khóa” (active = false) và khách không đăng nhập được (“Tài khoản đã bị khoá”); khách đang đăng nhập bị đăng xuất ngay ở thao tác kế tiếp; mở khoá thì trở lại “Đang hoạt động”. Bảng khách được tải lại.",
+  "cotActor": "Quản lý",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Quản lý chọn mục “Khách hàng” trên thanh điều hướng quản trị."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị bảng khách (Khách hàng, Email, Ngày sinh, Trạng thái) với các tab “Tất cả”, “Đang hoạt động”, “Đã khóa” kèm số lượng, và khung “Chi tiết khách” bên phải."
+    },
+    {
+      "ben": "A",
+      "text": "3. Quản lý gõ tên, SĐT hoặc email vào ô tìm, rồi bấm một khách trong bảng."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống tìm khách khớp từ khoá (sau khi ngừng gõ) và hiển thị chi tiết khách đã chọn: “Số đơn”, “Đã chi”, 3 “Đơn gần đây”, các “Địa chỉ”."
+    },
+    {
+      "ben": "A",
+      "text": "5. Quản lý bấm “Thêm khách” (hoặc “Sửa” ở khung chi tiết)."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống mở hộp “Thêm khách” / “Sửa thông tin khách” gồm Họ tên, Số điện thoại, Email, Ngày sinh, Mật khẩu (khi sửa là “Mật khẩu mới (để trống nếu giữ nguyên)”)."
+    },
+    {
+      "ben": "A",
+      "text": "7. Quản lý nhập thông tin và bấm “Lưu”."
+    },
+    {
+      "ben": "S",
+      "text": "8. Hệ thống kiểm tra họ tên, email đúng dạng và chưa dùng, mật khẩu ít nhất 6 ký tự, số điện thoại 10 số chưa dùng; lưu khách."
+    },
+    {
+      "ben": "S",
+      "text": "9. Hệ thống báo “Đã thêm khách” hoặc “Đã lưu thông tin khách”, đóng hộp và tải lại bảng."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "S",
+      "text": "4.1. Không có khách khớp từ khoá: bảng hiện “Không có khách nào khớp.”."
+    },
+    {
+      "ben": "A",
+      "text": "5a. Khoá / mở khoá: quản lý bấm “Khóa” (hoặc “Mở khóa”) ở khung chi tiết."
+    },
+    {
+      "ben": "S",
+      "text": "5a.1. Hệ thống hỏi “Khóa tài khoản của <tên khách>?” (hoặc “Mở khóa tài khoản của <tên khách>?”)."
+    },
+    {
+      "ben": "A",
+      "text": "5a.2. Quản lý xác nhận."
+    },
+    {
+      "ben": "S",
+      "text": "5a.3. Hệ thống cập nhật trạng thái tài khoản, báo “Đã khóa tài khoản” hoặc “Đã mở khóa tài khoản” và tải lại bảng."
+    },
+    {
+      "ben": "S",
+      "text": "7.1. Thiếu thông tin: hệ thống báo dưới ô “Nhập họ tên”, “Nhập số điện thoại”, “Nhập email”, “Email chưa đúng dạng” hoặc “Nhập mật khẩu”; quản lý bổ sung rồi bấm “Lưu” lại."
+    },
+    {
+      "ben": "S",
+      "text": "8.1. Dữ liệu không hợp lệ: hệ thống báo “Email đã được sử dụng”, “Số điện thoại đã được sử dụng”, “Số điện thoại phải gồm 10 chữ số, bắt đầu bằng 0” hoặc “Mật khẩu phải có ít nhất 6 ký tự”, giữ nguyên hộp; quản lý sửa rồi quay lại bước 7."
+    }
+  ],
+  "activity": "act_quan_ly_khach_hang",
+  "sequence": "seq_quan_ly_khach_hang"
+}

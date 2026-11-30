@@ -1,0 +1,291 @@
+import { useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Alert, App, Button, Card, Flex, Input, Segmented, Select, Tag, Typography } from 'antd';
+import Icon from '../../components/common/Icon';
+import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps, Stepper } from '../../components/common/ui';
+import { api } from '../../services/api';
+import { useAuth } from '../../context/AuthContext';
+import { vnd, unit } from '../../utils/format';
+import { AddressModal, OrderLines, SumRow } from './KhachChung';
+
+const { Text } = Typography;
+const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const MIN_GAP = 2;   // buổi giao cách buổi lấy ít nhất 2 buổi (R5)
+
+// Ngày cách hôm nay i ngày: nhãn hiển thị + "yyyy-mm-dd" gửi backend
+const dayAt = (i) => {
+  const d = new Date();
+  d.setDate(d.getDate() + i);
+  const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  return { i, dow: i === 0 ? 'Hôm nay' : i === 1 ? 'Mai' : DOW[d.getDay()], date: `${d.getDate()}/${d.getMonth() + 1}`, iso };
+};
+
+// Buổi của hôm nay đã bắt đầu thì không đặt được nữa ("08:00" so chuỗi với giờ hiện tại)
+const nowHM = () => new Date().toTimeString().slice(0, 5);
+const passed = (s, dayIdx) => dayIdx === 0 && s.startTime.slice(0, 5) <= nowHM();
+const hm = (s) => `${s.startTime.slice(0, 5)}–${s.endTime.slice(0, 5)}`;
+
+// Ô chọn giờ hẹn: gom buổi theo ngày trong một danh sách thả xuống. disabled(dayIdx, session) = buổi không chọn được
+function SlotSelect({ label, days, sessions, value, onChange, disabled }) {
+  return (
+    <Select size="large" aria-label={label} placeholder="Chọn giờ hẹn" style={{ width: '100%' }} popupMatchSelectWidth={false}
+      value={value.sessionId != null ? `${value.day}:${value.sessionId}` : undefined}
+      onChange={v => { const [d, id] = v.split(':').map(Number); onChange(d, id); }}
+      options={days.map(d => ({
+        label: `${d.dow} ${d.date}`,
+        options: sessions.map(s => ({ value: `${d.i}:${s.id}`, disabled: disabled(d.i, s), label: `${d.dow} ${d.date} · ${s.name} ${hm(s)}`, ses: s.name, time: hm(s) }))
+      }))}
+      optionRender={o => <Flex justify="space-between" gap={16}>{o.data.ses}<Text type="secondary">{o.data.time}</Text></Flex>} />
+  );
+}
+
+// Chọn 1 trong 2 cách cho một chiều: shipper tận nhà (value = true) hoặc khách tự làm
+function WayPicker({ label, value, onChange, home, self }) {
+  return (
+    <Segmented block aria-label={label} value={value ? 'home' : 'self'} onChange={v => onChange(v === 'home')} options={[
+      { value: 'home', label: home, icon: <Icon name="truck" size={15} /> },
+      { value: 'self', label: self, icon: <Icon name="store" size={15} /> }
+    ]} />
+  );
+}
+
+// Màn Đặt lịch: chọn cách gửi đồ, cách nhận lại, địa chỉ, giờ hẹn rồi tạo đơn online từ giỏ
+export default function DatLich() {
+  const { user } = useAuth();
+  const { message } = App.useApp();
+  const navigate = useNavigate();
+  const [cart, setCart] = useState(null);
+  const [addresses, setAddresses] = useState([]);
+  const [areas, setAreas] = useState([]);
+  const [sessions, setSessions] = useState([]);   // buổi đang bật (để chọn)
+  const [allSes, setAllSes] = useState([]);       // mọi buổi kể cả đang tắt (để đếm khoảng cách)
+  const [promos, setPromos] = useState([]);
+  const [error, setError] = useState('');
+
+  const [pickup, setPickup] = useState(true);      // true: shipper tới lấy, false: tự mang tới tiệm
+  const [delivery, setDelivery] = useState(true);  // true: shipper giao tận nhà, false: tự tới tiệm lấy
+  const [addrId, setAddrId] = useState(null);
+  const [adding, setAdding] = useState(false);     // hộp thêm địa chỉ đang mở
+  const [from, setFrom] = useState({ day: 0, sessionId: null });   // hẹn lấy / mang tới
+  const [back, setBack] = useState({ day: 1, sessionId: null });   // hẹn giao lại
+  const [promoId, setPromoId] = useState();
+  const [note, setNote] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState(null);          // đơn vừa tạo
+
+  // Buổi xếp theo giờ: số thứ tự liên tục để đếm khoảng cách giữa buổi lấy và buổi giao.
+  // Đếm cả buổi đang tắt: tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày
+  const slot = (day, sessionId, all = allSes) => day * all.length + all.findIndex(s => s.id === sessionId);
+  const tooSoon = (day, s, f = from) => slot(day, s.id) - slot(f.day, f.sessionId) < MIN_GAP;
+  // Buổi giao sớm nhất hợp lệ sau buổi lấy f
+  const firstBack = (f, list = sessions, all = allSes) => {
+    for (let d = f.day; d < f.day + 4; d++) for (const s of list) if (slot(d, s.id, all) - slot(f.day, f.sessionId, all) >= MIN_GAP) return { day: d, sessionId: s.id };
+    return { day: f.day + 1, sessionId: list[0]?.id };
+  };
+
+  // Tải giỏ, địa chỉ, khu vực, buổi, khuyến mãi; chọn sẵn địa chỉ mặc định và buổi gần nhất còn đặt được
+  useEffect(() => {
+    Promise.all([
+      api.get(`/api/carts/${user.id}`),
+      api.get(`/api/customers/${user.id}/addresses`),
+      api.get('/api/delivery-areas?activeOnly=true'),
+      api.get('/api/delivery-sessions'),
+      api.get('/api/promotions/active')
+    ]).then(([c, a, ar, se, p]) => {
+      const all = [...se].sort((x, y) => x.startTime.localeCompare(y.startTime));
+      se = all.filter(x => x.isActive);
+      setCart(c); setAddresses(a); setAreas(ar); setSessions(se); setAllSes(all); setPromos(p);
+      const served = a.filter(x => ar.some(z => z.id === x.deliveryAreaId));
+      const def = served.find(x => x.isDefault) || served[0];
+      setAddrId(def?.id ?? null);
+      if (!def) { setPickup(false); setDelivery(false); }   // chưa có địa chỉ phục vụ: mặc định tự mang tới, tự lấy
+      const today = se.find(x => !passed(x, 0));
+      const f = { day: today ? 0 : 1, sessionId: (today || se[0])?.id ?? null };
+      setFrom(f);
+      setBack(firstBack(f, se, all));
+    }).catch(e => setError(e.message));
+  }, [user.id]);
+
+  if (error) return <ErrorBox text={error} />;
+  if (!cart) return <Loading />;
+
+  // Đổi giờ lấy: buổi đã qua thì chọn buổi kế; giờ giao không còn đủ cách thì đẩy về buổi giao sớm nhất
+  const pickFrom = (day, sessionId = from.sessionId) => {
+    const cur = sessions.find(x => x.id === sessionId);
+    const f = { day, sessionId: cur && !passed(cur, day) ? sessionId : sessions.find(x => !passed(x, day))?.id ?? null };
+    setFrom(f);
+    if (back.sessionId == null || slot(back.day, back.sessionId) - slot(f.day, f.sessionId) < MIN_GAP) setBack(firstBack(f));
+  };
+  const pickBack = (day, sessionId = back.sessionId) => {
+    const cur = sessions.find(x => x.id === sessionId);
+    setBack({ day, sessionId: cur && !tooSoon(day, cur) ? sessionId : sessions.find(x => !tooSoon(day, x))?.id ?? null });
+  };
+
+  // Tính tiền tạm: dịch vụ + phí ship theo số chiều tận nhà (R4) − ưu đãi (nếu đủ số kg)
+  const items = cart.items;
+  const atHome = pickup || delivery;
+  const turns = (pickup ? 1 : 0) + (delivery ? 1 : 0);
+  const addr = atHome ? addresses.find(a => a.id === addrId) : null;
+  const area = areas.find(a => a.id === addr?.deliveryAreaId);
+  const fee = area ? area.feePerTurn * turns : 0;
+  const kg = items.filter(l => l.unit === 'KG').reduce((s, l) => s + l.quantity, 0);
+  const promo = promos.find(p => p.id === promoId);
+  const promoOk = promo && kg >= promo.kg;
+  const discount = promoOk ? Math.round(cart.total * promo.discount / 100) : 0;
+  const grand = cart.total + fee - discount;
+
+  const days = [0, 1, 2, 3].map(dayAt);
+  const backDays = [0, 1, 2, 3].map(k => dayAt(from.day + k));
+  const fromSes = sessions.find(s => s.id === from.sessionId);
+  const backSes = sessions.find(s => s.id === back.sessionId);
+  const text = (d, s) => s ? `${s.name} ${dayAt(d).date} (${hm(s)})` : '';
+  const fromText = text(from.day, fromSes);
+  const backText = delivery ? text(back.day, backSes) : 'Tự tới tiệm lấy';
+  const placeText = atHome ? (addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : 'Chưa chọn địa chỉ') : 'Tại tiệm, 45 Lê Đức Thọ';
+  const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
+  const canSubmit = items.length > 0 && (!atHome || area) && fromSes && !passed(fromSes, from.day) && backOk && !saving;
+
+  // Đổi số lượng 1 món trong giỏ (0 = xóa món); món tính theo cái thì làm tròn
+  async function setQty(line, quantity) {
+    if (line.unit !== 'KG') quantity = Math.round(quantity);
+    if (quantity === line.quantity) return;
+    const url = `/api/carts/${user.id}/items/${line.id}`;
+    try {
+      if (quantity <= 0) { await api.del(url); setCart(await api.get(`/api/carts/${user.id}`)); }
+      else setCart(await api.put(url, { serviceId: line.serviceId, quantity }));
+    } catch (e) { message.error(e.message); }
+  }
+
+  // Đặt hàng: POST /api/orders (gửi các dòng trong giỏ + giờ hẹn), xong thì xóa giỏ
+  async function submit() {
+    setSaving(true);
+    try {
+      const order = await api.post('/api/orders', {
+        customerId: user.id,
+        isPickup: pickup,
+        isDelivery: delivery,
+        pickupDate: dayAt(from.day).iso, pickupSessionId: from.sessionId,
+        returnDate: delivery ? dayAt(back.day).iso : null, returnSessionId: delivery ? back.sessionId : null,
+        receiverName: user.name,
+        receiverPhone: user.phoneNumber,
+        receiverStreet: atHome ? addr?.address : null,
+        deliveryAreaId: atHome ? addr?.deliveryAreaId : null,
+        promotionId: promoOk ? promoId : null,
+        note: note.trim() || null,
+        items: items.map(l => ({ serviceId: l.serviceId, quantity: l.quantity }))
+      });
+      await api.del(`/api/carts/${user.id}/items`).catch(() => {});
+      setDone(order);
+    } catch (e) { message.error(e.message); }
+    setSaving(false);
+  }
+
+  // Màn đặt thành công: trái là các bước tiếp theo kèm giờ hẹn, phải là món trong đơn + tiền
+  if (done) {
+    return (
+      <div className="kh-main kh-fill">
+        <Card className="kh-pane" styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
+          <DoneHead title="Đặt lịch thành công" order={done} />
+          <NextSteps steps={[
+            pickup ? { icon: 'truck', title: 'Shipper tới lấy đồ', sub: 'Shipper gọi trước khi tới', side: fromText }
+              : { icon: 'store', title: 'Bạn mang đồ tới tiệm', sub: 'Tiệm ở 45 Lê Đức Thọ, Gò Vấp', side: fromText },
+            { icon: 'scale', title: 'Tiệm cân đồ, chụp ảnh, chốt giá', sub: 'Giá chính thức có thể khác giá tạm tính', side: 'Ngay khi nhận đồ' },
+            delivery ? { icon: 'truck', title: 'Shipper giao đồ về', sub: 'Trả tiền lúc nhận lại đồ', side: backText }
+              : { icon: 'store', title: 'Bạn tới tiệm lấy đồ', sub: 'Trả tiền lúc nhận lại đồ', side: 'Khi tiệm báo đồ xong' }
+          ]} />
+          {atHome && <SumRow label="Địa chỉ">{placeText}</SumRow>}
+        </Card>
+        <Card className="kh-pane" title="Đồ trong đơn">
+          <Flex vertical gap={16}>
+            <OrderLines order={done} />
+            <Button type="primary" block onClick={() => navigate('/don-cua-toi')}>Theo dõi đơn</Button>
+            <Button block onClick={() => navigate('/')}>Đặt thêm đơn khác</Button>
+          </Flex>
+        </Card>
+      </div>
+    );
+  }
+
+  const col = { body: { display: 'flex', flexDirection: 'column', gap: 12 } };
+
+  return (
+    <div className="kh-main kh-fill">
+      {/* Trái: các lựa chọn; phải: giỏ + tiền + nút đặt */}
+      <div className="dl-left">
+        {/* Mỗi chiều một khung: chọn cách, rồi một ô chọn giờ hẹn (phí giao nhận xem ở Tóm tắt đơn) */}
+        <div className="dl-times">
+          <Card size="small" title="Gửi đồ" styles={col}>
+            <WayPicker label="Cách gửi đồ" value={pickup} onChange={setPickup} home="Shipper tới lấy" self="Tự mang tới" />
+            <SlotSelect label={pickup ? 'Giờ shipper tới lấy' : 'Giờ mang đồ tới tiệm'} days={days} sessions={sessions} value={from} onChange={pickFrom} disabled={passed} />
+          </Card>
+          <Card size="small" title="Nhận lại" styles={col}>
+            <WayPicker label="Cách nhận lại" value={delivery} onChange={setDelivery} home="Shipper giao về" self="Tự tới lấy" />
+            {delivery
+              ? <SlotSelect label="Giờ shipper giao lại" days={backDays} sessions={sessions} value={back} onChange={pickBack} disabled={(d, s) => tooSoon(d, s)} />
+              : (
+                // Tự tới lấy: ô thông tin cùng cỡ ô chọn giờ (địa chỉ tiệm + cách trả tiền) thay cho câu chữ dài
+                <Flex align="center" gap={8} className="dl-self">
+                  <Icon name="map" size={16} /><b>45 Lê Đức Thọ, Gò Vấp</b><Tag bordered={false} style={{ marginLeft: 'auto', marginRight: 0 }}>Trả tiền tại quầy</Tag>
+                </Flex>
+              )}
+          </Card>
+        </div>
+
+        {/* Địa chỉ (chỉ khi có chiều tận nhà) + ghi chú chung một khung, kéo tới đáy cột; ô ghi chú giãn lấp chỗ trống */}
+        <Card size="small" title={atHome ? 'Địa chỉ & ghi chú' : 'Ghi chú'} className="kh-pane dl-note" styles={col}
+          extra={atHome && <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Địa chỉ khác</Button>}>
+          {atHome && (
+            <Select size="large" style={{ width: '100%' }} value={addrId ?? undefined} onChange={setAddrId} placeholder="Chọn địa chỉ" aria-label="Địa chỉ"
+              notFoundContent="Chưa có địa chỉ, bấm Địa chỉ khác để thêm"
+              options={addresses.map(a => {
+                const ok = areas.some(x => x.id === a.deliveryAreaId);
+                return { value: a.id, disabled: !ok, label: `${a.deliveryAreaName || 'Chưa có khu vực'} · ${ok ? a.address : 'Khu vực chưa phục vụ'}` };
+              })} />
+          )}
+          <Input.TextArea aria-label="Ghi chú cho tiệm / shipper" value={note} onChange={e => setNote(e.target.value)} style={{ flex: 1, minHeight: 64, resize: 'none' }}
+            placeholder="Ghi chú cho tiệm / shipper, VD: áo trắng giặt riêng, gọi trước 10 phút…" />
+        </Card>
+      </div>
+
+      {/* Tóm tắt: đồ trong giỏ, tiền, nút đặt (giờ hẹn và địa chỉ đã thấy ở cột trái) */}
+      <Card className="kh-pane" title="Tóm tắt đơn" extra={<Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => navigate('/')}>Thêm dịch vụ</Button>}
+        styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10, overflow: 'hidden' } }}>
+        {items.length === 0 && <Alert type="warning" showIcon message={<>Giỏ đang trống. <Link to="/">Chọn dịch vụ</Link> trước khi đặt lịch.</>} />}
+        {items.length > 0 && (
+          <Flex vertical gap={6} style={{ overflowY: 'auto', minHeight: 40, paddingBottom: 10, borderBottom: '1px solid #E2E7EE' }}>
+            {/* Sửa số lượng ngay tại đây, không phải quay lại giỏ (giảm về 0 = bỏ món) */}
+            {items.map(l => (
+              <Flex key={l.id} align="center" gap={8} wrap>
+                <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
+                <Stepper typing="blur" min={0} value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
+              </Flex>
+            ))}
+          </Flex>
+        )}
+        <SumRow label={'Phí giao nhận' + (turns ? ` (${turns} lượt)` : '')}>{vnd(fee)}</SumRow>
+        {promos.length > 0 && (
+          <Select allowClear placeholder="Không dùng mã khuyến mãi" aria-label="Mã khuyến mãi" value={promoId} onChange={setPromoId}
+            options={promos.map(p => ({ value: p.id, label: p.name }))} />
+        )}
+        {promo && !promoOk && <Alert type="warning" showIcon message={`Cần từ ${promo.kg} kg (giỏ đang có ${kg} kg). Tiệm sẽ xét lại khi cân đồ thực tế.`} />}
+        {promoOk && <SumRow label={`Ưu đãi −${promo.discount}%`}><Text type="success" strong>−{vnd(discount)}</Text></SumRow>}
+
+        {/* Tổng + nút đặt luôn nằm sát đáy khung */}
+        <Flex vertical gap={10} style={{ marginTop: 'auto' }}>
+          <TotalRow amount={grand} tentative />
+          <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
+            {saving ? 'Đang đặt lịch…' : 'Xác nhận đặt lịch'}
+          </Button>
+          <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>{delivery ? 'Trả tiền khi nhận đồ, chuyển khoản cho shipper.' : 'Trả tiền khi nhận đồ tại quầy.'}</Text>
+        </Flex>
+      </Card>
+
+      {/* Hộp thêm địa chỉ: thêm xong thì chọn luôn địa chỉ mới */}
+      {adding && (
+        <AddressModal customerId={user.id} areas={areas} initial={{ deliveryAreaId: areas[0]?.id }} onClose={() => setAdding(false)}
+          onSaved={created => { setAddresses([...addresses, created]); setAddrId(created.id); setAdding(false); }} />
+      )}
+    </div>
+  );
+}

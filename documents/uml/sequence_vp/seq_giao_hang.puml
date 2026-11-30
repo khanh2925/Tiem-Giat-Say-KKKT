@@ -1,0 +1,104 @@
+@startuml seq_giao_hang
+!include _header.puml
+actor "Nhân viên\ngiao nhận" as U
+boundary "Shipper_GUI" as GUI
+control "DeliveryAssignmentController" as CTRL
+control "DeliveryAssignmentService" as SVC
+entity "DeliveryAssignmentRepository" as DAR
+entity "OrderRepository" as OR
+entity "PaymentRepository" as PR
+database "MariaDB" as DB
+
+== 1. Xem việc giao hàng ==
+U -> GUI ++ : 1: Chọn "Việc giao nhận", tab "Giao hàng"
+GUI -> CTRL ++ : 1.1: GET /api/delivery-assignments/my-tasks?staffId
+CTRL -> SVC ++ : 1.1.1: findMyTasks(staffId, ...)
+SVC -> DAR ++ : 1.1.2: findTasks(staffId, ...)
+DAR -> DB ++ : 1.1.3: SELECT delivery_assignment
+DB --> DAR -- : 1.1.4: các lượt
+DAR --> SVC -- : 1.1.5: List<DeliveryAssignment>
+SVC --> CTRL -- : 1.1.6: List<DeliveryAssignmentResponse>
+CTRL --> GUI -- : 1.2: danh sách lượt
+GUI --> U -- : 1.3: Thẻ lượt giao: khách, địa chỉ, đồ, "Tiền đơn"
+
+== 2. Bắt đầu đi ==
+U -> GUI ++ : 2: Bấm "Bắt đầu đi"
+GUI -> CTRL ++ : 2.1: PUT /api/delivery-assignments/{id}/start
+CTRL -> SVC ++ : 2.1.1: startTrip(id, staffId)
+SVC -> DAR ++ : 2.1.2: findById(id)
+DAR -> DB ++ : 2.1.3: SELECT delivery_assignment
+DB --> DAR -- : 2.1.4: bản ghi
+DAR --> SVC -- : 2.1.5: DeliveryAssignment
+alt Không phải lượt của mình / đơn đã hủy / đơn chưa giặt xong
+  SVC --> CTRL : 2.1.6: IllegalArgumentException
+  CTRL --> GUI : 2.2: 400 "Đơn ... chưa giặt xong hoặc không còn\nở tiệm, chưa đi giao được"
+  GUI --> U : 2.3: Báo lỗi, tải lại danh sách
+else Hợp lệ
+  SVC -> OR ++ : 2.1.6: save(order) - DELIVERING
+  OR -> DB ++ : 2.1.7: UPDATE orders
+  DB --> OR -- : 2.1.8: OK
+  OR --> SVC -- : 2.1.9: Order
+  SVC -> DAR ++ : 2.1.10: save(assignment) - DELIVERING
+  DAR -> DB ++ : 2.1.11: UPDATE delivery_assignment
+  DB --> DAR -- : 2.1.12: OK
+  DAR --> SVC -- : 2.1.13: DeliveryAssignment
+  SVC --> CTRL : 2.1.14: "Bắt đầu chuyến thành công"
+  CTRL --> GUI : 2.2: 200 OK
+  GUI --> U : 2.3: Thẻ chuyển "Đang đi"
+end
+deactivate SVC
+deactivate CTRL
+deactivate GUI
+
+== 3. Giao thành công ==
+U -> GUI ++ : 3: Bấm "Giao thành công", đánh dấu\nđã chuyển khoản (nếu có), "Xác nhận"
+GUI -> CTRL ++ : 3.1: PUT .../{id}/deliver-success\n{isPaymentConfirmed, note}
+CTRL -> SVC ++ : 3.1.1: confirmDeliver(id, staffId, request)
+SVC -> PR ++ : 3.1.2: findByOrderId(orderId)
+PR -> DB ++ : 3.1.3: SELECT payment
+DB --> PR -- : 3.1.4: bản ghi / rỗng
+PR --> SVC -- : 3.1.5: Payment
+opt Khách vừa chuyển khoản (chưa có thanh toán thành công)
+  SVC -> PR ++ : 3.1.6: save(payment) - SUCCESS
+  PR -> DB ++ : 3.1.7: INSERT / UPDATE payment
+  DB --> PR -- : 3.1.8: OK
+  PR --> SVC -- : 3.1.9: Payment
+end
+SVC -> OR ++ : 3.1.10: save(order) - COMPLETED (đã thu)\n/ SHIPPED (chưa thu), returnedDate
+OR -> DB ++ : 3.1.11: UPDATE orders
+DB --> OR -- : 3.1.12: OK
+OR --> SVC -- : 3.1.13: Order
+SVC -> SVC : 3.1.14: ghi nhật ký "Giao hàng thành công..."
+SVC -> DAR ++ : 3.1.15: save(assignment) - DELIVERED, deliveredAt
+DAR -> DB ++ : 3.1.16: UPDATE delivery_assignment
+DB --> DAR -- : 3.1.17: OK
+DAR --> SVC -- : 3.1.18: DeliveryAssignment
+SVC --> CTRL -- : 3.1.19: "Xác nhận giao hàng thành công"
+CTRL --> GUI -- : 3.2: 200 OK
+GUI --> U -- : 3.3: Thông báo, lượt sang tab "Lịch sử"
+
+== 4. Không gặp khách ==
+U -> GUI ++ : 4: Bấm "Không gặp", chọn lý do,\nbấm "Xác nhận"
+GUI -> CTRL ++ : 4.1: PUT .../{id}/failed {reason, note}
+CTRL -> SVC ++ : 4.1.1: reportFailure(id, staffId, request)
+SVC -> DAR ++ : 4.1.2: countByOrderIdAndAssignmentTypeAndDeliveryStatus\n(orderId, "RETURN", FAILED)
+DAR -> DB ++ : 4.1.3: SELECT COUNT delivery_assignment
+DB --> DAR -- : 4.1.4: số lần giao hụt
+DAR --> SVC -- : 4.1.5: long
+alt Giao hụt lần 2 (R11)
+  SVC -> SVC : 4.1.6: đơn = READY_FOR_PICKUP, bỏ địa chỉ giao,\nisDelivery = false, ghi nhật ký "Giao hụt lần 2..."
+else Giao hụt lần 1
+  SVC -> SVC : 4.1.6: đơn = FAILED, ghi nhật ký\n"Giao hụt lần 1... chờ hẹn giao lại"
+end
+SVC -> OR ++ : 4.1.7: save(order)
+OR -> DB ++ : 4.1.8: UPDATE orders
+DB --> OR -- : 4.1.9: OK
+OR --> SVC -- : 4.1.10: Order
+SVC -> DAR ++ : 4.1.11: save(assignment) - FAILED
+DAR -> DB ++ : 4.1.12: UPDATE delivery_assignment
+DB --> DAR -- : 4.1.13: OK
+DAR --> SVC -- : 4.1.14: DeliveryAssignment
+SVC --> CTRL -- : 4.1.15: "Báo cáo giao nhận không thành công\nđã được ghi nhận"
+CTRL --> GUI -- : 4.2: 200 OK
+GUI --> U -- : 4.3: Thông báo, lượt sang tab "Lịch sử"
+@enduml

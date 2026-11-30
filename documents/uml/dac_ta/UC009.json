@@ -1,0 +1,61 @@
+{
+  "code": "UC009",
+  "name": "Đăng ký tài khoản",
+  "owner": "Thanh",
+  "moTa": "Cho phép khách vãng lai tạo tài khoản khách hàng bằng họ tên, số điện thoại, email và mật khẩu. Tạo xong, hệ thống tự đăng nhập. Đơn khách đã gửi tại quầy trước đây không tự gắn vào tài khoản mới (R2), vẫn tra cứu bằng mã đơn và số điện thoại.",
+  "actorChinh": "Khách vãng lai",
+  "actorPhu": "Không",
+  "tienDieuKien": "Khách chưa đăng nhập. Email và số điện thoại chưa được tài khoản nào dùng.",
+  "hauDieuKien": "Tài khoản khách hàng (Customer) được lưu ở trạng thái hoạt động, mật khẩu băm BCrypt trước khi ghi; khách được đăng nhập (phiên mới) và về trang “Dịch vụ & bảng giá”. Đơn tại quầy cũ cùng số điện thoại không bị gắn vào tài khoản.",
+  "cotActor": "Khách vãng lai",
+  "luongChinh": [
+    {
+      "ben": "A",
+      "text": "1. Khách vãng lai bấm “Đăng nhập” trên thanh trên cùng (hoặc được chuyển tới khi bấm “Thêm” dịch vụ mà chưa đăng nhập)."
+    },
+    {
+      "ben": "S",
+      "text": "2. Hệ thống hiển thị trang “Đăng nhập”."
+    },
+    {
+      "ben": "A",
+      "text": "3. Khách bấm “Đăng ký” ở dòng “Chưa có tài khoản?”."
+    },
+    {
+      "ben": "S",
+      "text": "4. Hệ thống chuyển sang khung “Tạo tài khoản” gồm các ô Họ tên, Số điện thoại, Email, Mật khẩu (ít nhất 6 ký tự)."
+    },
+    {
+      "ben": "A",
+      "text": "5. Khách nhập thông tin và bấm “Tạo tài khoản”."
+    },
+    {
+      "ben": "S",
+      "text": "6. Hệ thống kiểm tra trên form: họ tên không trống, số điện thoại 10 số bắt đầu bằng 0, email có “@”, mật khẩu ít nhất 6 ký tự."
+    },
+    {
+      "ben": "S",
+      "text": "7. Hệ thống kiểm tra email đúng dạng và chưa dùng, mật khẩu, số điện thoại chưa dùng, rồi lưu tài khoản khách hàng (mật khẩu băm BCrypt)."
+    },
+    {
+      "ben": "S",
+      "text": "8. Hệ thống tự đăng nhập bằng email và mật khẩu vừa tạo, lưu phiên đăng nhập và đưa khách về trang “Dịch vụ & bảng giá”."
+    }
+  ],
+  "luongThayThe": [
+    {
+      "ben": "S",
+      "text": "6.1. Ô nhập thiếu hoặc sai dạng: hệ thống báo dưới ô “Chưa nhập họ tên.”, “Số điện thoại phải có 10 số, bắt đầu bằng 0.”, “Email chưa đúng định dạng.” hoặc “Mật khẩu cần ít nhất 6 ký tự.”; khách sửa rồi quay lại bước 5."
+    },
+    {
+      "ben": "S",
+      "text": "7.1. Email hoặc số điện thoại đã có tài khoản, hay email sai dạng: hệ thống hiện khung lỗi “Email đã được sử dụng”, “Số điện thoại đã được sử dụng” hoặc “Email không đúng định dạng”; khách sửa rồi quay lại bước 5."
+    },
+    {
+      "ben": "A",
+      "text": "3.1. Khách bấm “Đăng nhập” ở dòng “Đã có tài khoản?” để quay về khung đăng nhập, hoặc bấm “Xem dịch vụ, không cần đăng nhập” để về trang chủ."
+    }
+  ],
+  "activity": "act_dang_ky",
+  "sequence": "seq_dang_ky"
+}
