@@ -4,6 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryAreaRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAreaResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAreaRepository;
 
@@ -15,68 +17,71 @@ public class DeliveryAreaService {
 
     private final DeliveryAreaRepository repository;
 
-    public List<DeliveryArea> findAll() {
-        return repository.findAll();
+    public List<DeliveryAreaResponse> findAll() {
+        return repository.findAll().stream().map(DeliveryAreaService::toResponse).toList();
     }
 
-    public List<DeliveryArea> findActiveAreas() {
-        return repository.findByIsActiveTrue();
+    public List<DeliveryAreaResponse> findActiveAreas() {
+        return repository.findByIsActiveTrue().stream().map(DeliveryAreaService::toResponse).toList();
     }
 
-    public DeliveryArea findById(Long id) {
-        return repository.findById(id).orElse(null);
+    public DeliveryAreaResponse findById(Long id) {
+        return repository.findById(id).map(DeliveryAreaService::toResponse).orElse(null);
     }
 
     @Transactional
-    public DeliveryArea save(DeliveryArea area) {
-        if (area.getName() == null || area.getName().trim().isEmpty()) {
+    public DeliveryAreaResponse save(DeliveryAreaRequest request) {
+        if (request.getName() == null || request.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("Tên khu vực không được để trống");
         }
-        String cleanName = area.getName().trim();
+        String cleanName = request.getName().trim();
         if (repository.existsByNameIgnoreCase(cleanName)) {
             throw new IllegalArgumentException("Tên khu vực '" + cleanName + "' đã tồn tại");
         }
-        if (area.getFeePerTurn() < 0) {
+        if (request.getFeePerTurn() < 0) {
             throw new IllegalArgumentException("Phí giao nhận mỗi lượt không được âm");
         }
 
+        DeliveryArea area = new DeliveryArea();
         area.setName(cleanName);
-        return repository.save(area);
+        area.setFeePerTurn(request.getFeePerTurn());
+        area.setIsActive(request.getIsActive());
+        return toResponse(repository.save(area));
     }
 
     @Transactional
-    public DeliveryArea update(Long id, DeliveryArea updatedArea) {
+    public DeliveryAreaResponse update(Long id, DeliveryAreaRequest request) {
         DeliveryArea existing = repository.findById(id).orElse(null);
         if (existing == null) {
             return null;
         }
 
-        if (updatedArea.getName() == null || updatedArea.getName().trim().isEmpty()) {
+        if (request.getName() == null || request.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("Tên khu vực không được để trống");
         }
-        String cleanName = updatedArea.getName().trim();
+        String cleanName = request.getName().trim();
         if (repository.existsByNameIgnoreCaseAndIdNot(cleanName, id)) {
             throw new IllegalArgumentException("Tên khu vực '" + cleanName + "' đã được sử dụng bởi khu vực khác");
         }
-        if (updatedArea.getFeePerTurn() < 0) {
+        if (request.getFeePerTurn() < 0) {
             throw new IllegalArgumentException("Phí giao nhận mỗi lượt không được âm");
         }
 
         existing.setName(cleanName);
-        existing.setFeePerTurn(updatedArea.getFeePerTurn());
-        existing.setIsActive(updatedArea.getIsActive());
+        existing.setFeePerTurn(request.getFeePerTurn());
+        existing.setIsActive(request.getIsActive());
 
-        return repository.save(existing);
+        return toResponse(repository.save(existing));
     }
 
     @Transactional
-    public DeliveryArea toggleActive(Long id) {
+    public DeliveryAreaResponse toggleActive(Long id) {
         DeliveryArea existing = repository.findById(id).orElse(null);
         if (existing == null) {
             return null;
         }
         existing.setIsActive(!existing.getIsActive());
-        return repository.save(existing);
+        return toResponse(repository.save(existing));
     }
 
     @Transactional
@@ -90,5 +95,9 @@ public class DeliveryAreaService {
         } catch (DataIntegrityViolationException e) {
             throw new IllegalArgumentException("Không thể xoá khu vực này vì đã phát sinh đơn hàng hoặc phân công liên quan. Vui lòng chuyển trạng thái sang tạm ngưng.");
         }
+    }
+
+    private static DeliveryAreaResponse toResponse(DeliveryArea area) {
+        return new DeliveryAreaResponse(area.getId(), area.getName(), area.getFeePerTurn(), area.getIsActive());
     }
 }

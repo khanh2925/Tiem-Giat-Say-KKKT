@@ -4,7 +4,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryAreaRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAreaResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAreaService;
 import java.util.Optional;
 
@@ -20,7 +21,7 @@ public class DeliveryAreaController {
     // GET /api/delivery-areas                  : tất cả khu vực
     // GET /api/delivery-areas?activeOnly=true  : chỉ lấy khu vực đang phục vụ (cho màn đặt hàng)
     @GetMapping
-    public List<DeliveryArea> getAll(@RequestParam(required = false, defaultValue = "false") boolean activeOnly) {
+    public List<DeliveryAreaResponse> getAll(@RequestParam(required = false, defaultValue = "false") boolean activeOnly) {
         if (activeOnly) {
             return service.findActiveAreas();
         }
@@ -29,32 +30,31 @@ public class DeliveryAreaController {
 
     // GET /api/delivery-areas/1 : xem chi tiết 1 khu vực
     @GetMapping("/{id}")
-    public ResponseEntity<DeliveryArea> getById(@PathVariable Long id) {
+    public ResponseEntity<DeliveryAreaResponse> getById(@PathVariable Long id) {
         return ResponseEntity.of(Optional.ofNullable(service.findById(id)));
     }
 
     // POST /api/delivery-areas  body: {"name":"Hạnh Thông","feePerTurn":10000,"isActive":true}
     @PostMapping
-    public ResponseEntity<?> create(@RequestBody DeliveryArea area) {
-        DeliveryArea saved = service.save(area);
-        return ResponseEntity.status(HttpStatus.CREATED).body(saved);
+    public ResponseEntity<DeliveryAreaResponse> create(@RequestBody DeliveryAreaRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.save(request));
     }
 
     // PUT /api/delivery-areas/1  body: {"name":"Hạnh Thông","feePerTurn":12000,"isActive":true}
     @PutMapping("/{id}")
-    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody DeliveryArea area) {
-        return ResponseEntity.of(Optional.ofNullable(service.update(id, area)));
+    public ResponseEntity<DeliveryAreaResponse> update(@PathVariable Long id, @RequestBody DeliveryAreaRequest request) {
+        return ResponseEntity.of(Optional.ofNullable(service.update(id, request)));
     }
 
     // PUT /api/delivery-areas/1/toggle-active : chuyển đổi nhanh trạng thái phục vụ / tạm ngưng
     @PutMapping("/{id}/toggle-active")
-    public ResponseEntity<DeliveryArea> toggleActive(@PathVariable Long id) {
+    public ResponseEntity<DeliveryAreaResponse> toggleActive(@PathVariable Long id) {
         return ResponseEntity.of(Optional.ofNullable(service.toggleActive(id)));
     }
 
     // DELETE /api/delivery-areas/1 : xoá khu vực (nếu chưa có đơn dùng)
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> delete(@PathVariable Long id) {
+    public ResponseEntity<Void> delete(@PathVariable Long id) {
         service.delete(id);
         return ResponseEntity.noContent().build();
     }
