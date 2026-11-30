@@ -23,6 +23,7 @@ export default function GiaoNhan() {
   const { message } = App.useApp();
   const isAdmin = useAuth().user?.roleName === 'ADMIN';
   const [tab, setTab] = useState(isAdmin ? 'areas' : 'trips');
+  const [view, setView] = useState('needs');
   const [tasks, setTasks] = useState([]);       // các lượt đã phân công
   const [orders, setOrders] = useState([]);
   const [shippers, setShippers] = useState([]);
@@ -43,7 +44,7 @@ export default function GiaoNhan() {
       api.get('/api/delivery-sessions')
     ]).then(([t, o, e, a, s]) => {
       setTasks(t); setOrders(o); setAreas(a); setSessions(s);
-      setShippers(e.filter(x => x.roleName === 'SHIPPER' && x.active));
+      setShippers(e.filter(x => x.roleName === 'SHIPPER'));
     }).catch(err => message.error(err.message))
       .finally(() => setLoading(false));
   }
@@ -59,12 +60,12 @@ export default function GiaoNhan() {
     <div className="page">
       <PageHeader title="Giao nhận" onRefresh={load}>
         {isAdmin && <Tabs items={TABS} value={tab} onChange={setTab} />}
-        {tab === 'trips' && <SearchBox value={q} onChange={setQ} placeholder="Mã đơn, tên, SĐT, địa chỉ" />}
+        {tab === 'trips' && <SearchBox value={q} onChange={setQ} placeholder={view === 'history' ? 'Mã đơn' : 'Mã đơn, tên, SĐT, địa chỉ'} />}
         {tab === 'areas' && <Button type="primary" icon={<Icon name="plus" />} onClick={() => setEditArea({})}>Thêm khu vực</Button>}
       </PageHeader>
 
       {loading ? <Loading /> : <>
-        {tab === 'trips' && <Trips {...{ q, tasks, orders, shippers, sessions, load }} />}
+        {tab === 'trips' && <Trips {...{ q, tasks, orders, shippers, sessions, load, view, setView }} />}
         {tab === 'areas' && <Areas areas={areas} onEdit={setEditArea} toggle={toggle} remove={removeArea} />}
         {tab === 'slots' && <Slots sessions={sessions} tasks={tasks} onEdit={setEditSlot} toggle={toggle} />}
       </>}
@@ -83,8 +84,7 @@ const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 const daysLate = (d) => Math.round((new Date(TODAY) - new Date(d)) / 86400000);
 
-function Trips({ q, tasks, orders, shippers, sessions, load }) {
-  const [view, setView] = useState('needs');   // chưa phân công / đã phân công
+function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
   const [kinds, setKinds] = useState([]);      // ô tích Lấy đồ / Giao đồ (rỗng = cả hai)
   const [day, setDay] = useState(TODAY);       // ngày xem ở tab Đã phân công
 
@@ -102,7 +102,10 @@ function Trips({ q, tasks, orders, shippers, sessions, load }) {
   const key = norm(q);
   const hit = (...parts) => !key || norm(parts.join(' ')).includes(key);
   const needList = needs.filter(({ order: o }) => hit(orderCode(o.id), o.id, o.receiverName, o.customerName, o.customerPhone, o.receiverPhone, o.receiverStreet));
-  const taskList = tasks.filter(t => t.expectedDeliveryDate === day && hit(orderCode(t.orderId), t.orderId, t.receiverName, t.customerName, t.receiverPhone, t.receiverAddress));
+  const dayTasks = tasks.filter(t => t.expectedDeliveryDate === day);
+  const taskList = dayTasks.filter(t => hit(orderCode(t.orderId), t.orderId, t.receiverName, t.customerName, t.receiverPhone, t.receiverAddress));
+  const dayShipperIds = new Set(dayTasks.map(t => t.shipperId));
+  const activeShippers = shippers.filter(sp => sp.active);
   const current = view === 'needs' ? needList : taskList;
   const byKind = (list) => list.filter(x => !kinds.length || kinds.includes(kindOf(x)));
 
@@ -111,10 +114,11 @@ function Trips({ q, tasks, orders, shippers, sessions, load }) {
       <Flex align="center" gap={12} wrap>
         <Tabs value={view} onChange={setView} items={[
           { key: 'needs', label: 'Chưa phân công', count: needList.length },
-          { key: 'board', label: 'Đã phân công', count: taskList.length }
+          { key: 'board', label: 'Đã phân công', count: taskList.length },
+          { key: 'history', label: 'Lịch sử' }
         ]} />
-        <Checkbox.Group value={kinds} onChange={setKinds} aria-label="Lọc lấy đồ / giao đồ"
-          options={KINDS.map(([value, label]) => ({ value, label: `${label} (${current.filter(x => kindOf(x) === value).length})` }))} />
+        {view !== 'history' && <Checkbox.Group value={kinds} onChange={setKinds} aria-label="Lọc lấy đồ / giao đồ"
+          options={KINDS.map(([value, label]) => ({ value, label: `${label} (${current.filter(x => kindOf(x) === value).length})` }))} />}
         <span style={{ flex: 1 }} />
         {view === 'board' && <>
           <DatePicker format="DD/MM/YYYY" allowClear={false} value={dayjs(day)} onChange={d => setDay(d ? d.format('YYYY-MM-DD') : TODAY)} aria-label="Xem ngày" />
@@ -122,10 +126,59 @@ function Trips({ q, tasks, orders, shippers, sessions, load }) {
         </>}
       </Flex>
 
-      {view === 'needs'
-        ? <NeedsPanel needs={byKind(needList)} {...{ tasks, shippers, sessions, load }} />
-        : <DispatchBoard tasks={byKind(taskList)} {...{ day, shippers, sessions }} />}
+      {view === 'needs' && <NeedsPanel needs={byKind(needList)} shippers={activeShippers} {...{ tasks, sessions, load }} />}
+      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions }} />}
+      {view === 'history' && <AssignmentHistory {...{ q, shippers, tasks }} />}
     </>
+  );
+}
+
+function AssignmentHistory({ q, shippers, tasks }) {
+  const [staffId, setStaffId] = useState();
+  const [range, setRange] = useState(null);
+  const [rows, setRows] = useState([]);
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const fromDate = range?.[0]?.format('YYYY-MM-DD');
+  const toDate = range?.[1]?.format('YYYY-MM-DD');
+
+  useEffect(() => {
+    let ignore = false;
+    const params = new URLSearchParams();
+    if (staffId) params.set('staffId', staffId);
+    if (fromDate) params.set('fromDate', fromDate);
+    if (toDate) params.set('toDate', toDate);
+    setLoading(true);
+    setError('');
+    api.get(`/api/delivery-assignments/history?${params}`)
+      .then(result => { if (!ignore) setRows(result); })
+      .catch(err => { if (!ignore) { setRows([]); setError(err.message); } })
+      .finally(() => { if (!ignore) setLoading(false); });
+    return () => { ignore = true; };
+  }, [staffId, fromDate, toDate, tasks]);
+
+  const key = norm(q);
+  const results = rows.filter(t => !key || norm(orderCode(t.orderId)).includes(key) || String(t.orderId) === key);
+  const columns = [
+    { title: 'Mã đơn', render: (_, t) => <span className="mono">{orderCode(t.orderId)}</span> },
+    { title: 'Ngày hẹn', render: (_, t) => dayjs(t.expectedDeliveryDate).format('DD/MM/YYYY') },
+    { title: 'Shipper', dataIndex: 'shipperName' },
+    { title: 'Loại lượt', render: (_, t) => <KindChip kind={t.assignmentType} /> },
+    { title: 'Trạng thái', render: (_, t) => <StatusChip type="delivery" status={t.deliveryStatus} /> }
+  ];
+
+  return (
+    <Card title="Lịch sử giao nhận" style={{ height: TRIPS }} extra={
+      <Flex gap={8} wrap>
+        <Select value={staffId} onChange={setStaffId} allowClear placeholder="Mọi shipper" aria-label="Shipper" style={{ minWidth: 160 }}
+          options={shippers.map(sp => ({ value: sp.id, label: sp.active ? sp.name : `${sp.name} (Đã khóa)` }))} />
+        <DatePicker.RangePicker value={range} onChange={setRange} format="DD/MM/YYYY" placeholder={['Từ ngày', 'Đến ngày']} />
+      </Flex>
+    }>
+      {error && <Typography.Text type="danger" role="alert">{error}</Typography.Text>}
+      <Table rowKey="id" size="small" columns={columns} dataSource={results} loading={loading} pagination={false}
+        scroll={{ x: 640, y: `calc(${TRIPS} - 110px)` }} locale={{ emptyText: 'Không có lượt giao nhận phù hợp.' }} />
+    </Card>
   );
 }
 
