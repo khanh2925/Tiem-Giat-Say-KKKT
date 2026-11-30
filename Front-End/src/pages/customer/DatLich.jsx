@@ -143,7 +143,13 @@ export default function DatLich() {
   const backText = delivery ? text(back.day, backSes) : 'Tự tới tiệm lấy';
   const placeText = atHome ? (addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : 'Chưa chọn địa chỉ') : 'Tại tiệm, 45 Lê Đức Thọ';
   const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
-  const canSubmit = items.length > 0 && (!atHome || area) && fromSes && !passed(fromSes, from.day) && backOk && !saving;
+  const blockReason = items.length === 0 ? 'Giỏ dịch vụ đang trống'
+    : atHome && !area ? 'Chưa có địa chỉ thuộc phường phục vụ'
+    : sessions.length === 0 ? 'Hiện không còn buổi giao nhận nào'
+    : !fromSes || passed(fromSes, from.day) ? 'Chưa chọn buổi gửi đồ hợp lệ'
+    : !backOk ? 'Buổi giao lại quá sát buổi lấy đồ'
+    : '';
+  const canSubmit = !blockReason && !saving;
 
   // Đổi số lượng 1 món trong giỏ (0 = xóa món); món tính theo cái thì làm tròn
   async function setQty(line, quantity) {
@@ -275,7 +281,7 @@ export default function DatLich() {
         <Flex vertical gap={10} style={{ marginTop: 'auto' }}>
           <TotalRow amount={grand} tentative />
           <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
-            {saving ? 'Đang đặt lịch…' : 'Xác nhận đặt lịch'}
+            {saving ? 'Đang đặt lịch…' : blockReason || 'Xác nhận đặt lịch'}
           </Button>
           <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>{delivery ? 'Trả tiền khi nhận đồ, chuyển khoản cho shipper.' : 'Trả tiền khi nhận đồ tại quầy.'}</Text>
         </Flex>
