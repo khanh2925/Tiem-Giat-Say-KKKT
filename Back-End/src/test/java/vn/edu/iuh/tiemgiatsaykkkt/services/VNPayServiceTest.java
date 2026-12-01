@@ -100,7 +100,7 @@ class VNPayServiceTest {
         String hash = VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(params).hashData());
         params.put("vnp_SecureHash", hash);
 
-        VNPayService.VNPayReturnResult result = vnPayService.handleReturn(params);
+        OnlinePaymentSupport.GatewayReturnResult result = vnPayService.handleReturn(params);
 
         assertTrue(result.success());
         assertEquals(5L, result.orderId());
@@ -120,10 +120,10 @@ class VNPayServiceTest {
         params.put("vnp_ResponseCode", "00");
         params.put("vnp_SecureHash", "tampered_invalid_hash");
 
-        VNPayService.VNPayReturnResult result = vnPayService.handleReturn(params);
+        OnlinePaymentSupport.GatewayReturnResult result = vnPayService.handleReturn(params);
 
         assertFalse(result.success());
-        assertEquals("97", result.responseCode());
+        assertEquals("97", result.statusCode());
         verify(paymentRepository, never()).save(any());
     }
 
@@ -137,10 +137,10 @@ class VNPayServiceTest {
         String hash = VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(params).hashData());
         params.put("vnp_SecureHash", hash);
 
-        VNPayService.VNPayReturnResult result = vnPayService.handleReturn(params);
+        OnlinePaymentSupport.GatewayReturnResult result = vnPayService.handleReturn(params);
 
         assertFalse(result.success());
-        assertEquals("24", result.responseCode());
+        assertEquals("24", result.statusCode());
         verify(paymentRepository, never()).save(any());
     }
 
@@ -161,10 +161,10 @@ class VNPayServiceTest {
         String hash = VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(params).hashData());
         params.put("vnp_SecureHash", hash);
 
-        VNPayService.VNPayReturnResult result = vnPayService.handleReturn(params);
+        OnlinePaymentSupport.GatewayReturnResult result = vnPayService.handleReturn(params);
 
         assertFalse(result.success());
-        assertEquals("04", result.responseCode());
+        assertEquals("04", result.statusCode());
         verify(paymentRepository, never()).save(any());
     }
 
@@ -203,7 +203,7 @@ class VNPayServiceTest {
         params.put("vnp_TransactionStatus", "02");
         params.put("vnp_SecureHash", VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(params).hashData()));
 
-        VNPayService.VNPayReturnResult staffResult = vnPayService.handleReturn(params);
+        OnlinePaymentSupport.GatewayReturnResult staffResult = vnPayService.handleReturn(params);
         assertEquals("http://localhost:5173/employee/don-hang/10", staffResult.redirectBaseUrl());
 
         // URL ngoài phải bị bỏ qua, quay về frontendReturnUrl mặc định
@@ -216,7 +216,7 @@ class VNPayServiceTest {
         evilParams.put("vnp_TransactionStatus", "02");
         evilParams.put("vnp_SecureHash", VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(evilParams).hashData()));
 
-        VNPayService.VNPayReturnResult fallbackResult = vnPayService.handleReturn(evilParams);
+        OnlinePaymentSupport.GatewayReturnResult fallbackResult = vnPayService.handleReturn(evilParams);
         assertEquals("http://localhost:5173/don-cua-toi", fallbackResult.redirectBaseUrl());
     }
 }

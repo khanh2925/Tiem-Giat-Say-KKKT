@@ -6,6 +6,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.payments.VNPayUtil;
+import vn.edu.iuh.tiemgiatsaykkkt.services.OnlinePaymentSupport.GatewayReturnResult;
 
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
@@ -19,9 +20,6 @@ public class VNPayService {
 
     private static final ZoneId VN_ZONE = ZoneId.of("Asia/Ho_Chi_Minh");
     private static final DateTimeFormatter VNP_DATE_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
-    private static final String VNP_VERSION = "2.1.0";
-    private static final String VNP_COMMAND = "pay";
-    private static final String VNP_CURRENCY = "VND";
     private static final String SUCCESS_CODE = "00";
     private static final String METHOD_NAME = "VNPay";
     private static final String METHOD_DESC = "Cổng thanh toán trực tuyến VNPay";
@@ -53,9 +51,6 @@ public class VNPayService {
         return frontendReturnUrl;
     }
 
-    public record VNPayReturnResult(boolean success, Long orderId, String transactionNo, String responseCode, String message, String redirectBaseUrl) {
-    }
-
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, HttpServletRequest request) {
         return createPaymentUrl(orderId, null, request);
@@ -79,7 +74,7 @@ public class VNPayService {
     }
 
     @Transactional
-    public VNPayReturnResult handleReturn(Map<String, String> params) {
+    public GatewayReturnResult handleReturn(Map<String, String> params) {
         String responseCode = params.getOrDefault("vnp_ResponseCode", "");
         String transactionStatus = params.getOrDefault("vnp_TransactionStatus", SUCCESS_CODE);
         String transactionNo = params.getOrDefault("vnp_TransactionNo", "");
@@ -89,43 +84,39 @@ public class VNPayService {
         String redirectBase = support.resolveRedirectBase(frontendReturnUrl, customPath);
 
         if (!VNPayUtil.verifySignature(params, hashSecret)) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "97", "Chữ ký xác thực VNPay không hợp lệ", redirectBase);
+            return GatewayReturnResult.fail(orderId, transactionNo, "97", "Chữ ký xác thực VNPay không hợp lệ", redirectBase);
         }
         if (orderId == null) {
-            return new VNPayReturnResult(false, null, transactionNo, "01", "Không xác định được mã đơn hàng", redirectBase);
+            return GatewayReturnResult.fail(null, transactionNo, "01", "Không xác định được mã đơn hàng", redirectBase);
         }
         if (!SUCCESS_CODE.equals(responseCode) || !SUCCESS_CODE.equals(transactionStatus)) {
             String msg = "24".equals(responseCode)
                     ? "Bạn đã huỷ giao dịch thanh toán VNPay"
                     : "Thanh toán VNPay thất bại (mã lỗi " + responseCode + ")";
-            return new VNPayReturnResult(false, orderId, transactionNo, responseCode, msg, redirectBase);
+            return GatewayReturnResult.fail(orderId, transactionNo, responseCode, msg, redirectBase);
         }
 
         Order order = support.findOrder(orderId);
         if (order == null) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "01", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
+            return GatewayReturnResult.fail(orderId, transactionNo, "01", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
         if (!isMatchingAmount(params.get("vnp_Amount"), order.getTotalPrice())) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "04", "Số tiền thanh toán không khớp với đơn hàng", redirectBase);
+            return GatewayReturnResult.fail(orderId, transactionNo, "04", "Số tiền thanh toán không khớp với đơn hàng", redirectBase);
         }
 
         String txnId = transactionNo.isBlank() ? txnRef : transactionNo;
         support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
-
-        return new VNPayReturnResult(true, orderId, transactionNo, SUCCESS_CODE,
-                "Thanh toán VNPay thành công cho đơn #" + orderId, redirectBase);
+        return GatewayReturnResult.ok(orderId, transactionNo, SUCCESS_CODE, "Thanh toán VNPay thành công cho đơn #" + orderId, redirectBase);
     }
 
     private Map<String, String> buildVnpParams(Order order, String clientIp) {
-        long amountVnd = Math.round(order.getTotalPrice());
         ZonedDateTime now = ZonedDateTime.now(VN_ZONE);
-
         Map<String, String> params = new TreeMap<>();
-        params.put("vnp_Version", VNP_VERSION);
-        params.put("vnp_Command", VNP_COMMAND);
+        params.put("vnp_Version", "2.1.0");
+        params.put("vnp_Command", "pay");
         params.put("vnp_TmnCode", tmnCode);
-        params.put("vnp_Amount", String.valueOf(amountVnd * 100L));
-        params.put("vnp_CurrCode", VNP_CURRENCY);
+        params.put("vnp_Amount", String.valueOf(Math.round(order.getTotalPrice()) * 100L));
+        params.put("vnp_CurrCode", "VND");
         params.put("vnp_TxnRef", order.getId() + "_" + System.currentTimeMillis());
         params.put("vnp_OrderInfo", "Thanh toan don giat say " + order.getId());
         params.put("vnp_OrderType", "other");

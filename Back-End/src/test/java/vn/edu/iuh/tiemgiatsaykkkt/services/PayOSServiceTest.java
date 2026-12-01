@@ -121,7 +121,7 @@ class PayOSServiceTest {
         method.setName("PayOS");
         when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(method));
 
-        PayOSService.PayOSReturnResult result = service.handleReturn(payOsOrderCode, false);
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
 
         assertTrue(result.success());
         assertEquals(7L, result.orderId());
@@ -137,10 +137,10 @@ class PayOSServiceTest {
 
     @Test
     void handleReturn_cancelledDoesNotRecordPayment() {
-        PayOSService.PayOSReturnResult result = service.handleReturn(7_000_123L, true);
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(7_000_123L, true);
 
         assertFalse(result.success());
-        assertEquals("CANCELLED", result.status());
+        assertEquals("CANCELLED", result.statusCode());
         verifyNoInteractions(paymentRequests);
         verify(paymentRepository, never()).save(any());
     }
@@ -163,7 +163,7 @@ class PayOSServiceTest {
         when(pendingLink.getStatus()).thenReturn(PaymentLinkStatus.PENDING);
         when(paymentRequests.get(payOsOrderCode)).thenReturn(pendingLink);
 
-        PayOSService.PayOSReturnResult result = service.handleReturn(payOsOrderCode, false);
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
 
         assertFalse(result.success());
         assertEquals("http://localhost:5173/don-cua-toi", result.redirectBaseUrl());

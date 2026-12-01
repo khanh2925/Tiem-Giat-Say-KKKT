@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
+import vn.edu.iuh.tiemgiatsaykkkt.services.OnlinePaymentSupport.GatewayReturnResult;
 import vn.payos.PayOS;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
@@ -31,9 +32,6 @@ public class PayOSService {
     private final Map<Long, PendingPayOS> pending = new ConcurrentHashMap<>();
 
     private record PendingPayOS(Long orderId, String returnPath) {
-    }
-
-    public record PayOSReturnResult(boolean success, Long orderId, String transactionNo, String status, String message, String redirectBaseUrl) {
     }
 
     public PayOSService(
@@ -90,7 +88,7 @@ public class PayOSService {
     }
 
     @Transactional
-    public PayOSReturnResult handleReturn(Long payOsOrderCode, boolean cancelled) {
+    public GatewayReturnResult handleReturn(Long payOsOrderCode, boolean cancelled) {
         PendingPayOS info = payOsOrderCode != null ? pending.remove(payOsOrderCode) : null;
         Long orderId = info != null
                 ? info.orderId()
@@ -98,37 +96,36 @@ public class PayOSService {
         String redirectBase = support.resolveRedirectBase(frontendReturnUrl, info != null ? info.returnPath() : null);
 
         if (cancelled) {
-            return new PayOSReturnResult(false, orderId, "", "CANCELLED", "Bạn đã huỷ giao dịch thanh toán PayOS", redirectBase);
+            return GatewayReturnResult.fail(orderId, "", "CANCELLED", "Bạn đã huỷ giao dịch thanh toán PayOS", redirectBase);
         }
         if (payOsOrderCode == null || orderId == null) {
-            return new PayOSReturnResult(false, null, "", "INVALID", "Không xác định được mã đơn hàng", redirectBase);
+            return GatewayReturnResult.fail(null, "", "INVALID", "Không xác định được mã đơn hàng", redirectBase);
         }
 
         PaymentLink link;
         try {
             link = payOS.paymentRequests().get(payOsOrderCode);
         } catch (Exception e) {
-            return new PayOSReturnResult(false, orderId, "", "ERROR", "Không xác thực được giao dịch PayOS: " + e.getMessage(), redirectBase);
+            return GatewayReturnResult.fail(orderId, "", "ERROR", "Không xác thực được giao dịch PayOS: " + e.getMessage(), redirectBase);
         }
 
         PaymentLinkStatus linkStatus = link != null ? link.getStatus() : null;
         String statusText = linkStatus != null ? linkStatus.name() : "";
         String txnId = link != null && !isBlank(link.getId()) ? link.getId() : String.valueOf(payOsOrderCode);
         if (linkStatus != PaymentLinkStatus.PAID) {
-            return new PayOSReturnResult(false, orderId, txnId, statusText, "Giao dịch PayOS chưa hoàn tất (" + statusText + ")", redirectBase);
+            return GatewayReturnResult.fail(orderId, txnId, statusText, "Giao dịch PayOS chưa hoàn tất (" + statusText + ")", redirectBase);
         }
 
         Order order = support.findOrder(orderId);
         if (order == null) {
-            return new PayOSReturnResult(false, orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
+            return GatewayReturnResult.fail(orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
         if (link.getAmountPaid() != null && link.getAmountPaid() < Math.round(order.getTotalPrice())) {
-            return new PayOSReturnResult(false, orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
+            return GatewayReturnResult.fail(orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
         }
 
         support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
-        return new PayOSReturnResult(true, orderId, txnId, "PAID",
-                "Thanh toán PayOS thành công cho đơn #" + orderId, redirectBase);
+        return GatewayReturnResult.ok(orderId, txnId, "PAID", "Thanh toán PayOS thành công cho đơn #" + orderId, redirectBase);
     }
 
     private boolean isBlank(String s) {

@@ -30,6 +30,23 @@ public class OnlinePaymentSupport {
     private final PaymentMethodRepository paymentMethodRepository;
     private final OrderLogService orderLog;
 
+    public record GatewayReturnResult(
+            boolean success,
+            Long orderId,
+            String transactionNo,
+            String statusCode,
+            String message,
+            String redirectBaseUrl) {
+
+        public static GatewayReturnResult ok(Long orderId, String txnNo, String statusCode, String message, String redirectBase) {
+            return new GatewayReturnResult(true, orderId, txnNo, statusCode, message, redirectBase);
+        }
+
+        public static GatewayReturnResult fail(Long orderId, String txnNo, String statusCode, String message, String redirectBase) {
+            return new GatewayReturnResult(false, orderId, txnNo, statusCode, message, redirectBase);
+        }
+    }
+
     public Order requirePayableOrder(Long orderId, String gatewayName) {
         if (orderId == null) {
             throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
@@ -56,7 +73,6 @@ public class OnlinePaymentSupport {
     }
 
     public void recordSuccessfulPayment(Order order, String methodName, String methodDescription, String transactionId) {
-        // Idempotent: nếu đã ghi nhận thanh toán trước đó thì không lưu trùng
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             return;
         }
@@ -96,7 +112,6 @@ public class OnlinePaymentSupport {
         }
     }
 
-    // Chỉ nhận đường dẫn nội bộ bắt đầu bằng "/" (chặn "//..." và URL ngoài để chống open redirect)
     public String sanitizeReturnPath(String returnPath) {
         if (returnPath == null || returnPath.isBlank()) return null;
         String trimmed = returnPath.trim();

@@ -8,6 +8,7 @@ import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
 import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
 import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
+import { parseGatewayReturn } from '../../utils/payment';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
 
 const { Text } = Typography;
@@ -36,21 +37,17 @@ export default function DonCuaToi() {
       .catch(() => {});
   }, [user.id]);
 
-  // Xử lý kết quả VNPay / PayOS chuyển hướng về (?vnpay|payos=success|failed&orderId=...&message=...)
+  // Xử lý kết quả VNPay / PayOS chuyển hướng về
   useEffect(() => {
-    const gateway = searchParams.get('payos') ? 'PayOS' : searchParams.get('vnpay') ? 'VNPay' : null;
-    const status = searchParams.get('payos') || searchParams.get('vnpay');
-    if (!status || !orders) return;
-    const msg = searchParams.get('message') || (status === 'success' ? `Thanh toán ${gateway} thành công` : `Thanh toán ${gateway} thất bại`);
-    const oid = Number(searchParams.get('orderId')) || null;
-    setPaymentBanner({ type: status === 'success' ? 'success' : 'error', text: msg });
-    if (status === 'success') message.success(msg);
-    else message.error(msg);
-    if (oid) {
-      const target = orders.find(o => o.id === oid);
+    const res = parseGatewayReturn(searchParams);
+    if (!res || !orders) return;
+    setPaymentBanner({ type: res.success ? 'success' : 'error', text: res.text });
+    (res.success ? message.success : message.error)(res.text);
+    if (res.orderId) {
+      const target = orders.find(o => o.id === res.orderId);
       if (target) {
         setTab(DONE.includes(target.status) ? 'done' : 'active');
-        setSelId(oid);
+        setSelId(res.orderId);
       }
     }
     setSearchParams({}, { replace: true });
