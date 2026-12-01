@@ -23,7 +23,13 @@ Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nh�
    Schema tạo database `tiemgiatsaykkkt` và xóa/tạo lại các bảng, vì vậy chỉ chạy trên database mới hoặc khi chấp nhận xóa dữ liệu hiện có.
 3. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
 4. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Schema đã tạo database và các bảng; Hibernate giữ `ddl-auto=update` để đồng bộ entity khi khởi động.
-5. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với một dòng `GEMINI_API_KEY=key-của-bạn` (lấy miễn phí ở https://aistudio.google.com). Key dùng cho khung chat AI. Không ghi key vào `application.properties`.
+5. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với các key bí mật:
+   ```properties
+   GEMINI_API_KEY=key-của-bạn
+   VNPAY_TMN_CODE=mã-tmn-sandbox
+   VNPAY_HASH_SECRET=chuỗi-hash-secret-sandbox
+   ```
+   (`GEMINI_API_KEY` lấy miễn phí ở https://aistudio.google.com cho khung chat AI; `VNPAY_*` lấy ở VNPay Sandbox cho thanh toán trực tuyến. Không ghi key vào `application.properties`.)
 6. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
 7. Kiểm tra API tại `http://localhost:8080/api` và Swagger UI tại `http://localhost:8080/swagger-ui.html`.
 
