@@ -16,9 +16,11 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 import vn.payos.PayOS;
-import vn.payos.type.CheckoutResponseData;
-import vn.payos.type.PaymentData;
-import vn.payos.type.PaymentLinkData;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
+import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
+import vn.payos.service.blocking.v2.paymentRequests.PaymentRequestsService;
 
 import java.util.Optional;
 
@@ -30,6 +32,7 @@ import static org.mockito.Mockito.*;
 class PayOSServiceTest {
 
     @Mock private PayOS payOS;
+    @Mock private PaymentRequestsService paymentRequests;
     @Mock private OrderRepository orderRepository;
     @Mock private PaymentRepository paymentRepository;
     @Mock private PaymentMethodRepository paymentMethodRepository;
@@ -39,6 +42,7 @@ class PayOSServiceTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(payOS.paymentRequests()).thenReturn(paymentRequests);
         OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
         service = new PayOSService(
                 payOS,
@@ -60,26 +64,26 @@ class PayOSServiceTest {
         return order;
     }
 
-    private CheckoutResponseData mockCheckout(String url) {
-        CheckoutResponseData checkout = mock(CheckoutResponseData.class);
-        when(checkout.getCheckoutUrl()).thenReturn(url);
-        return checkout;
+    private CreatePaymentLinkResponse mockCheckout(String url) {
+        CreatePaymentLinkResponse res = mock(CreatePaymentLinkResponse.class);
+        when(res.getCheckoutUrl()).thenReturn(url);
+        return res;
     }
 
     @Test
-    void createPaymentUrl_successForReadyOrder() throws Exception {
+    void createPaymentUrl_successForReadyOrder() {
         Order order = sampleOrder(12L, OrderStatus.READY_FOR_PICKUP, 50_000.0);
         when(orderRepository.findById(12L)).thenReturn(Optional.of(order));
         when(paymentRepository.findByOrderId(12L)).thenReturn(null);
-        CheckoutResponseData checkout = mockCheckout("https://pay.payos.vn/web/abc123");
-        when(payOS.createPaymentLink(any(PaymentData.class))).thenReturn(checkout);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/abc123");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
 
         String url = service.createPaymentUrl(12L, "/employee/don-hang/12");
 
         assertEquals("https://pay.payos.vn/web/abc123", url);
-        ArgumentCaptor<PaymentData> captor = ArgumentCaptor.forClass(PaymentData.class);
-        verify(payOS).createPaymentLink(captor.capture());
-        assertEquals(50_000, captor.getValue().getAmount());
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        assertEquals(50_000L, captor.getValue().getAmount());
         assertTrue(captor.getValue().getDescription().length() <= 25);
         assertEquals(12L, captor.getValue().getOrderCode() / 1_000_000L);
     }
@@ -91,27 +95,27 @@ class PayOSServiceTest {
         when(paymentRepository.findByOrderId(5L)).thenReturn(null);
 
         assertThrows(IllegalArgumentException.class, () -> service.createPaymentUrl(5L, null));
-        verifyNoInteractions(payOS);
+        verifyNoInteractions(paymentRequests);
     }
 
     @Test
-    void handleReturn_paidRecordsPaymentAndCompletesOrder() throws Exception {
+    void handleReturn_paidRecordsPaymentAndCompletesOrder() {
         Order order = sampleOrder(7L, OrderStatus.READY_FOR_PICKUP, 2_000.0);
         when(orderRepository.findById(7L)).thenReturn(Optional.of(order));
         when(paymentRepository.findByOrderId(7L)).thenReturn(null);
-        CheckoutResponseData checkout = mockCheckout("https://pay.payos.vn/web/xyz");
-        when(payOS.createPaymentLink(any(PaymentData.class))).thenReturn(checkout);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/xyz");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
 
         service.createPaymentUrl(7L, "/employee/don-hang/7");
-        ArgumentCaptor<PaymentData> captor = ArgumentCaptor.forClass(PaymentData.class);
-        verify(payOS).createPaymentLink(captor.capture());
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
         long payOsOrderCode = captor.getValue().getOrderCode();
 
-        PaymentLinkData paidLink = mock(PaymentLinkData.class);
+        PaymentLink paidLink = mock(PaymentLink.class);
         when(paidLink.getId()).thenReturn("payos-link-999");
-        when(paidLink.getStatus()).thenReturn("PAID");
-        when(paidLink.getAmountPaid()).thenReturn(2_000);
-        when(payOS.getPaymentLinkInformation(payOsOrderCode)).thenReturn(paidLink);
+        when(paidLink.getStatus()).thenReturn(PaymentLinkStatus.PAID);
+        when(paidLink.getAmountPaid()).thenReturn(2_000L);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(paidLink);
 
         PaymentMethod method = new PaymentMethod();
         method.setName("PayOS");
@@ -137,27 +141,27 @@ class PayOSServiceTest {
 
         assertFalse(result.success());
         assertEquals("CANCELLED", result.status());
-        verifyNoInteractions(payOS);
+        verifyNoInteractions(paymentRequests);
         verify(paymentRepository, never()).save(any());
     }
 
     @Test
-    void handleReturn_unpaidStatusRejectedAndBlocksOpenRedirect() throws Exception {
+    void handleReturn_unpaidStatusRejectedAndBlocksOpenRedirect() {
         Order order = sampleOrder(9L, OrderStatus.SHIPPED, 20_000.0);
         when(orderRepository.findById(9L)).thenReturn(Optional.of(order));
         when(paymentRepository.findByOrderId(9L)).thenReturn(null);
-        CheckoutResponseData checkout = mockCheckout("https://pay.payos.vn/web/9");
-        when(payOS.createPaymentLink(any(PaymentData.class))).thenReturn(checkout);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/9");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
 
         service.createPaymentUrl(9L, "https://evil.example/phish");
-        ArgumentCaptor<PaymentData> captor = ArgumentCaptor.forClass(PaymentData.class);
-        verify(payOS).createPaymentLink(captor.capture());
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
         long payOsOrderCode = captor.getValue().getOrderCode();
 
-        PaymentLinkData pendingLink = mock(PaymentLinkData.class);
+        PaymentLink pendingLink = mock(PaymentLink.class);
         when(pendingLink.getId()).thenReturn("link-9");
-        when(pendingLink.getStatus()).thenReturn("PENDING");
-        when(payOS.getPaymentLinkInformation(payOsOrderCode)).thenReturn(pendingLink);
+        when(pendingLink.getStatus()).thenReturn(PaymentLinkStatus.PENDING);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(pendingLink);
 
         PayOSService.PayOSReturnResult result = service.handleReturn(payOsOrderCode, false);
 

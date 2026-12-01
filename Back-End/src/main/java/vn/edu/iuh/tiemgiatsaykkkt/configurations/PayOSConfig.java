@@ -13,6 +13,13 @@ public class PayOSConfig {
             @Value("${payos.client-id:}") String clientId,
             @Value("${payos.api-key:}") String apiKey,
             @Value("${payos.checksum-key:}") String checksumKey) {
-        return new PayOS(clientId, apiKey, checksumKey);
+        return new PayOS(
+                fallback(clientId),
+                fallback(apiKey),
+                fallback(checksumKey));
+    }
+
+    private String fallback(String value) {
+        return (value == null || value.isBlank()) ? "unconfigured" : value.trim();
     }
 }

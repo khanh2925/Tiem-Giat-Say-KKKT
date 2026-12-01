@@ -5,9 +5,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.payos.PayOS;
-import vn.payos.type.CheckoutResponseData;
-import vn.payos.type.PaymentData;
-import vn.payos.type.PaymentLinkData;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
+import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -71,16 +72,16 @@ public class PayOSService {
             description = description.substring(0, 25);
         }
 
-        PaymentData data = PaymentData.builder()
+        CreatePaymentLinkRequest req = CreatePaymentLinkRequest.builder()
                 .orderCode(payOsOrderCode)
-                .amount((int) Math.round(order.getTotalPrice()))
+                .amount(Math.round(order.getTotalPrice()))
                 .description(description)
                 .returnUrl(returnUrl)
                 .cancelUrl(cancelUrl)
                 .build();
 
         try {
-            CheckoutResponseData res = payOS.createPaymentLink(data);
+            CreatePaymentLinkResponse res = payOS.paymentRequests().create(req);
             pending.put(payOsOrderCode, new PendingPayOS(order.getId(), support.sanitizeReturnPath(returnPath)));
             return res.getCheckoutUrl();
         } catch (Exception e) {
@@ -103,24 +104,25 @@ public class PayOSService {
             return new PayOSReturnResult(false, null, "", "INVALID", "Không xác định được mã đơn hàng", redirectBase);
         }
 
-        PaymentLinkData link;
+        PaymentLink link;
         try {
-            link = payOS.getPaymentLinkInformation(payOsOrderCode);
+            link = payOS.paymentRequests().get(payOsOrderCode);
         } catch (Exception e) {
             return new PayOSReturnResult(false, orderId, "", "ERROR", "Không xác thực được giao dịch PayOS: " + e.getMessage(), redirectBase);
         }
 
-        String status = link != null && link.getStatus() != null ? link.getStatus() : "";
+        PaymentLinkStatus linkStatus = link != null ? link.getStatus() : null;
+        String statusText = linkStatus != null ? linkStatus.name() : "";
         String txnId = link != null && !isBlank(link.getId()) ? link.getId() : String.valueOf(payOsOrderCode);
-        if (!"PAID".equalsIgnoreCase(status)) {
-            return new PayOSReturnResult(false, orderId, txnId, status, "Giao dịch PayOS chưa hoàn tất (" + status + ")", redirectBase);
+        if (linkStatus != PaymentLinkStatus.PAID) {
+            return new PayOSReturnResult(false, orderId, txnId, statusText, "Giao dịch PayOS chưa hoàn tất (" + statusText + ")", redirectBase);
         }
 
         Order order = support.findOrder(orderId);
         if (order == null) {
             return new PayOSReturnResult(false, orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
-        if (link.getAmountPaid() != null && link.getAmountPaid() < (int) Math.round(order.getTotalPrice())) {
+        if (link.getAmountPaid() != null && link.getAmountPaid() < Math.round(order.getTotalPrice())) {
             return new PayOSReturnResult(false, orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
         }
 
