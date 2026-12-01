@@ -105,7 +105,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
   const { message } = App.useApp();
   const [paying, setPaying] = useState(false);
 
-  const canPayVNPay = !payment && order.status !== 'CANCELLED' && Number(order.totalPrice) > 0;
+  const canPayVNPay = !payment && (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && Number(order.totalPrice) > 0;
   const payWithVNPay = async () => {
     if (paying) return;
     setPaying(true);
