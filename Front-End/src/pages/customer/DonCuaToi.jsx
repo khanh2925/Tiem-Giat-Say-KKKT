@@ -36,11 +36,12 @@ export default function DonCuaToi() {
       .catch(() => {});
   }, [user.id]);
 
-  // Xử lý kết quả VNPay chuyển hướng về (?vnpay=success|failed&orderId=...&message=...)
+  // Xử lý kết quả VNPay / PayOS chuyển hướng về (?vnpay|payos=success|failed&orderId=...&message=...)
   useEffect(() => {
-    const status = searchParams.get('vnpay');
+    const gateway = searchParams.get('payos') ? 'PayOS' : searchParams.get('vnpay') ? 'VNPay' : null;
+    const status = searchParams.get('payos') || searchParams.get('vnpay');
     if (!status || !orders) return;
-    const msg = searchParams.get('message') || (status === 'success' ? 'Thanh toán VNPay thành công' : 'Thanh toán VNPay thất bại');
+    const msg = searchParams.get('message') || (status === 'success' ? `Thanh toán ${gateway} thành công` : `Thanh toán ${gateway} thất bại`);
     const oid = Number(searchParams.get('orderId')) || null;
     setVnpayBanner({ type: status === 'success' ? 'success' : 'error', text: msg });
     if (status === 'success') message.success(msg);
@@ -103,18 +104,18 @@ export default function DonCuaToi() {
 function OrderDetail({ order, payment, canReview, onBack }) {
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(null); // 'payos' | 'vnpay' | null
 
-  const canPayVNPay = !payment && (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && Number(order.totalPrice) > 0;
-  const payWithVNPay = async () => {
+  const canPayOnline = !payment && (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && Number(order.totalPrice) > 0;
+  const payOnline = async (gateway, endpoint) => {
     if (paying) return;
-    setPaying(true);
+    setPaying(gateway);
     try {
-      const res = await api.post('/api/payment/create', { orderId: order.id, returnPath: '/don-cua-toi' });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: '/don-cua-toi' });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
-      setPaying(false);
+      setPaying(null);
     }
   };
   // Thông tin giao nhận & thanh toán (dòng nào không có dữ liệu thì bỏ)
@@ -134,10 +135,15 @@ function OrderDetail({ order, payment, canReview, onBack }) {
   return (
     <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
       extra={<Space>
-        {canPayVNPay && (
-          <Button size="small" type="primary" loading={paying} icon={<Icon name="card" size={15} />} onClick={payWithVNPay}>
-            Thanh toán VNPay
-          </Button>
+        {canPayOnline && (
+          <>
+            <Button size="small" type="primary" loading={paying === 'payos'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('payos', '/api/payment/payos/create')}>
+              Thanh toán PayOS
+            </Button>
+            <Button size="small" loading={paying === 'vnpay'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('vnpay', '/api/payment/create')}>
+              Thanh toán VNPay
+            </Button>
+          </>
         )}
         <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
         {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
