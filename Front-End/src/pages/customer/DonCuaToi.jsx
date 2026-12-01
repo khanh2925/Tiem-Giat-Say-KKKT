@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Button, Card, Descriptions, Flex, Image, Space, Typography } from 'antd';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Alert, App, Button, Card, Descriptions, Flex, Image, Space, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
@@ -16,12 +16,15 @@ const DONE = ['COMPLETED', 'CANCELLED'];   // giao thất bại vẫn còn chạ
 
 export default function DonCuaToi() {
   const { user } = useAuth();
+  const { message } = App.useApp();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState(null);
   const [reviewedIds, setReviewedIds] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
   const [selId, setSelId] = useState(null); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
+  const [vnpayBanner, setVnpayBanner] = useState(null);
 
   // Tải đơn của khách + các đơn đã đánh giá
   useEffect(() => {
@@ -32,6 +35,25 @@ export default function DonCuaToi() {
       .then(list => setReviewedIds(list.map(r => r.orderId)))
       .catch(() => {});
   }, [user.id]);
+
+  // Xử lý kết quả VNPay chuyển hướng về (?vnpay=success|failed&orderId=...&message=...)
+  useEffect(() => {
+    const status = searchParams.get('vnpay');
+    if (!status || !orders) return;
+    const msg = searchParams.get('message') || (status === 'success' ? 'Thanh toán VNPay thành công' : 'Thanh toán VNPay thất bại');
+    const oid = Number(searchParams.get('orderId')) || null;
+    setVnpayBanner({ type: status === 'success' ? 'success' : 'error', text: msg });
+    if (status === 'success') message.success(msg);
+    else message.error(msg);
+    if (oid) {
+      const target = orders.find(o => o.id === oid);
+      if (target) {
+        setTab(DONE.includes(target.status) ? 'done' : 'active');
+        setSelId(oid);
+      }
+    }
+    setSearchParams({}, { replace: true });
+  }, [searchParams, orders]);
 
   const activeList = (orders || []).filter(o => !DONE.includes(o.status));
   const doneList = (orders || []).filter(o => DONE.includes(o.status));
@@ -54,27 +76,47 @@ export default function DonCuaToi() {
   ];
 
   return (
-    <div className={'kh-split kh-toggle kh-fill' + (selId ? ' has-detail' : '')}>
-      <Card className="kh-pane kh-listpane" title={<Tabs items={tabs} value={tab} onChange={switchTab} />} styles={{ body: { padding: 0 } }}>
-        <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
-          <Flex vertical gap={2}>
-            <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
-            <Text strong ellipsis>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
-            <Text type="secondary">{vnd(o.totalPrice)}</Text>
-          </Flex>
-        )} />
-      </Card>
+    <Flex vertical gap={12} className="kh-fill">
+      {vnpayBanner && (
+        <Alert type={vnpayBanner.type} showIcon closable message={vnpayBanner.text} onClose={() => setVnpayBanner(null)} />
+      )}
+      <div className={'kh-split kh-toggle kh-fill' + (selId ? ' has-detail' : '')}>
+        <Card className="kh-pane kh-listpane" title={<Tabs items={tabs} value={tab} onChange={switchTab} />} styles={{ body: { padding: 0 } }}>
+          <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
+            <Flex vertical gap={2}>
+              <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
+              <Text strong ellipsis>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
+              <Text type="secondary">{vnd(o.totalPrice)}</Text>
+            </Flex>
+          )} />
+        </Card>
 
-      {current && <OrderDetail order={current} payment={payment}
-        canReview={current.status === 'COMPLETED' && !reviewedIds.includes(current.id)}
-        onBack={() => setSelId(null)} />}
-    </div>
+        {current && <OrderDetail order={current} payment={payment}
+          canReview={current.status === 'COMPLETED' && !reviewedIds.includes(current.id)}
+          onBack={() => setSelId(null)} />}
+      </div>
+    </Flex>
   );
 }
 
 // Chi tiết đơn: tiến trình, món + tiền, ảnh kiểm đồ, giao nhận & thanh toán
 function OrderDetail({ order, payment, canReview, onBack }) {
   const navigate = useNavigate();
+  const { message } = App.useApp();
+  const [paying, setPaying] = useState(false);
+
+  const canPayVNPay = !payment && order.status !== 'CANCELLED' && Number(order.totalPrice) > 0;
+  const payWithVNPay = async () => {
+    if (paying) return;
+    setPaying(true);
+    try {
+      const res = await api.post('/api/payment/create', { orderId: order.id });
+      window.location.href = res.paymentUrl;
+    } catch (e) {
+      message.error(e.message);
+      setPaying(false);
+    }
+  };
   // Thông tin giao nhận & thanh toán (dòng nào không có dữ liệu thì bỏ)
   const info = [
     { label: 'Hình thức', children: shipText(order) },
@@ -92,6 +134,11 @@ function OrderDetail({ order, payment, canReview, onBack }) {
   return (
     <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
       extra={<Space>
+        {canPayVNPay && (
+          <Button size="small" type="primary" loading={paying} icon={<Icon name="card" size={15} />} onClick={payWithVNPay}>
+            Thanh toán VNPay
+          </Button>
+        )}
         <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
         {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
       </Space>}
