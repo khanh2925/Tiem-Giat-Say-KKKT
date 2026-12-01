@@ -29,8 +29,8 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class VNPayServiceTest {
 
-    private static final String SECRET = "POVACJRYBJYLOYUUQBBJXLWWSCFYUMXM";
-    private static final String TMN = "OKG9FYVD";
+    private static final String SECRET = "TEST_VNPAY_HASH_SECRET_KEY_123456";
+    private static final String TMN = "TESTTMNCODE";
 
     @Mock private OrderRepository orderRepository;
     @Mock private PaymentRepository paymentRepository;
@@ -66,7 +66,7 @@ class VNPayServiceTest {
         String url = vnPayService.createPaymentUrl(5L, req);
 
         assertTrue(url.startsWith("https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?"));
-        assertTrue(url.contains("vnp_TmnCode=OKG9FYVD"));
+        assertTrue(url.contains("vnp_TmnCode=TESTTMNCODE"));
         assertTrue(url.contains("vnp_Amount=7000000"));
         assertTrue(url.contains("vnp_IpAddr=127.0.0.1"));
         assertTrue(url.contains("vnp_SecureHash="));

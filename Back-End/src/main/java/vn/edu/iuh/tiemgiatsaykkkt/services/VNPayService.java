@@ -75,6 +75,9 @@ public class VNPayService {
 
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, HttpServletRequest request) {
+        if (tmnCode == null || tmnCode.isBlank() || hashSecret == null || hashSecret.isBlank()) {
+            throw new IllegalStateException("Chưa cấu hình VNPAY_TMN_CODE và VNPAY_HASH_SECRET trong Back-End/.env");
+        }
         if (orderId == null) {
             throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
         }
