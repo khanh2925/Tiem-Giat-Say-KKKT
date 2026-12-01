@@ -136,6 +136,9 @@ public class VNPayService {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
+        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
+            throw new IllegalArgumentException("Chỉ thanh toán VNPay khi đơn đã giặt xong hoặc đã giao");
+        }
         if (order.getTotalPrice() == null || order.getTotalPrice() <= 0) {
             throw new IllegalArgumentException("Số tiền thanh toán phải lớn hơn 0");
         }
@@ -173,9 +176,8 @@ public class VNPayService {
         payment.setStatus(PaymentStatus.SUCCESS);
         paymentRepository.save(payment);
 
-        if (order.getStatus() == OrderStatus.PENDING_PAYMENT
-                || order.getStatus() == OrderStatus.READY_FOR_PICKUP
-                || order.getStatus() == OrderStatus.SHIPPED) {
+        // Chỉ hoàn tất đơn khi đơn đã giặt xong (READY_FOR_PICKUP) hoặc đã giao (SHIPPED)
+        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.SHIPPED) {
             order.setStatus(OrderStatus.COMPLETED);
             if (order.getReturnedDate() == null) {
                 order.setReturnedDate(LocalDateTime.now());

@@ -166,4 +166,19 @@ class VNPayServiceTest {
         assertEquals("04", result.responseCode());
         verify(paymentRepository, never()).save(any());
     }
+
+    @Test
+    void createPaymentUrlRejectsUnfinishedOrderStatuses() {
+        Order pending = new Order();
+        pending.setId(1L);
+        pending.setStatus(OrderStatus.PENDING_PAYMENT);
+        pending.setTotalPrice(110_000.0);
+        when(orderRepository.findById(1L)).thenReturn(Optional.of(pending));
+        when(paymentRepository.findByOrderId(1L)).thenReturn(null);
+
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> vnPayService.createPaymentUrl(1L, req));
+        assertEquals("Chỉ thanh toán VNPay khi đơn đã giặt xong hoặc đã giao", ex.getMessage());
+    }
 }
