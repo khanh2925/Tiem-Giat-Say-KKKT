@@ -37,6 +37,16 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
 
     long countByOrderIdAndAssignmentTypeAndDeliveryStatus(Long orderId, String assignmentType, DeliveryStatus deliveryStatus);
 
+    interface OrderAssignmentCount {
+        Long getOrderId();
+        int getCount();
+    }
+
+    @Query("SELECT da.order.id AS orderId, count(da) AS count FROM DeliveryAssignment da " +
+           "WHERE da.order.id IN :orderIds AND da.assignmentType = :type AND da.deliveryStatus = :status GROUP BY da.order.id")
+    List<OrderAssignmentCount> countByOrdersAndTypeAndStatus(@Param("orderIds") Collection<Long> orderIds,
+            @Param("type") String type, @Param("status") DeliveryStatus status);
+
     // Đơn đã có lượt cùng loại đang ở một trong các trạng thái này chưa (dùng chặn phân công trùng)
     boolean existsByOrderIdAndAssignmentTypeAndDeliveryStatusIn(Long orderId, String assignmentType, Collection<DeliveryStatus> statuses);
 

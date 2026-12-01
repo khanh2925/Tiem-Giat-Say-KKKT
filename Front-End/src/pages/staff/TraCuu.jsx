@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, Card, Flex, Select, Table, Tag, Typography } from 'antd';
+import { Avatar, Button, Card, DatePicker, Flex, Select, Table, Tag, Typography } from 'antd';
 import StatusChip from '../../components/common/StatusChip';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, ErrorBox, NameAvatar, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL } from '../../constants/status';
-import { vnd, orderCode, dateTime, date, unit } from '../../utils/format';
+import { vnd, orderCode, dateTime, date, receivedInRange, unit } from '../../utils/format';
 
 const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
 const ADMIN_SAMPLES = ['DH-0004', 'giao', '09', 'giặt'];
@@ -27,6 +27,7 @@ export default function TraCuu() {
   const [keyword, setKeyword] = useState('');
   const [tab, setTab] = useState('orders');
   const [status, setStatus] = useState('ALL');
+  const [receivedRange, setReceivedRange] = useState(null);
 
   const load = () => (isAdmin
     ? Promise.all([api.get('/api/orders'), api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
@@ -39,10 +40,12 @@ export default function TraCuu() {
 
   const q = norm(keyword);
   const hit = (text) => !q || norm(text).includes(q);
+  const from = receivedRange?.[0]?.format('YYYY-MM-DD');
+  const to = receivedRange?.[1]?.format('YYYY-MM-DD');
 
   const orders = data ? data.orders.filter(o =>
-    hit(orderCode(o.id) + o.customerName + o.customerPhone + o.items.map(i => i.serviceName).join(' ')) &&
-    (status === 'ALL' || o.status === status)) : [];
+    receivedInRange(o.receivedDate, from, to) && (status === 'ALL' || o.status === status) &&
+    hit(orderCode(o.id) + o.customerName + o.customerPhone + o.items.map(i => i.serviceName).join(' '))) : [];
   const customers = data ? data.customers.filter(c => hit(c.name + c.phoneNumber + c.email)) : [];
   const services = data ? data.services.filter(s => hit(s.name + s.categoryName)) : [];
   const employees = data ? data.employees.filter(e => hit(e.name + e.phoneNumber + e.email + ROLE_LABEL[e.roleName])) : [];
@@ -50,7 +53,7 @@ export default function TraCuu() {
   const rows = { orders, customers, services, employees, promotions };
 
   // Bấm 1 khách: chuyển sang tab đơn, lọc theo SĐT của khách đó
-  const showOrdersOf = (c) => { setKeyword(c.phoneNumber); setStatus('ALL'); setTab('orders'); };
+  const showOrdersOf = (c) => { setKeyword(c.phoneNumber); setStatus('ALL'); setReceivedRange(null); setTab('orders'); };
   const openOrder = (id) => navigate(`${base}/don-hang/${id}`);
 
   const tabs = (isAdmin ? [['orders', 'Đơn hàng'], ['employees', 'Nhân viên'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']] : [['orders', 'Đơn hàng'], ['customers', 'Khách hàng'], ['services', 'Dịch vụ'], ['promotions', 'Khuyến mãi']])
@@ -111,12 +114,13 @@ export default function TraCuu() {
 
       {/* Tab loại kết quả + lọc trạng thái ở tiêu đề khung; từ khóa thử nhanh ở góc phải */}
       <Card style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
-        title={<Flex align="center" gap={10}>
+        title={<Flex align="center" gap={10} wrap>
           <Tabs items={tabs} value={tab} onChange={setTab} />
-          {tab === 'orders' && (
+          {tab === 'orders' && <>
             <Select value={status} onChange={setStatus} style={{ width: 200 }} aria-label="Trạng thái"
               options={[{ value: 'ALL', label: 'Mọi trạng thái' }, ...ORDER_STATUS_KEYS.map(k => ({ value: k, label: ORDER_STATUS[k].label }))]} />
-          )}
+            <DatePicker.RangePicker value={receivedRange} onChange={setReceivedRange} format="DD/MM/YYYY" placeholder={['Nhận từ ngày', 'Nhận đến ngày']} />
+          </>}
         </Flex>}
         extra={<Flex align="center" gap={6}><Typography.Text type="secondary">Thử nhanh:</Typography.Text>{(isAdmin ? ADMIN_SAMPLES : SAMPLES).map(s => <Button key={s} size="small" onClick={() => setKeyword(s)}>{s}</Button>)}</Flex>}>
         <Table key={tab} rowKey="id" size="middle" loading={!data && !error} columns={columns[tab]} dataSource={rows[tab]} pagination={false}

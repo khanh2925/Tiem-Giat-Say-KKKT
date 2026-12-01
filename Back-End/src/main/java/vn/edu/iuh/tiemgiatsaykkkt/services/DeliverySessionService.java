@@ -57,7 +57,9 @@ public class DeliverySessionService {
             existing.setEndTime(request.getEndTime());
         }
 
-        existing.setIsActive(request.getIsActive());
+        if (request.getIsActive() != null) {
+            existing.setIsActive(request.getIsActive());
+        }
 
         return toResponse(repository.save(existing));
     }
