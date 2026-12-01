@@ -39,12 +39,10 @@ class PayOSServiceTest {
 
     @BeforeEach
     void setUp() {
+        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
         service = new PayOSService(
                 payOS,
-                orderRepository,
-                paymentRepository,
-                paymentMethodRepository,
-                orderLog,
+                support,
                 "test-client-id",
                 "test-api-key",
                 "test-checksum-key",

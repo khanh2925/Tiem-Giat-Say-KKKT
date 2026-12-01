@@ -54,7 +54,7 @@ export default function ChiTietDon() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { message, modal } = App.useApp();
   const [order, setOrder] = useState(null);
-  const [vnpayLoading, setVnpayLoading] = useState(false);
+  const [gatewayLoading, setGatewayLoading] = useState(false);
   const [payment, setPayment] = useState(null);
   const [services, setServices] = useState([]);
   const [methods, setMethods] = useState([]);
@@ -130,14 +130,14 @@ export default function ChiTietDon() {
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId?.trim() || null }), 'Đã thu tiền, đơn hoàn tất');
   const payWithGateway = async (endpoint) => {
-    if (vnpayLoading) return;
-    setVnpayLoading(true);
+    if (gatewayLoading) return;
+    setGatewayLoading(true);
     try {
       const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
-      setVnpayLoading(false);
+      setGatewayLoading(false);
     }
   };
   const confirmPay = () => {
@@ -272,7 +272,7 @@ export default function ChiTietDon() {
                     {chosenMethod && chosenMethod.name !== 'Tiền mặt' && !isOnlineGateway && (
                       <Input placeholder="Mã giao dịch (bắt buộc)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                     )}
-                    <Button type="primary" size="large" block className="btn-action" loading={vnpayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
+                    <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
                         ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
                         : isVNPay

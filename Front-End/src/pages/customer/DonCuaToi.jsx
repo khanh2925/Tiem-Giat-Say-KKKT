@@ -24,7 +24,7 @@ export default function DonCuaToi() {
   const [tab, setTab] = useState('active');
   const [selId, setSelId] = useState(null); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
-  const [vnpayBanner, setVnpayBanner] = useState(null);
+  const [paymentBanner, setPaymentBanner] = useState(null);
 
   // Tải đơn của khách + các đơn đã đánh giá
   useEffect(() => {
@@ -43,7 +43,7 @@ export default function DonCuaToi() {
     if (!status || !orders) return;
     const msg = searchParams.get('message') || (status === 'success' ? `Thanh toán ${gateway} thành công` : `Thanh toán ${gateway} thất bại`);
     const oid = Number(searchParams.get('orderId')) || null;
-    setVnpayBanner({ type: status === 'success' ? 'success' : 'error', text: msg });
+    setPaymentBanner({ type: status === 'success' ? 'success' : 'error', text: msg });
     if (status === 'success') message.success(msg);
     else message.error(msg);
     if (oid) {
@@ -78,8 +78,8 @@ export default function DonCuaToi() {
 
   return (
     <Flex vertical gap={12} className="kh-fill">
-      {vnpayBanner && (
-        <Alert type={vnpayBanner.type} showIcon closable message={vnpayBanner.text} onClose={() => setVnpayBanner(null)} />
+      {paymentBanner && (
+        <Alert type={paymentBanner.type} showIcon closable message={paymentBanner.text} onClose={() => setPaymentBanner(null)} />
       )}
       <div className={'kh-split kh-toggle kh-fill' + (selId ? ' has-detail' : '')}>
         <Card className="kh-pane kh-listpane" title={<Tabs items={tabs} value={tab} onChange={switchTab} />} styles={{ body: { padding: 0 } }}>

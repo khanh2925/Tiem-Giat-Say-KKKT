@@ -1,39 +1,26 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
-import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
-import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
-import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 import vn.payos.PayOS;
 import vn.payos.type.CheckoutResponseData;
 import vn.payos.type.PaymentData;
 import vn.payos.type.PaymentLinkData;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Slf4j
 @Service
 public class PayOSService {
 
     private static final long ORDER_CODE_SCALE = 1_000_000L;
+    private static final String METHOD_NAME = "PayOS";
+    private static final String METHOD_DESC = "Cổng thanh toán VietQR PayOS";
 
     private final PayOS payOS;
-    private final OrderRepository orderRepository;
-    private final PaymentRepository paymentRepository;
-    private final PaymentMethodRepository paymentMethodRepository;
-    private final OrderLogService orderLog;
-
+    private final OnlinePaymentSupport support;
     private final String clientId;
     private final String apiKey;
     private final String checksumKey;
@@ -50,10 +37,7 @@ public class PayOSService {
 
     public PayOSService(
             PayOS payOS,
-            OrderRepository orderRepository,
-            PaymentRepository paymentRepository,
-            PaymentMethodRepository paymentMethodRepository,
-            OrderLogService orderLog,
+            OnlinePaymentSupport support,
             @Value("${payos.client-id:}") String clientId,
             @Value("${payos.api-key:}") String apiKey,
             @Value("${payos.checksum-key:}") String checksumKey,
@@ -61,10 +45,7 @@ public class PayOSService {
             @Value("${payos.cancel-url:http://localhost:8080/api/payment/payos-return?cancel=true}") String cancelUrl,
             @Value("${payos.frontend-return-url:http://localhost:5173/don-cua-toi}") String frontendReturnUrl) {
         this.payOS = payOS;
-        this.orderRepository = orderRepository;
-        this.paymentRepository = paymentRepository;
-        this.paymentMethodRepository = paymentMethodRepository;
-        this.orderLog = orderLog;
+        this.support = support;
         this.clientId = clientId;
         this.apiKey = apiKey;
         this.checksumKey = checksumKey;
@@ -82,16 +63,9 @@ public class PayOSService {
         if (isBlank(clientId) || isBlank(apiKey) || isBlank(checksumKey)) {
             throw new IllegalStateException("Chưa cấu hình PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY trong Back-End/.env");
         }
-        if (orderId == null) {
-            throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
-        }
-        Order order = orderRepository.findById(orderId)
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng id = " + orderId));
-        validatePayableOrder(order);
+        Order order = support.requirePayableOrder(orderId, METHOD_NAME);
 
         long payOsOrderCode = order.getId() * ORDER_CODE_SCALE + (System.currentTimeMillis() % ORDER_CODE_SCALE);
-        int amount = (int) Math.round(order.getTotalPrice());
-        // PayOS giới hạn mô tả tối đa 25 ký tự
         String description = "Thanh toan don #" + order.getId();
         if (description.length() > 25) {
             description = description.substring(0, 25);
@@ -99,7 +73,7 @@ public class PayOSService {
 
         PaymentData data = PaymentData.builder()
                 .orderCode(payOsOrderCode)
-                .amount(amount)
+                .amount((int) Math.round(order.getTotalPrice()))
                 .description(description)
                 .returnUrl(returnUrl)
                 .cancelUrl(cancelUrl)
@@ -107,7 +81,7 @@ public class PayOSService {
 
         try {
             CheckoutResponseData res = payOS.createPaymentLink(data);
-            pending.put(payOsOrderCode, new PendingPayOS(order.getId(), sanitizeReturnPath(returnPath)));
+            pending.put(payOsOrderCode, new PendingPayOS(order.getId(), support.sanitizeReturnPath(returnPath)));
             return res.getCheckoutUrl();
         } catch (Exception e) {
             throw new IllegalStateException("Không tạo được link thanh toán PayOS: " + e.getMessage(), e);
@@ -120,7 +94,7 @@ public class PayOSService {
         Long orderId = info != null
                 ? info.orderId()
                 : (payOsOrderCode != null && payOsOrderCode >= ORDER_CODE_SCALE ? payOsOrderCode / ORDER_CODE_SCALE : null);
-        String redirectBase = resolveRedirectBase(info != null ? info.returnPath() : null);
+        String redirectBase = support.resolveRedirectBase(frontendReturnUrl, info != null ? info.returnPath() : null);
 
         if (cancelled) {
             return new PayOSReturnResult(false, orderId, "", "CANCELLED", "Bạn đã huỷ giao dịch thanh toán PayOS", redirectBase);
@@ -129,7 +103,6 @@ public class PayOSService {
             return new PayOSReturnResult(false, null, "", "INVALID", "Không xác định được mã đơn hàng", redirectBase);
         }
 
-        // Luôn xác thực lại trạng thái giao dịch từ server PayOS (không tin query param trên URL)
         PaymentLinkData link;
         try {
             link = payOS.getPaymentLinkInformation(payOsOrderCode);
@@ -138,104 +111,25 @@ public class PayOSService {
         }
 
         String status = link != null && link.getStatus() != null ? link.getStatus() : "";
-        String txnId = link != null && link.getId() != null && !link.getId().isBlank()
-                ? link.getId()
-                : String.valueOf(payOsOrderCode);
+        String txnId = link != null && !isBlank(link.getId()) ? link.getId() : String.valueOf(payOsOrderCode);
         if (!"PAID".equalsIgnoreCase(status)) {
             return new PayOSReturnResult(false, orderId, txnId, status, "Giao dịch PayOS chưa hoàn tất (" + status + ")", redirectBase);
         }
 
-        Order order = orderRepository.findById(orderId).orElse(null);
+        Order order = support.findOrder(orderId);
         if (order == null) {
             return new PayOSReturnResult(false, orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
-        int expectedAmount = (int) Math.round(order.getTotalPrice());
-        if (link.getAmountPaid() != null && link.getAmountPaid() < expectedAmount) {
+        if (link.getAmountPaid() != null && link.getAmountPaid() < (int) Math.round(order.getTotalPrice())) {
             return new PayOSReturnResult(false, orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
         }
 
-        if (paymentRepository.findByOrderId(orderId) == null) {
-            recordPayment(order, txnId);
-        }
-
+        support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
         return new PayOSReturnResult(true, orderId, txnId, "PAID",
                 "Thanh toán PayOS thành công cho đơn #" + orderId, redirectBase);
     }
 
-    private void validatePayableOrder(Order order) {
-        if (order.getStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalArgumentException("Đơn hàng đã huỷ, không thể thanh toán");
-        }
-        if (paymentRepository.findByOrderId(order.getId()) != null) {
-            throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
-        }
-        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
-            throw new IllegalArgumentException("Chỉ thanh toán PayOS khi đơn đã giặt xong hoặc đã giao");
-        }
-        if (order.getTotalPrice() == null || order.getTotalPrice() <= 0) {
-            throw new IllegalArgumentException("Số tiền thanh toán phải lớn hơn 0");
-        }
-    }
-
-    private void recordPayment(Order order, String transactionId) {
-        PaymentMethod method = findOrCreatePayOSMethod();
-        Payment payment = new Payment();
-        payment.setOrder(order);
-        payment.setPaymentMethod(method);
-        payment.setAmount(order.getTotalPrice());
-        payment.setTransactionId(transactionId);
-        payment.setPaymentDate(LocalDateTime.now());
-        payment.setStatus(PaymentStatus.SUCCESS);
-        paymentRepository.save(payment);
-
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.SHIPPED) {
-            order.setStatus(OrderStatus.COMPLETED);
-            if (order.getReturnedDate() == null) {
-                order.setReturnedDate(LocalDateTime.now());
-            }
-            orderRepository.save(order);
-        }
-
-        try {
-            orderLog.log(order.getId(), "PAYMENT",
-                    "Thanh toán PayOS thành công " + formatVnd(payment.getAmount()) + " (mã GD: " + transactionId + ")",
-                    Map.of("amount", payment.getAmount(), "method", method.getName(), "transactionId", transactionId));
-        } catch (RuntimeException ex) {
-            log.warn("Không ghi được nhật ký thanh toán PayOS vào MongoDB cho đơn {}: {}", order.getId(), ex.getMessage());
-        }
-    }
-
-    private PaymentMethod findOrCreatePayOSMethod() {
-        return paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")
-                .orElseGet(() -> {
-                    PaymentMethod method = new PaymentMethod();
-                    method.setName("PayOS");
-                    method.setDescription("Cổng thanh toán VietQR PayOS");
-                    method.setIsActive(true);
-                    return paymentMethodRepository.save(method);
-                });
-    }
-
-    private String sanitizeReturnPath(String returnPath) {
-        if (returnPath == null || returnPath.isBlank()) return null;
-        String trimmed = returnPath.trim();
-        if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.contains("://")) return null;
-        return trimmed;
-    }
-
-    private String resolveRedirectBase(String customPath) {
-        if (customPath == null) return frontendReturnUrl;
-        int schemeEnd = frontendReturnUrl.indexOf("://");
-        int pathStart = schemeEnd >= 0 ? frontendReturnUrl.indexOf('/', schemeEnd + 3) : -1;
-        String origin = pathStart >= 0 ? frontendReturnUrl.substring(0, pathStart) : frontendReturnUrl;
-        return origin + customPath;
-    }
-
     private boolean isBlank(String s) {
         return s == null || s.isBlank();
-    }
-
-    private String formatVnd(double amount) {
-        return String.format("%,.0f đ", amount).replace(',', '.');
     }
 }

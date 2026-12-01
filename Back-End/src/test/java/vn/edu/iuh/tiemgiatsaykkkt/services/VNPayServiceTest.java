@@ -41,8 +41,9 @@ class VNPayServiceTest {
 
     @BeforeEach
     void setUp() {
+        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
         vnPayService = new VNPayService(
-                orderRepository, paymentRepository, paymentMethodRepository, orderLog,
+                support,
                 TMN, SECRET,
                 "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html",
                 "http://localhost:8080/api/payment/vnpay-return",
