@@ -22,6 +22,7 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Slf4j
 @Service
@@ -44,6 +45,7 @@ public class VNPayService {
     private final String payUrl;
     private final String returnUrl;
     private final String frontendReturnUrl;
+    private final Map<String, String> returnPaths = new ConcurrentHashMap<>();
 
     public VNPayService(
             OrderRepository orderRepository,
@@ -70,11 +72,16 @@ public class VNPayService {
         return frontendReturnUrl;
     }
 
-    public record VNPayReturnResult(boolean success, Long orderId, String transactionNo, String responseCode, String message) {
+    public record VNPayReturnResult(boolean success, Long orderId, String transactionNo, String responseCode, String message, String redirectBaseUrl) {
     }
 
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, HttpServletRequest request) {
+        return createPaymentUrl(orderId, null, request);
+    }
+
+    @Transactional(readOnly = true)
+    public String createPaymentUrl(Long orderId, String returnPath, HttpServletRequest request) {
         if (tmnCode == null || tmnCode.isBlank() || hashSecret == null || hashSecret.isBlank()) {
             throw new IllegalStateException("Chưa cấu hình VNPAY_TMN_CODE và VNPAY_HASH_SECRET trong Back-End/.env");
         }
@@ -86,6 +93,10 @@ public class VNPayService {
         validatePayableOrder(order);
 
         Map<String, String> vnpParams = buildVnpParams(order, VNPayUtil.getClientIp(request));
+        String safePath = sanitizeReturnPath(returnPath);
+        if (safePath != null) {
+            returnPaths.put(vnpParams.get("vnp_TxnRef"), safePath);
+        }
         VNPayUtil.SignedQuery signed = VNPayUtil.buildQueryAndHashData(vnpParams);
         String secureHash = VNPayUtil.hmacSHA512(hashSecret, signed.hashData());
         return payUrl + "?" + signed.queryString() + "&vnp_SecureHash=" + secureHash;
@@ -96,37 +107,39 @@ public class VNPayService {
         String responseCode = params.getOrDefault("vnp_ResponseCode", "");
         String transactionStatus = params.getOrDefault("vnp_TransactionStatus", SUCCESS_CODE);
         String transactionNo = params.getOrDefault("vnp_TransactionNo", "");
-        Long orderId = extractOrderId(params.get("vnp_TxnRef"));
+        String txnRef = params.get("vnp_TxnRef");
+        Long orderId = extractOrderId(txnRef);
+        String redirectBase = resolveRedirectBase(txnRef);
 
         if (!VNPayUtil.verifySignature(params, hashSecret)) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "97", "Chữ ký xác thực VNPay không hợp lệ");
+            return new VNPayReturnResult(false, orderId, transactionNo, "97", "Chữ ký xác thực VNPay không hợp lệ", redirectBase);
         }
         if (orderId == null) {
-            return new VNPayReturnResult(false, null, transactionNo, "01", "Không xác định được mã đơn hàng");
+            return new VNPayReturnResult(false, null, transactionNo, "01", "Không xác định được mã đơn hàng", redirectBase);
         }
         if (!SUCCESS_CODE.equals(responseCode) || !SUCCESS_CODE.equals(transactionStatus)) {
             String msg = "24".equals(responseCode)
                     ? "Bạn đã huỷ giao dịch thanh toán VNPay"
                     : "Thanh toán VNPay thất bại (mã lỗi " + responseCode + ")";
-            return new VNPayReturnResult(false, orderId, transactionNo, responseCode, msg);
+            return new VNPayReturnResult(false, orderId, transactionNo, responseCode, msg, redirectBase);
         }
 
         Order order = orderRepository.findById(orderId).orElse(null);
         if (order == null) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "01", "Không tìm thấy đơn hàng #" + orderId);
+            return new VNPayReturnResult(false, orderId, transactionNo, "01", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
         if (!isMatchingAmount(params.get("vnp_Amount"), order.getTotalPrice())) {
-            return new VNPayReturnResult(false, orderId, transactionNo, "04", "Số tiền thanh toán không khớp với đơn hàng");
+            return new VNPayReturnResult(false, orderId, transactionNo, "04", "Số tiền thanh toán không khớp với đơn hàng", redirectBase);
         }
 
         // Idempotent: nếu đã ghi nhận thanh toán thành công trước đó thì trả thành công luôn
         if (paymentRepository.findByOrderId(orderId) == null) {
-            String txnId = transactionNo.isBlank() ? params.get("vnp_TxnRef") : transactionNo;
+            String txnId = transactionNo.isBlank() ? txnRef : transactionNo;
             recordPayment(order, txnId);
         }
 
         return new VNPayReturnResult(true, orderId, transactionNo, SUCCESS_CODE,
-                "Thanh toán VNPay thành công cho đơn #" + orderId);
+                "Thanh toán VNPay thành công cho đơn #" + orderId, redirectBase);
     }
 
     private void validatePayableOrder(Order order) {
@@ -222,6 +235,23 @@ public class VNPayService {
         } catch (NumberFormatException e) {
             return null;
         }
+    }
+
+    // Chỉ nhận đường dẫn nội bộ bắt đầu bằng "/" (không cho phép "//..." hay URL ngoài để chống open redirect)
+    private String sanitizeReturnPath(String returnPath) {
+        if (returnPath == null || returnPath.isBlank()) return null;
+        String trimmed = returnPath.trim();
+        if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.contains("://")) return null;
+        return trimmed;
+    }
+
+    private String resolveRedirectBase(String txnRef) {
+        String customPath = txnRef != null ? returnPaths.remove(txnRef) : null;
+        if (customPath == null) return frontendReturnUrl;
+        int schemeEnd = frontendReturnUrl.indexOf("://");
+        int pathStart = schemeEnd >= 0 ? frontendReturnUrl.indexOf('/', schemeEnd + 3) : -1;
+        String origin = pathStart >= 0 ? frontendReturnUrl.substring(0, pathStart) : frontendReturnUrl;
+        return origin + customPath;
     }
 
     private String formatVnd(double amount) {

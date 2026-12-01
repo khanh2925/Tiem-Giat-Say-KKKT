@@ -110,7 +110,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
     if (paying) return;
     setPaying(true);
     try {
-      const res = await api.post('/api/payment/create', { orderId: order.id });
+      const res = await api.post('/api/payment/create', { orderId: order.id, returnPath: '/don-cua-toi' });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Alert, App, Avatar, Button, Card, Descriptions, Flex, Form, Image, Input, InputNumber, List, Modal, Popconfirm, Radio, Select, Space, Steps, Tag, Typography, Upload } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
@@ -51,8 +51,10 @@ export default function ChiTietDon() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const navigate = useNavigate();
   const { id } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { message, modal } = App.useApp();
   const [order, setOrder] = useState(null);
+  const [vnpayLoading, setVnpayLoading] = useState(false);
   const [payment, setPayment] = useState(null);
   const [services, setServices] = useState([]);
   const [methods, setMethods] = useState([]);
@@ -71,6 +73,16 @@ export default function ChiTietDon() {
     api.get('/api/services').then(setServices).catch(() => {});
     api.get('/api/payment-methods').then(list => setMethods(list.filter(m => m.isActive))).catch(() => {});
   }, [id]);
+
+  // Xử lý kết quả VNPay chuyển hướng về (?vnpay=success|failed&message=...)
+  useEffect(() => {
+    const status = searchParams.get('vnpay');
+    if (!status) return;
+    const msg = searchParams.get('message') || (status === 'success' ? 'Thanh toán VNPay thành công' : 'Thanh toán VNPay thất bại');
+    if (status === 'success') { message.success(msg); load(); }
+    else message.error(msg);
+    setSearchParams({}, { replace: true });
+  }, [searchParams]);
 
   // Gọi 1 API thay đổi đơn, xong thì tải lại; lỗi nghiệp vụ hiện thông báo
   const run = async (call, okText) => {
@@ -103,15 +115,31 @@ export default function ChiTietDon() {
   };
 
   // ----- Thanh toán: thu khi khách nhận lại đồ (Chờ trả tại quầy, hoặc Đã giao mà chưa thu); backend tự chuyển đơn sang Hoàn tất -----
-  const chosenMethod = methods.find(m => m.id === pay.methodId);
+  const payMethods = methods.some(m => m.name?.toLowerCase() === 'vnpay')
+    ? methods
+    : [...methods, { id: 'VNPAY', name: 'VNPay' }];
+  const chosenMethod = payMethods.find(m => m.id === pay.methodId);
+  const isVNPay = chosenMethod?.name?.toLowerCase() === 'vnpay';
   const shipHome = order.isDelivery && order.receiverStreet;
   const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId?.trim() || null }), 'Đã thu tiền, đơn hoàn tất');
+  const payWithVNPay = async () => {
+    if (vnpayLoading) return;
+    setVnpayLoading(true);
+    try {
+      const res = await api.post('/api/payment/create', { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
+      window.location.href = res.paymentUrl;
+    } catch (e) {
+      message.error(e.message);
+      setVnpayLoading(false);
+    }
+  };
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
+    if (isVNPay) return payWithVNPay();
     if (chosenMethod && chosenMethod.name !== 'Tiền mặt' && !pay.transactionId?.trim()) {
       return message.error('Nhập mã giao dịch');
     }
@@ -236,12 +264,14 @@ export default function ChiTietDon() {
                 ) : (
                   <Flex vertical gap={10}>
                     <Radio.Group optionType="button" buttonStyle="solid" value={pay.methodId} aria-label="Phương thức thanh toán"
-                      options={methods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
-                    {chosenMethod && chosenMethod.name !== 'Tiền mặt' && (
+                      options={payMethods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
+                    {chosenMethod && chosenMethod.name !== 'Tiền mặt' && !isVNPay && (
                       <Input placeholder="Mã giao dịch (bắt buộc)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                     )}
-                    <Button type="primary" size="large" block className="btn-action" icon={<Icon name="card" size={16} />} onClick={confirmPay}>
-                      {atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}{vnd(payAmount)}{order.status === 'SHIPPED' ? '' : ' và trả đồ'}
+                    <Button type="primary" size="large" block className="btn-action" loading={vnpayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
+                      {isVNPay
+                        ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
+                        : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
                     </Button>
                   </Flex>
                 )}

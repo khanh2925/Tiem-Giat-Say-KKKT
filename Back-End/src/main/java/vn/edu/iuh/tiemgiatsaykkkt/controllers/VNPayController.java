@@ -26,17 +26,19 @@ public class VNPayController {
     private final OrderService orderService;
     private final CurrentUser me;
 
-    public record CreateVNPayRequest(@NotNull(message = "Mã đơn hàng là bắt buộc") Long orderId) {
+    public record CreateVNPayRequest(
+            @NotNull(message = "Mã đơn hàng là bắt buộc") Long orderId,
+            String returnPath) {
     }
 
-    // POST /api/payment/create  body: {"orderId": 1} -> {"paymentUrl": "https://sandbox.vnpayment.vn/..."}
+    // POST /api/payment/create  body: {"orderId": 1, "returnPath": "/employee/don-hang/1"}
     @PostMapping("/create")
     public ResponseEntity<Map<String, String>> create(@Valid @RequestBody CreateVNPayRequest body, HttpServletRequest request) {
         OrderResponse order = orderService.findById(body.orderId());
         if (order != null) {
             me.checkCustomer(order.getCustomerId());
         }
-        String paymentUrl = vnPayService.createPaymentUrl(body.orderId(), request);
+        String paymentUrl = vnPayService.createPaymentUrl(body.orderId(), body.returnPath(), request);
         return ResponseEntity.ok(Map.of("paymentUrl", paymentUrl));
     }
 
@@ -53,7 +55,8 @@ public class VNPayController {
     }
 
     private String buildRedirectUrl(VNPayService.VNPayReturnResult result) {
-        return vnPayService.getFrontendReturnUrl()
+        String base = result.redirectBaseUrl() != null ? result.redirectBaseUrl() : vnPayService.getFrontendReturnUrl();
+        return base
                 + "?vnpay=" + (result.success() ? "success" : "failed")
                 + (result.orderId() != null ? "&orderId=" + result.orderId() : "")
                 + "&message=" + URLEncoder.encode(result.message(), StandardCharsets.UTF_8);

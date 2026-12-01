@@ -181,4 +181,41 @@ class VNPayServiceTest {
                 () -> vnPayService.createPaymentUrl(1L, req));
         assertEquals("Chỉ thanh toán VNPay khi đơn đã giặt xong hoặc đã giao", ex.getMessage());
     }
+
+    @Test
+    void handleReturnUsesSafeCustomReturnPathAndRejectsExternalUrls() {
+        Order order = new Order();
+        order.setId(10L);
+        order.setStatus(OrderStatus.READY_FOR_PICKUP);
+        order.setTotalPrice(150_000.0);
+        when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(10L)).thenReturn(null);
+
+        MockHttpServletRequest req = new MockHttpServletRequest();
+        String url = vnPayService.createPaymentUrl(10L, "/employee/don-hang/10", req);
+        String txnRef = url.replaceAll(".*vnp_TxnRef=([^&]+).*", "$1");
+
+        Map<String, String> params = new TreeMap<>();
+        params.put("vnp_TmnCode", TMN);
+        params.put("vnp_TxnRef", txnRef);
+        params.put("vnp_ResponseCode", "24");
+        params.put("vnp_TransactionStatus", "02");
+        params.put("vnp_SecureHash", VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(params).hashData()));
+
+        VNPayService.VNPayReturnResult staffResult = vnPayService.handleReturn(params);
+        assertEquals("http://localhost:5173/employee/don-hang/10", staffResult.redirectBaseUrl());
+
+        // URL ngoài phải bị bỏ qua, quay về frontendReturnUrl mặc định
+        String evilUrl = vnPayService.createPaymentUrl(10L, "https://evil.example/phish", req);
+        String evilTxnRef = evilUrl.replaceAll(".*vnp_TxnRef=([^&]+).*", "$1");
+        Map<String, String> evilParams = new TreeMap<>();
+        evilParams.put("vnp_TmnCode", TMN);
+        evilParams.put("vnp_TxnRef", evilTxnRef);
+        evilParams.put("vnp_ResponseCode", "24");
+        evilParams.put("vnp_TransactionStatus", "02");
+        evilParams.put("vnp_SecureHash", VNPayUtil.hmacSHA512(SECRET, VNPayUtil.buildQueryAndHashData(evilParams).hashData()));
+
+        VNPayService.VNPayReturnResult fallbackResult = vnPayService.handleReturn(evilParams);
+        assertEquals("http://localhost:5173/don-cua-toi", fallbackResult.redirectBaseUrl());
+    }
 }
