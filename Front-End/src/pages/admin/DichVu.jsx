@@ -20,7 +20,7 @@ export default function DichVu() {
   // Tải dịch vụ (cả cái đang tạm ngưng) và danh mục
   const load = () => Promise.all([api.get('/api/services?all=true'), api.get('/api/service-categories')])
     .then(([svcs, cats]) => { setServices(svcs); setCategories(cats); })
-    .catch(e => message.error(e.message))
+    .catch(e => { message.error(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 

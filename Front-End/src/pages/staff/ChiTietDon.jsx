@@ -69,9 +69,9 @@ export default function ChiTietDon() {
 
   // Tải đơn + thanh toán (chưa thanh toán thì backend trả 404 → coi như null)
   const load = () => Promise.all([
-    api.get(`/api/orders/${id}`).then(setOrder).catch(e => setLoadError(e.message)),
+    api.get(`/api/orders/${id}`).then(setOrder),
     api.get(`/api/payments/order/${id}`).then(setPayment).catch(() => setPayment(null))
-  ]);
+  ]).catch(e => { setLoadError(e.message); return false; });
   useEffect(() => {
     load();
     api.get('/api/services').then(setServices).catch(() => { });
