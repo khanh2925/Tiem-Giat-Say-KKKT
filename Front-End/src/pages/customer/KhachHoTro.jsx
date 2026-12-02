@@ -29,13 +29,13 @@ export default function KhachHoTro() {
   const [creating, setCreating] = useState(!!initialOrderId);
 
   // Tải yêu cầu hỗ trợ (mới nhất trước) và đơn của khách để chọn đơn liên quan
-  const load = () => api.get(`/api/support-requests/customer/${user.id}`)
-    .then(list => setRequests(list.sort((a, b) => b.id - a.id)))
-    .catch(e => setError(e.message));
+  const load = (silent = false) => api.get(`/api/support-requests/customer/${user.id}`)
+    .then(list => { setRequests(list.sort((a, b) => b.id - a.id)); setError(''); })
+    .catch(e => { if (!silent) setError(e.message); });
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, 20000);   // tự làm mới 20 giây/lần: tiệm trả lời là thấy, không phải tải lại trang
+    const timer = setInterval(() => load(true), 20000);   // tự làm mới 20 giây/lần: tiệm trả lời là thấy, không phải tải lại trang
     api.get(`/api/orders/customer/${user.id}`).then(list => setOrders(list.sort((a, b) => b.id - a.id))).catch(() => {});
     return () => clearInterval(timer);
   }, [user.id]);
