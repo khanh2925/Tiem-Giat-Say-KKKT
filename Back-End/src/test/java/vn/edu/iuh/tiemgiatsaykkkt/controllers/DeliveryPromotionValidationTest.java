@@ -99,6 +99,7 @@ class DeliveryPromotionValidationTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             pickup-success | {"bagCount":0} | Số túi đồ phải lớn hơn 0
+            pickup-success | {"bagCount":51} | Số túi đồ tối đa 50
             failed | {"attemptCount":-1} | Số lần hụt phải lớn hơn 0
             deliver-success | {"isPaymentConfirmed":1} | dữ liệu JSON không đúng
             deliver-success | {"isPaymentConfirmed":"true"} | dữ liệu JSON không đúng

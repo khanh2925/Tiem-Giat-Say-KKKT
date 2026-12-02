@@ -248,7 +248,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
     if (busy || payosAction || (kind === 'deliver' && !canDeliver)) return;
     setBusy(true);
     try {
-      if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: Number(bagCount) || null, note });
+      if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: bagCount == null ? null : Number(bagCount), note });
       if (kind === 'deliver') await onSubmit(task, 'deliver-success', paid ? { note } :
         { paymentMethod: 'CASH', isPaymentConfirmed: cashReceived, note });
       if (kind === 'fail') await onSubmit(task, 'failed', { reason, note });
@@ -267,8 +267,8 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
       <Form form={form} layout="vertical" requiredMark={false} onFinish={send}
         initialValues={{ bagCount: 1, paymentMethod: 'CASH', cashReceived: false, reason: FAIL_REASONS[0], note: '' }} style={{ marginTop: 12 }}>
         {kind === 'pickup' && (
-          <Form.Item name="bagCount" label="Số túi đồ đã nhận">
-            <InputNumber size="large" min={1} inputMode="numeric" style={{ width: 140 }} />
+          <Form.Item name="bagCount" label="Số túi đồ đã nhận" rules={[{ type: 'number', min: 1, max: 50, message: 'Số túi từ 1 đến 50' }]}>
+            <InputNumber size="large" min={1} max={50} precision={0} inputMode="numeric" style={{ width: 140 }} />
           </Form.Item>
         )}
         {kind === 'deliver' && (
