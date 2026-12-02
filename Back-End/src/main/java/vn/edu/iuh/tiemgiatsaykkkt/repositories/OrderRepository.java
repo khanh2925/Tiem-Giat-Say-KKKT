@@ -34,6 +34,8 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @EntityGraph(attributePaths = "payment")
     List<Order> findByStatus(OrderStatus status);
 
+    boolean existsByPromotionId(Long promotionId);
+
     // Tải sẵn customer, payment, orderDetails và service trong 1 truy vấn để tránh N+1 khi tổng hợp báo cáo
     @EntityGraph(attributePaths = {"customer", "payment", "orderDetails", "orderDetails.service"})
     @Query("SELECT DISTINCT o FROM Order o")
