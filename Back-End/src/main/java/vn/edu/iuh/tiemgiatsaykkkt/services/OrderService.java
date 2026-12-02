@@ -454,17 +454,15 @@ public class OrderService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Không tìm thấy khách hàng id = " + request.getCustomerId()));
             order.setCustomer(customer);
-            // khách có tài khoản: lấy tên, số điện thoại từ tài khoản nếu không nhập
-            order.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : customer.getName());
-            order.setCustomerPhone(request.getCustomerPhone() != null ? request.getCustomerPhone() : customer.getPhoneNumber());
+            // Đơn có tài khoản luôn lấy tên và SĐT từ tài khoản, không tin dữ liệu client gửi lên
+            order.setCustomerName(customer.getName());
+            order.setCustomerPhone(customer.getPhoneNumber());
         } else {
-            // khách vãng lai: bắt buộc nhập tên và số điện thoại
-            if (request.getCustomerName() == null || request.getCustomerPhone() == null) {
-                throw new IllegalArgumentException("Khách vãng lai phải có customerName và customerPhone");
+            // Khách vãng lai: bắt buộc nhập tên và SĐT hợp lệ
+            if (request.getCustomerName() == null || request.getCustomerName().isBlank()) {
+                throw new IllegalArgumentException("Nhập họ tên khách hàng");
             }
             order.setCustomerName(request.getCustomerName().trim());
-            // SĐT chỉ lưu trong đơn để tiệm gọi khách / khách tra cứu kèm mã đơn; KHÔNG tự gắn vào tài khoản trùng số
-            // (chưa xác minh được SĐT là của ai). Khách có tài khoản thì nhân viên chọn khách ở màn Tạo đơn
             order.setCustomerPhone(normalizePhone(request.getCustomerPhone()));
         }
 
@@ -476,10 +474,30 @@ public class OrderService {
             throw new IllegalArgumentException("Lấy hoặc giao tận nhà cần có địa chỉ và phường");
         }
         setSchedule(order, request);
-        order.setReceiverName(request.getReceiverName());
-        order.setReceiverPhone(request.getReceiverPhone());
-        order.setReceiverStreet(request.getReceiverStreet());
-        order.setNote(request.getNote());
+
+        String recvName = request.getReceiverName();
+        if (recvName != null) {
+            if (recvName.isBlank()) {
+                throw new IllegalArgumentException("Tên người nhận không được để trống");
+            }
+            order.setReceiverName(recvName.trim());
+        } else if (atHome) {
+            throw new IllegalArgumentException("Tên người nhận là bắt buộc khi lấy hoặc giao tận nhà");
+        } else {
+            order.setReceiverName(order.getCustomerName());
+        }
+
+        String recvPhone = request.getReceiverPhone();
+        if (recvPhone != null) {
+            order.setReceiverPhone(normalizePhone(recvPhone));
+        } else if (atHome) {
+            throw new IllegalArgumentException("Số điện thoại người nhận là bắt buộc khi lấy hoặc giao tận nhà");
+        } else {
+            order.setReceiverPhone(order.getCustomerPhone());
+        }
+
+        order.setReceiverStreet(request.getReceiverStreet() != null ? request.getReceiverStreet().trim() : null);
+        order.setNote(request.getNote() != null ? request.getNote().trim() : null);
 
         // Phí ship theo lượt (R4): lấy tận nhà 1 lượt + giao tận nhà 1 lượt; tự mang tới / tự tới lấy thì không tính
         if (atHome) {
