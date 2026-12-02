@@ -67,7 +67,7 @@ export default function KhuyenMai() {
 
       <Card title={<Tabs items={tabs} value={filter} onChange={setFilter} />} style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
         <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-          scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: 'Không có chương trình nào khớp.' }}
+          scroll={{ x: 'max-content', y: TABLE_Y_TABS }} locale={{ emptyText: 'Không có chương trình nào khớp.' }}
           onRow={(p) => ({ style: { opacity: ['off', 'exp'].includes(stateOf(p)) ? 0.6 : 1 } })} />
       </Card>
 

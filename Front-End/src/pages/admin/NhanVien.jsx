@@ -95,7 +95,7 @@ export default function NhanVien() {
         <Card title={<Tabs items={roleTabs} value={roleFilter} onChange={setRoleFilter} />} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
           extra={<Select value={shiftFilter} onChange={setShiftFilter} style={{ width: 170 }} aria-label="Lọc theo ca" options={[{ value: '', label: 'Mọi ca làm' }, ...optionsOf(WORK_SHIFT)]} />}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-            scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có nhân viên nào khớp.' }}
+            scroll={{ x: 'max-content', y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có nhân viên nào khớp.' }}
             onRow={(e) => ({ style: { opacity: e.workStatus === 'INACTIVE' ? 0.55 : 1 } })} />
         </Card>
 

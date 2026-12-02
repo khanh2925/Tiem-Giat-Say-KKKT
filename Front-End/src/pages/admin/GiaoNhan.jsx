@@ -411,7 +411,7 @@ function ToggleButton({ on, title, description, onConfirm }) {
 // Khung bảng của tab Khu vực / Buổi giao
 const ListCard = ({ rows, columns, empty }) => (
   <Card style={{ height: FULL, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
-    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ y: TABLE_Y }}
+    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 'max-content', y: TABLE_Y }}
       locale={{ emptyText: empty }} onRow={(r) => ({ style: { opacity: r.isActive ? 1 : 0.55 } })} />
   </Card>
 );
