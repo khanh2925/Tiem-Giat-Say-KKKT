@@ -72,10 +72,25 @@ public class OnlinePaymentSupport {
         return orderRepository.findById(orderId).orElse(null);
     }
 
+    public Order findDeliveryPayosOrderForUpdate(Long orderId, Long code) {
+        return orderRepository.findByDeliveryPayosCodeForUpdate(orderId, code).orElse(null);
+    }
+
     public void recordSuccessfulPayment(Order order, String methodName, String methodDescription, String transactionId) {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             return;
         }
+        recordPayment(order, new Payment(), methodName, methodDescription, transactionId);
+    }
+
+    public void recordDeliveryPayosPayment(Order order, Payment payment, String methodName, String methodDescription,
+                                           String transactionId) {
+        Payment deliveryPayment = payment != null ? payment : new Payment();
+        recordPayment(order, deliveryPayment, methodName, methodDescription, transactionId);
+        order.setPayment(deliveryPayment);
+    }
+
+    private void recordPayment(Order order, Payment payment, String methodName, String methodDescription, String transactionId) {
         PaymentMethod method = paymentMethodRepository.findFirstByNameIgnoreCase(methodName)
                 .orElseGet(() -> {
                     PaymentMethod created = new PaymentMethod();
@@ -85,7 +100,6 @@ public class OnlinePaymentSupport {
                     return paymentMethodRepository.save(created);
                 });
 
-        Payment payment = new Payment();
         payment.setOrder(order);
         payment.setPaymentMethod(method);
         payment.setAmount(order.getTotalPrice());

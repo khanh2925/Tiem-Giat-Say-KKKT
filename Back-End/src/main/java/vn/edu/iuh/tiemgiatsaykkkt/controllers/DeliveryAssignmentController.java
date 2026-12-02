@@ -13,6 +13,8 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PickupConfirmRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAssignmentResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAssignmentService;
+import vn.edu.iuh.tiemgiatsaykkkt.services.PayOSService.DeliveryAction;
+import vn.edu.iuh.tiemgiatsaykkkt.services.PayOSService.DeliveryCheckout;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.time.LocalDate;
@@ -85,12 +87,17 @@ public class DeliveryAssignmentController {
     }
 
     /**
-     * Shipper xác nhận giao đồ thành công & khách đã chuyển khoản
+     * Shipper xác nhận giao đồ sau khi đã thu đủ tiền
      */
     @PutMapping("/{id}/deliver-success")
     public DeliveryAssignmentResponse confirmDeliver(@PathVariable Long id, @RequestParam(required = false) Long staffId,
                                                      @Valid @RequestBody(required = false) DeliverConfirmRequest request) {
         return deliveryAssignmentService.confirmDeliver(id, me.shipperId(staffId), request);
+    }
+
+    @PutMapping("/{id}/payos")
+    public DeliveryCheckout deliveryPayos(@PathVariable Long id, @RequestParam DeliveryAction action) {
+        return deliveryAssignmentService.deliveryPayos(id, me.shipperId(null), action);
     }
 
     /**

@@ -15,6 +15,8 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
+import vn.edu.iuh.tiemgiatsaykkkt.services.PayOSService.DeliveryAction;
+import vn.edu.iuh.tiemgiatsaykkkt.services.PayOSService.DeliveryCheckout;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -39,6 +41,7 @@ public class DeliveryAssignmentService {
     private final DeliveryAreaRepository deliveryAreaRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final PayOSService payOSService;
     private final OrderDetailRepository orderDetailRepository;
     private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
@@ -107,29 +110,47 @@ public class DeliveryAssignmentService {
 
     @Transactional
     public DeliveryAssignmentResponse confirmDeliver(Long id, Long staffId, DeliverConfirmRequest request) {
-        DeliveryAssignment a = shipperTask(id, staffId);
-        if (!isReturn(a)) throw new IllegalArgumentException("Đây là lượt lấy đồ, hãy bấm \"Lấy thành công\"");
-        requireStep(a, DeliveryStatus.DELIVERING);
+        DeliveryAssignment a = deliveringReturn(id, staffId);
         Order order = a.getOrder();
-        requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
-
-        // Đã thu tiền trước đó, hoặc ship xác nhận khách vừa chuyển khoản -> hoàn tất; chưa thì SHIPPED (R9)
         Payment payment = paymentRepository.findByOrderId(order.getId());
-        boolean paidBefore = payment != null && payment.getStatus() == PaymentStatus.SUCCESS;
-        boolean paidNow = !paidBefore && request != null && Boolean.TRUE.equals(request.getIsPaymentConfirmed());
-        if (paidNow) savePayment(order, payment);
-        order.setStatus(paidBefore || paidNow ? OrderStatus.COMPLETED : OrderStatus.SHIPPED);
+        if (order.getDeliveryPayosUrl() != null) {
+            throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
+        }
+        boolean paidBefore = order.isPaidInFull(payment);
+        if (!paidBefore) {
+            if (request == null || request.getPaymentMethod() != DeliverConfirmRequest.PaymentMethod.CASH
+                    || !Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {
+                throw new IllegalArgumentException("Phải thu đủ tiền hoặc có xác nhận từ PayOS trước khi giao thành công");
+            }
+            saveCashPayment(order, payment);
+        }
+        order.setStatus(OrderStatus.COMPLETED);
         order.setReturnedDate(LocalDateTime.now());
 
-        String line = "Giao hàng thành công" + (paidNow ? ", khách đã chuyển khoản, đơn hoàn tất"
-                : paidBefore ? ", đơn hoàn tất" : ", chưa thu tiền");
-        orderLog.log(order.getId(), "DELIVER", line + noteOf(request), data("paid", paidBefore || paidNow, request));
+        String line = paidBefore ? "Giao hàng thành công, đơn hoàn tất"
+                : "Giao hàng thành công, đã thu tiền mặt, đơn hoàn tất";
+        orderLog.log(order.getId(), "DELIVER", line + noteOf(request), data("paid", true, request));
         orderRepository.save(order);
 
         saveImage(a, request != null ? request.getImgUrl() : null);
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
         return done(a, "Xác nhận giao hàng thành công");
+    }
+
+    @Transactional
+    public DeliveryCheckout deliveryPayos(Long id, Long staffId, DeliveryAction action) {
+        Order order = deliveringReturn(id, staffId).getOrder();
+        return payOSService.deliveryCheckout(order, paymentRepository.findByOrderId(order.getId()), action);
+    }
+
+    private DeliveryAssignment deliveringReturn(Long id, Long staffId) {
+        DeliveryAssignment a = shipperTask(id, staffId);
+        if (!isReturn(a)) throw new IllegalArgumentException("Đây là lượt lấy đồ, hãy bấm \"Lấy thành công\"");
+        requireStep(a, DeliveryStatus.DELIVERING);
+        Order order = a.getOrder();
+        requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
+        return a;
     }
 
     @Transactional
@@ -144,6 +165,9 @@ public class DeliveryAssignmentService {
 
         if (isReturn(a)) {
             requireOrder(order, "Đơn " + code(order) + " không ở trạng thái đang giao", OrderStatus.DELIVERING);
+            if (order.getDeliveryPayosUrl() != null) {
+                payOSService.deliveryCheckout(order, paymentRepository.findByOrderId(order.getId()), DeliveryAction.CANCEL);
+            }
             // Đếm các lần hụt TRƯỚC khi đánh dấu lượt này (nếu gán FAILED trước, Hibernate flush sẽ đếm luôn lượt hiện tại)
             long failCount = failedReturns(order) + 1;
             if (failCount >= 2) {
@@ -254,14 +278,16 @@ public class DeliveryAssignmentService {
 
     // Lượt shipper thao tác: phải tồn tại, gắn với đơn và đúng người được phân
     private DeliveryAssignment shipperTask(Long id, Long staffId) {
-        DeliveryAssignment a = deliveryAssignmentRepository.findById(id)
+        DeliveryAssignment a = deliveryAssignmentRepository.findByIdForUpdate(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt giao nhận #" + id));
         if (staffId != null && (a.getDeliveryStaff() == null || !a.getDeliveryStaff().getId().equals(staffId))) {
             throw new IllegalArgumentException("Lượt này không phải của bạn, không được thao tác");
         }
         if (a.getOrder() == null) throw new IllegalArgumentException("Lượt này không gắn với đơn nào");
-        if (a.getOrder().getStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalArgumentException("Đơn " + code(a.getOrder()) + " đã bị hủy, không cần lấy/giao nữa");
+        Order order = orderRepository.findByIdForUpdate(a.getOrder().getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn " + code(order) + " đã bị hủy, không cần lấy/giao nữa");
         }
         return a;
     }
@@ -330,22 +356,26 @@ public class DeliveryAssignmentService {
     }
 
     // Ghi nhận khách chuyển khoản khi ship giao đồ
-    private void savePayment(Order order, Payment payment) {
+    private void saveCashPayment(Order order, Payment payment) {
+        if (order.getTotalPrice() == null || order.getTotalPrice() < 0) {
+            throw new IllegalArgumentException("Đơn hàng chưa có tổng tiền hợp lệ");
+        }
+        if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
+            throw new IllegalArgumentException("Số tiền đã thu không khớp với đơn hàng. Hãy báo quản lý kiểm tra.");
+        }
+        PaymentMethod cash = paymentMethodRepository.findFirstByNameIgnoreCase("Tiền mặt")
+                .filter(method -> Boolean.TRUE.equals(method.getIsActive()))
+                .orElseThrow(() -> new IllegalArgumentException("Phương thức tiền mặt chưa được bật"));
         if (payment == null) {
             payment = new Payment();
             payment.setOrder(order);
-            payment.setPaymentMethod(paymentMethodRepository.findAll().stream()
-                    .filter(m -> m.getName() != null && (m.getName().toLowerCase().contains("chuyển khoản") || m.getName().toLowerCase().contains("ngân hàng")))
-                    .findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Chưa có phương thức thanh toán chuyển khoản, báo quản lý thêm")));
         }
-        payment.setAmount(order.getTotalPrice() != null ? order.getTotalPrice() : 0.0);
+        payment.setPaymentMethod(cash);
+        payment.setAmount(order.getTotalPrice());
         payment.setStatus(PaymentStatus.SUCCESS);
         payment.setPaymentDate(LocalDateTime.now());
-        if (payment.getTransactionId() == null || payment.getTransactionId().isEmpty()) {
-            payment.setTransactionId("BANK_TRANSFER_" + System.currentTimeMillis());
-        }
-        paymentRepository.save(payment);
+        payment.setTransactionId(null);
+        order.setPayment(paymentRepository.save(payment));
     }
 
     private void saveImage(DeliveryAssignment a, String url) {
@@ -437,6 +467,8 @@ public class DeliveryAssignmentService {
             res.setOrderId(o.getId());
             res.setOrderStatus(o.getStatus());
             res.setTotalPrice(o.getTotalPrice());
+            res.setPaymentReceived(o.isPaidInFull(o.getPayment()));
+            res.setPayosPending(o.getDeliveryPayosUrl() != null);
             res.setOrderNote(o.getNote());
             // Đồ trong đơn, vd "Giặt sấy thường × 7 KG": shipper biết trước mình đi lấy/giao những gì
             res.setItems(details.stream()

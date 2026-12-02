@@ -5,6 +5,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -45,12 +46,20 @@ public class Order {
     @ManyToOne(fetch = FetchType.LAZY) private Promotion promotion;
     @OneToMany(mappedBy = "order") private List<OrderDetail> orderDetails;
     @OneToOne(fetch = FetchType.LAZY, mappedBy = "order") private Payment payment;
+    private Long deliveryPayosCode;
+    private String deliveryPayosUrl;
+    @Column(length = 1024) private String deliveryPayosQr;
     @OneToMany(mappedBy = "order") private List<DeliveryAssignment> deliveryAssignments;
     @OneToMany(mappedBy = "order") private List<OrderImage> orderImages;   // ảnh tiếp nhận
 
     @PrePersist
     void onCreate() {
         if (createdAt == null) createdAt = LocalDateTime.now();
+    }
+
+    public boolean isPaidInFull(Payment recordedPayment) {
+        return recordedPayment != null && recordedPayment.getStatus() == PaymentStatus.SUCCESS
+                && totalPrice != null && Math.round(recordedPayment.getAmount()) >= Math.round(totalPrice);
     }
 
     // Đơn có giao tận nhà không (đơn tạo trước khi có cột is_delivery thì lấy theo isPickup)
