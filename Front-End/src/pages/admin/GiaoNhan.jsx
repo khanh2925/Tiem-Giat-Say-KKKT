@@ -131,7 +131,7 @@ function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
       </Flex>
 
       {view === 'needs' && <NeedsPanel needs={byKind(needList)} shippers={activeShippers} {...{ tasks, sessions, load }} />}
-      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions }} />}
+      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions, load }} />}
       {view === 'history' && <AssignmentHistory {...{ q, shippers, tasks }} />}
     </>
   );
@@ -336,10 +336,26 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 }
 
 // Lượt đã phân công trong ngày đang xem: hàng = shipper, cột = buổi
-function DispatchBoard({ tasks, day, shippers, sessions }) {
+function DispatchBoard({ tasks, day, shippers, sessions, load }) {
+  const { message } = App.useApp();
+  const [cancelingId, setCancelingId] = useState(null);
   // Lượt của 1 shipper: chưa xong xếp trước, xong rồi xuống cuối
   const mineOf = (id) => tasks.filter(t => t.shipperId === id).sort((a, b) => (a.deliveryStatus === 'DELIVERED') - (b.deliveryStatus === 'DELIVERED'));
   const failed = tasks.filter(t => t.deliveryStatus === 'FAILED').length;
+
+  const cancelTask = async (t) => {
+    if (cancelingId) return;
+    setCancelingId(t.id);
+    try {
+      await api.del('/api/delivery-assignments/' + t.id);
+      message.success(`Đã hủy phân công đơn ${orderCode(t.orderId)}`);
+      await load();
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setCancelingId(null);
+    }
+  };
 
   const columns = [
     { title: 'Shipper', width: 200, fixed: 'left', onCell: () => ({ style: { verticalAlign: 'top' } }), render: (sp) => {
@@ -360,7 +376,8 @@ function DispatchBoard({ tasks, day, shippers, sessions }) {
         const cell = mineOf(sp.id).filter(t => t.sessionId === s.id);
         return (
           <Flex vertical gap={6}>
-            {cell.length === 0 ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>Trống</Typography.Text> : cell.map(t => <TaskCard key={t.id} t={t} />)}
+            {cell.length === 0 ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>Trống</Typography.Text>
+              : cell.map(t => <TaskCard key={t.id} t={t} onCancel={cancelTask} canceling={cancelingId === t.id} />)}
           </Flex>
         );
       }
@@ -379,7 +396,7 @@ function DispatchBoard({ tasks, day, shippers, sessions }) {
 }
 
 // 1 lượt đã phân công, gọn 2 dòng (viền trái theo loại, đỏ khi thất bại)
-function TaskCard({ t }) {
+function TaskCard({ t, onCancel, canceling }) {
   const { token } = theme.useToken();
   const failed = t.deliveryStatus === 'FAILED';
   const money = t.assignmentType === 'RETURN' && t.totalPrice ? ' · thu ' + vnd(t.totalPrice) : '';
@@ -395,6 +412,21 @@ function TaskCard({ t }) {
       <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
         <Typography.Text strong style={{ fontSize: 12 }}>{t.receiverName || t.customerName}</Typography.Text> · {t.receiverAddress}{money}
       </Typography.Text>
+      {t.deliveryStatus === 'ASSIGNED' && onCancel && (
+        <div style={{ marginTop: 6, textAlign: 'right' }}>
+          <Popconfirm
+            title={`Hủy phân công đơn ${orderCode(t.orderId)}?`}
+            description="Đơn sẽ quay lại danh sách chưa phân công để phân cho shipper khác."
+            okText="Hủy phân công"
+            cancelText="Đóng"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onCancel(t)}>
+            <Button size="small" danger type="text" loading={canceling} style={{ padding: '0 4px', height: 22, fontSize: 12 }}>
+              Hủy phân công
+            </Button>
+          </Popconfirm>
+        </div>
+      )}
     </div>
   );
 }
