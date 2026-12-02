@@ -67,7 +67,7 @@ export default function DichVu() {
 
         <Card style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-            scroll={{ y: TABLE_Y }} locale={{ emptyText: 'Không có dịch vụ nào khớp.' }}
+            scroll={{ x: 'max-content', y: TABLE_Y }} locale={{ emptyText: 'Không có dịch vụ nào khớp.' }}
             onRow={(s) => ({ style: { opacity: s.isActive ? 1 : 0.55 } })} />
         </Card>
       </Flex>

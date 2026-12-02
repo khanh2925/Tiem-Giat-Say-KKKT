@@ -49,7 +49,7 @@ export default function ThanhToan() {
 
       <Card style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
         <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={methods} pagination={false}
-          scroll={{ y: TABLE_Y }} locale={{ emptyText: loadErr ? <ErrorBox text={loadErr} /> : 'Chưa có phương thức nào.' }}
+          scroll={{ x: 'max-content', y: TABLE_Y }} locale={{ emptyText: loadErr ? <ErrorBox text={loadErr} /> : 'Chưa có phương thức nào.' }}
           onRow={(m) => ({ style: { opacity: m.isActive ? 1 : 0.55 } })} />
       </Card>
 
