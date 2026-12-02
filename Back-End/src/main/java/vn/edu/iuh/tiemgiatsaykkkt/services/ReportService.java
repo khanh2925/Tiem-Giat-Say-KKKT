@@ -15,7 +15,6 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -32,7 +31,6 @@ import java.util.Set;
 public class ReportService {
     private final OrderRepository orderRepository;
     private final CustomerRepository customerRepository;
-    private final PaymentRepository paymentRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
 
     @Transactional(readOnly = true)
@@ -54,17 +52,19 @@ public class ReportService {
         response.setFrom(start);
         response.setTo(end);
         response.setTotalOrders(orders.size());
-        response.setCompletedOrders(orders.stream()
+        List<Order> completed = orders.stream()
                 .filter(order -> order.getStatus() == OrderStatus.COMPLETED)
-                .count());
+                .toList();
+        response.setCompletedOrders(completed.size());
         response.setTotalCustomers(customerRepository.count());
         response.setActiveCustomers(customerRepository.countByActiveTrue());
 
-        // Doanh thu: lọc trực tiếp trên DB các thanh toán SUCCESS trong khoảng ngày
-        List<Payment> paid = paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
-                PaymentStatus.SUCCESS, startAt, endAt);
-        response.setRevenue(paid.stream().mapToDouble(Payment::getAmount).sum());
-        response.setPaidOrders(paid.size());
+        // Doanh thu: chỉ tính tiền từ các đơn đã hoàn tất (COMPLETED) trong khoảng ngày;
+        // các đơn ở trạng thái khác chỉ thống kê số lượng và phân bổ theo trạng thái
+        response.setRevenue(completed.stream()
+                .mapToDouble(this::completedOrderRevenue)
+                .sum());
+        response.setPaidOrders(completed.size());
 
         Set<String> customers = new HashSet<>();
         for (Order order : orders) {
@@ -140,6 +140,14 @@ public class ReportService {
             }
         }
         return List.copyOf(summaries.values());
+    }
+
+    private double completedOrderRevenue(Order order) {
+        Payment payment = order.getPayment();
+        if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
+            return payment.getAmount();
+        }
+        return order.getTotalPrice() != null ? order.getTotalPrice() : 0.0;
     }
 
     private boolean isWithin(LocalDateTime value, LocalDateTime startAt, LocalDateTime endAt) {
