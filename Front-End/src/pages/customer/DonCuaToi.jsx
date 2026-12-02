@@ -8,7 +8,7 @@ import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
 import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
 import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
-import { parseGatewayReturn } from '../../utils/payment';
+import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
 
 const { Text } = Typography;
@@ -25,9 +25,10 @@ export default function DonCuaToi() {
   const [tab, setTab] = useState('active');
   const [selId, setSelId] = useState(null); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
+  const [payMethods, setPayMethods] = useState([]);
   const [paymentBanner, setPaymentBanner] = useState(null);
 
-  // Tải đơn của khách + các đơn đã đánh giá
+  // Tải đơn của khách + các đơn đã đánh giá + phương thức thanh toán đang bật (T9)
   useEffect(() => {
     api.get(`/api/orders/customer/${user.id}`)
       .then(list => setOrders(list.sort((a, b) => b.id - a.id)))
@@ -35,22 +36,45 @@ export default function DonCuaToi() {
     api.get(`/api/reviews/customer/${user.id}`)
       .then(list => setReviewedIds(list.map(r => r.orderId)))
       .catch(() => {});
+    api.get('/api/payment-methods')
+      .then(list => setPayMethods(list.filter(m => m.isActive)))
+      .catch(() => {});
   }, [user.id]);
 
-  // Xử lý kết quả PayOS chuyển hướng về
+  // T19: Xử lý kết quả cổng thanh toán quay về — luôn kiểm tra trạng thái thật từ API, không tin message trên URL
   useEffect(() => {
     const res = parseGatewayReturn(searchParams);
     if (!res || !orders) return;
-    setPaymentBanner({ type: res.success ? 'success' : 'error', text: res.text });
-    (res.success ? message.success : message.error)(res.text);
+    setSearchParams({}, { replace: true });
     if (res.orderId) {
       const target = orders.find(o => o.id === res.orderId);
       if (target) {
         setTab(DONE.includes(target.status) ? 'done' : 'active');
         setSelId(res.orderId);
       }
+      api.get(`/api/payments/order/${res.orderId}`)
+        .then(p => {
+          setPayment(p);
+          if (p?.status === 'SUCCESS') {
+            const text = `Thanh toán ${p.paymentMethodName || res.gateway} thành công cho đơn ${orderCode(res.orderId)}`;
+            setPaymentBanner({ type: 'success', text });
+            message.success(text);
+          } else {
+            const text = `Giao dịch ${res.gateway} chưa hoàn tất`;
+            setPaymentBanner({ type: 'error', text });
+            message.error(text);
+          }
+        })
+        .catch(() => {
+          const text = `Giao dịch ${res.gateway} chưa hoàn tất hoặc đã bị huỷ`;
+          setPaymentBanner({ type: 'error', text });
+          message.error(text);
+        });
+    } else {
+      const text = `Giao dịch ${res.gateway} chưa hoàn tất`;
+      setPaymentBanner({ type: 'error', text });
+      message.error(text);
     }
-    setSearchParams({}, { replace: true });
   }, [searchParams, orders]);
 
   const activeList = (orders || []).filter(o => !DONE.includes(o.status));
@@ -89,7 +113,7 @@ export default function DonCuaToi() {
           )} />
         </Card>
 
-        {current && <OrderDetail order={current} payment={payment}
+        {current && <OrderDetail order={current} payment={payment} payMethods={payMethods}
           canReview={current.status === 'COMPLETED' && !reviewedIds.includes(current.id)}
           onBack={() => setSelId(null)} />}
       </div>
@@ -98,21 +122,23 @@ export default function DonCuaToi() {
 }
 
 // Chi tiết đơn: tiến trình, món + tiền, ảnh kiểm đồ, giao nhận & thanh toán
-function OrderDetail({ order, payment, canReview, onBack }) {
+function OrderDetail({ order, payment, payMethods, canReview, onBack }) {
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const [paying, setPaying] = useState(false);
+  const [paying, setPaying] = useState(null); // 'payos' | 'vnpay' | null
 
-  const canPayOnline = !payment && ['READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED'].includes(order.status) && Number(order.totalPrice) > 0;
-  const payWithPayOS = async () => {
+  const hasPayOS = payMethods.some(isPayOSMethod);
+  const hasVNPay = payMethods.some(isVNPayMethod);
+  const canPayOnline = !payment && ['READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED', 'FAILED'].includes(order.status) && Number(order.totalPrice) > 0;
+  const payOnline = async (gateway, endpoint) => {
     if (paying) return;
-    setPaying(true);
+    setPaying(gateway);
     try {
-      const res = await api.post('/api/payment/payos/create', { orderId: order.id, returnPath: '/don-cua-toi' });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: '/don-cua-toi' });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
-      setPaying(false);
+      setPaying(null);
     }
   };
   // Thông tin giao nhận & thanh toán (dòng nào không có dữ liệu thì bỏ)
@@ -132,9 +158,14 @@ function OrderDetail({ order, payment, canReview, onBack }) {
   return (
     <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
       extra={<Space>
-        {canPayOnline && (
-          <Button size="small" type="primary" loading={paying} icon={<Icon name="card" size={15} />} onClick={payWithPayOS}>
+        {canPayOnline && hasPayOS && (
+          <Button size="small" type="primary" loading={paying === 'payos'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('payos', '/api/payment/payos/create')}>
             Thanh toán PayOS
+          </Button>
+        )}
+        {canPayOnline && hasVNPay && (
+          <Button size="small" loading={paying === 'vnpay'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('vnpay', '/api/payment/create')}>
+            Thanh toán VNPay
           </Button>
         )}
         <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>

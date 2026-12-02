@@ -1,18 +1,21 @@
-// Tiện ích dùng chung cho cổng thanh toán trực tuyến PayOS
+// Tiện ích dùng chung cho cổng thanh toán trực tuyến (PayOS, VNPay)
 
+// T19: Chỉ đọc cờ trạng thái từ URL để kích hoạt tải lại đơn thật từ server, KHÔNG lấy câu thông báo từ URL (chống giả mạo)
 export function parseGatewayReturn(searchParams) {
-  const status = searchParams.get('payos');
+  const gateway = searchParams.get('payos') ? 'PayOS' : searchParams.get('vnpay') ? 'VNPay' : null;
+  const status = searchParams.get('payos') || searchParams.get('vnpay');
   if (!status) return null;
-  const success = status === 'success';
-  const text = searchParams.get('message') || (success ? 'Thanh toán PayOS thành công' : 'Thanh toán PayOS thất bại');
-  const orderId = Number(searchParams.get('orderId')) || null;
-  return { gateway: 'PayOS', success, text, orderId };
+  return {
+    gateway,
+    success: status === 'success',
+    orderId: Number(searchParams.get('orderId')) || null
+  };
 }
 
-export function withOnlineGateways(methods = []) {
-  const list = [...methods];
-  if (!list.some(m => m.name?.toLowerCase() === 'payos')) {
-    list.push({ id: 'PAYOS', name: 'PayOS' });
-  }
-  return list;
+export function isPayOSMethod(m) {
+  return m?.id === 2 || m?.name?.toLowerCase() === 'payos';
+}
+
+export function isVNPayMethod(m) {
+  return m?.id === 3 || m?.name?.toLowerCase() === 'vnpay';
 }

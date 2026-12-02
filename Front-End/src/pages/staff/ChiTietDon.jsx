@@ -8,7 +8,7 @@ import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
 import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf } from '../../utils/format';
-import { parseGatewayReturn, withOnlineGateways } from '../../utils/payment';
+import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
 
@@ -77,13 +77,18 @@ export default function ChiTietDon() {
     api.get('/api/payment-methods').then(list => setMethods(list.filter(m => m.isActive))).catch(() => { });
   }, [id]);
 
-  // Xử lý kết quả PayOS chuyển hướng về
+  // T19: Xử lý kết quả cổng thanh toán quay về — kiểm tra trạng thái thật từ API
   useEffect(() => {
     const res = parseGatewayReturn(searchParams);
     if (!res) return;
-    if (res.success) { message.success(res.text); load(); }
-    else message.error(res.text);
     setSearchParams({}, { replace: true });
+    api.get(`/api/payments/order/${id}`)
+      .then(p => {
+        setPayment(p);
+        if (p?.status === 'SUCCESS') { message.success(`Thanh toán ${p.paymentMethodName || res.gateway} thành công`); load(); }
+        else message.error(`Giao dịch ${res.gateway} chưa hoàn tất`);
+      })
+      .catch(() => message.error(`Giao dịch ${res.gateway} chưa hoàn tất hoặc đã bị huỷ`));
   }, [searchParams]);
 
   // Gọi 1 API thay đổi đơn, xong thì tải lại; lỗi nghiệp vụ hiện thông báo
@@ -116,21 +121,22 @@ export default function ChiTietDon() {
     run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity: item.quantity, itemCondition: text }), 'Đã lưu tình trạng');
   };
 
-  // ----- Thanh toán: thu khi khách nhận lại đồ (Chờ trả tại quầy, hoặc Đã giao mà chưa thu); backend tự chuyển đơn sang Hoàn tất -----
-  const payMethods = withOnlineGateways(methods);
+  // ----- Thanh toán: chỉ hiển thị phương thức đang bật trong DB (T9: VNPay tạm ngưng sẽ tự ẩn) -----
+  const payMethods = methods;
   const chosenMethod = payMethods.find(m => m.id === pay.methodId);
-  const isPayOS = chosenMethod?.name?.toLowerCase() === 'payos';
+  const isPayOS = isPayOSMethod(chosenMethod);
+  const isVNPay = isVNPayMethod(chosenMethod);
   const shipHome = order.isDelivery && order.receiverStreet;
   const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: null }), 'Đã thu tiền, đơn hoàn tất');
-  const payWithPayOS = async () => {
+  const payWithGateway = async (endpoint) => {
     if (gatewayLoading) return;
     setGatewayLoading(true);
     try {
-      const res = await api.post('/api/payment/payos/create', { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
@@ -139,7 +145,8 @@ export default function ChiTietDon() {
   };
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
-    if (isPayOS) return payWithPayOS();
+    if (isPayOS) return payWithGateway('/api/payment/payos/create');
+    if (isVNPay) return payWithGateway('/api/payment/create');
     if (!atCounter) return doPay();
     modal.confirm({ title: 'Khách tới quầy lấy đồ?', content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao, thu ${vnd(payAmount)}.`, okText: 'Thu tiền', cancelText: 'Hủy', onOk: doPay });
   };
@@ -265,7 +272,9 @@ export default function ChiTietDon() {
                     <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
                         ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
-                        : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
+                        : isVNPay
+                          ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
+                          : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
                     </Button>
                   </Flex>
                 )}
