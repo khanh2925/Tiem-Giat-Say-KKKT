@@ -84,6 +84,34 @@ const kindOf = (x) => x.assignmentType || x.kind;
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const nowHM = () => new Date().toTimeString().slice(0, 5);
 const daysLate = (d) => Math.round((new Date(TODAY) - new Date(d)) / 86400000);
+const MIN_GAP = 2;
+
+// Nếu đổi lịch lấy đồ khiến khoảng cách tới lịch giao < MIN_GAP (2 buổi), tính ra buổi giao sớm nhất hợp lệ
+function calcPushedReturn(order, pickupDate, pickupSessionId, sessions) {
+  if (!order?.returnDate || !order?.returnSessionId || !sessions?.length) return null;
+  const all = [...sessions].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const pPos = all.findIndex(s => s.id === pickupSessionId);
+  const rPos = all.findIndex(s => s.id === order.returnSessionId);
+  if (pPos < 0 || rPos < 0) return null;
+  const toDays = (d) => Math.round(new Date(d + 'T00:00:00Z').getTime() / 86400000);
+  const pIdx = toDays(pickupDate) * all.length + pPos;
+  const rIdx = toDays(order.returnDate) * all.length + rPos;
+  if (rIdx - pIdx >= MIN_GAP) return null;
+  const minIdx = pIdx + MIN_GAP;
+  const baseDay = dayjs(pickupDate).add(Math.floor(minIdx / all.length) - toDays(pickupDate), 'day');
+  const startPos = ((minIdx % all.length) + all.length) % all.length;
+  for (let offset = 0; offset < all.length * 7; offset++) {
+    const idx = (startPos + offset) % all.length;
+    const candidate = all[idx];
+    if (candidate.isActive) {
+      return {
+        date: baseDay.add(Math.floor((startPos + offset) / all.length), 'day').format('YYYY-MM-DD'),
+        session: candidate
+      };
+    }
+  }
+  return null;
+}
 
 function unassignedTrips(orders, tasks) {
   // Đơn đã có lượt (chưa thất bại) cho loại này thì không cần phân công nữa
@@ -131,7 +159,7 @@ function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
       </Flex>
 
       {view === 'needs' && <NeedsPanel needs={byKind(needList)} shippers={activeShippers} {...{ tasks, sessions, load }} />}
-      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions, load }} />}
+      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} allTasks={tasks} orders={orders} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} activeShippers={activeShippers} {...{ day, sessions, load }} />}
       {view === 'history' && <AssignmentHistory {...{ q, shippers, tasks }} />}
     </>
   );
@@ -260,17 +288,28 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
       message.success(summary);
     }
   }
-  // Có lượt đi khác lịch khách hẹn thì hỏi lại trước khi gửi
+  // Có lượt đi khác lịch khách hẹn (hoặc lượt lấy khiến lịch giao phải dời theo) thì hỏi lại trước khi gửi
   function assign() {
     if (sending) return;
-    const list = chosen.filter(moved);
+    const pushedOf = (n) => n.kind === 'PICKUP' ? calcPushedReturn(n.order, planOf(n).date, planOf(n).sessionId, sessions) : null;
+    const list = chosen.filter(n => moved(n) || !!pushedOf(n));
     if (!list.length) return send(false);
     modal.confirm({
       title: 'Lượt đi khác lịch khách hẹn',
-      width: 480,
-      content: <Flex vertical gap={4}>
-        {list.map(n => <div key={keyOf(n)}><b className="mono">{orderCode(n.order.id)}</b>: khách hẹn {slotText(wantOf(n).date, wantOf(n).name)} → đi {slotText(planOf(n).date, sesOf(planOf(n).sessionId)?.name)}</div>)}
-        <div style={{ marginTop: 8 }}>Đã xác nhận với khách chưa? Lịch hẹn của đơn sẽ đổi theo lượt đi.</div>
+      width: 520,
+      content: <Flex vertical gap={6}>
+        {list.map(n => {
+          const pushed = pushedOf(n);
+          return (
+            <div key={keyOf(n)}>
+              <b className="mono">{orderCode(n.order.id)}</b>: khách hẹn {slotText(wantOf(n).date, wantOf(n).name)} → đi {slotText(planOf(n).date, sesOf(planOf(n).sessionId)?.name)}
+              {pushed && <div style={{ color: '#d46b08', fontSize: 12.5 }}>
+                ↳ Không đủ {MIN_GAP} buổi giặt, hẹn giao tự dời sang <b>{slotText(pushed.date, shortSession(pushed.session.name))}</b>
+              </div>}
+            </div>
+          );
+        })}
+        <div style={{ marginTop: 8 }}>Đã xác nhận với khách chưa? Lịch hẹn của đơn sẽ cập nhật theo thực tế.</div>
       </Flex>,
       okText: 'Đã xác nhận, phân công',
       cancelText: 'Chưa',
@@ -336,9 +375,10 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 }
 
 // Lượt đã phân công trong ngày đang xem: hàng = shipper, cột = buổi
-function DispatchBoard({ tasks, day, shippers, sessions, load }) {
+function DispatchBoard({ tasks, allTasks, orders, day, shippers, activeShippers, sessions, load }) {
   const { message } = App.useApp();
   const [cancelingId, setCancelingId] = useState(null);
+  const [editingTask, setEditingTask] = useState(null);
   // Lượt của 1 shipper: chưa xong xếp trước, xong rồi xuống cuối
   const mineOf = (id) => tasks.filter(t => t.shipperId === id).sort((a, b) => (a.deliveryStatus === 'DELIVERED') - (b.deliveryStatus === 'DELIVERED'));
   const failed = tasks.filter(t => t.deliveryStatus === 'FAILED').length;
@@ -377,7 +417,7 @@ function DispatchBoard({ tasks, day, shippers, sessions, load }) {
         return (
           <Flex vertical gap={6}>
             {cell.length === 0 ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>Trống</Typography.Text>
-              : cell.map(t => <TaskCard key={t.id} t={t} onCancel={cancelTask} canceling={cancelingId === t.id} />)}
+              : cell.map(t => <TaskCard key={t.id} t={t} onEdit={setEditingTask} onCancel={cancelTask} canceling={cancelingId === t.id} />)}
           </Flex>
         );
       }
@@ -385,18 +425,187 @@ function DispatchBoard({ tasks, day, shippers, sessions, load }) {
   ];
 
   return (
-    <Card style={{ height: TRIPS, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
-      styles={{ body: { padding: 0, flex: 1, minHeight: 0, overflowY: 'auto' } }}
-      title={<Typography.Text strong>Lượt ngày {dayjs(day).format('DD/MM')}</Typography.Text>}
-      extra={failed > 0 && <Tag color="error">Lấy/giao hụt {failed}</Tag>}>
-      <Table rowKey="id" size="small" columns={columns} dataSource={shippers} pagination={false}
-        scroll={{ x: 200 + sessions.length * 240 }} locale={{ emptyText: 'Chưa có shipper nào.' }} />
-    </Card>
+    <>
+      <Card style={{ height: TRIPS, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        styles={{ body: { padding: 0, flex: 1, minHeight: 0, overflowY: 'auto' } }}
+        title={<Typography.Text strong>Lượt ngày {dayjs(day).format('DD/MM')}</Typography.Text>}
+        extra={failed > 0 && <Tag color="error">Lấy/giao hụt {failed}</Tag>}>
+        <Table rowKey="id" size="small" columns={columns} dataSource={shippers} pagination={false}
+          scroll={{ x: 200 + sessions.length * 240 }} locale={{ emptyText: 'Chưa có shipper nào.' }} />
+      </Card>
+      {editingTask && (
+        <EditAssignmentModal
+          task={editingTask}
+          order={orders.find(o => o.id === editingTask.orderId)}
+          allTasks={allTasks}
+          shippers={activeShippers}
+          sessions={sessions}
+          onClose={() => setEditingTask(null)}
+          onSaved={async () => { setEditingTask(null); await load(); }}
+        />
+      )}
+    </>
+  );
+}
+
+// Hộp thoại đổi lịch / đổi shipper cho lượt đã phân công (ASSIGNED)
+function EditAssignmentModal({ task, order, allTasks, shippers, sessions, onClose, onSaved }) {
+  const { message } = App.useApp();
+  const [saving, setSaving] = useState(false);
+  const [date, setDate] = useState(task.expectedDeliveryDate || TODAY);
+  const [sessionId, setSessionId] = useState(task.sessionId);
+  const [shipperId, setShipperId] = useState(task.shipperId);
+  const [confirmed, setConfirmed] = useState(false);
+
+  const allSorted = [...sessions].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const active = allSorted.filter(s => s.isActive);
+  const sesOf = (id) => active.find(s => s.id === id);
+  const ended = (d, id) => d === TODAY && sesOf(id) && hhmm(sesOf(id).endTime) <= nowHM();
+  const loadOf = (id) => allTasks.filter(t => t.shipperId === id && (t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING')).length;
+
+  const isPickup = task.assignmentType === 'PICKUP';
+  const scheduleChanged = date !== task.expectedDeliveryDate || sessionId !== task.sessionId;
+  const pushedReturn = isPickup ? calcPushedReturn(order, date, sessionId, sessions) : null;
+
+  const [returnDate, setReturnDate] = useState(null);
+  const [returnSessionId, setReturnSessionId] = useState(null);
+
+  useEffect(() => {
+    if (pushedReturn) {
+      setReturnDate(pushedReturn.date);
+      setReturnSessionId(pushedReturn.session.id);
+    } else {
+      setReturnDate(null);
+      setReturnSessionId(null);
+    }
+  }, [pushedReturn?.date, pushedReturn?.session?.id]);
+
+  const toDays = (d) => Math.round(new Date(d + 'T00:00:00Z').getTime() / 86400000);
+  const pickupIdx = allSorted.length && sessionId ? toDays(date) * allSorted.length + allSorted.findIndex(s => s.id === sessionId) : -1;
+  const isReturnSlotInvalid = (d, sid) => {
+    if (pickupIdx < 0 || !d) return false;
+    const pos = allSorted.findIndex(s => s.id === sid);
+    if (pos < 0) return true;
+    return toDays(d) * allSorted.length + pos - pickupIdx < MIN_GAP;
+  };
+  const maxReturnDay = pushedReturn && pushedReturn.date > dayjs(TODAY).add(3, 'day').format('YYYY-MM-DD')
+    ? dayjs(pushedReturn.date)
+    : dayjs(TODAY).add(3, 'day');
+
+  const handleReturnDateChange = (d) => {
+    if (!d) return;
+    const nextDate = d.format('YYYY-MM-DD');
+    setReturnDate(nextDate);
+    if (isReturnSlotInvalid(nextDate, returnSessionId)) {
+      const firstValid = active.find(s => !isReturnSlotInvalid(nextDate, s.id));
+      if (firstValid) setReturnSessionId(firstValid.id);
+    }
+  };
+
+  const needConfirm = scheduleChanged || !!pushedReturn;
+
+  const submit = async () => {
+    if (saving) return;
+    if (!date || !sessionId || !shipperId) {
+      message.error('Chọn đủ ngày, buổi và shipper');
+      return;
+    }
+    if (pushedReturn && (!returnDate || !returnSessionId || isReturnSlotInvalid(returnDate, returnSessionId))) {
+      message.error(`Chọn ngày và buổi giao mới cách buổi lấy ít nhất ${MIN_GAP} buổi`);
+      return;
+    }
+    if (needConfirm && !confirmed) {
+      message.warning('Hãy tích xác nhận đã gọi khách trước khi đổi lịch');
+      return;
+    }
+    setSaving(true);
+    try {
+      await api.put(`/api/delivery-assignments/${task.id}`, {
+        expectedDeliveryDate: date,
+        deliverySessionId: sessionId,
+        deliveryStaffId: shipperId,
+        confirmedWithCustomer: confirmed,
+        ...(pushedReturn ? { newReturnDate: returnDate, newReturnSessionId: returnSessionId } : {})
+      });
+      message.success(`Đã cập nhật lịch ${isPickup ? 'lấy đồ' : 'giao đồ'} đơn ${orderCode(task.orderId)}`);
+      onSaved();
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Modal open title={`Đổi lịch ${isPickup ? 'lấy đồ' : 'giao đồ'} · ${orderCode(task.orderId)}`}
+      okText="Lưu thay đổi" cancelText="Đóng" confirmLoading={saving}
+      okButtonProps={{ disabled: needConfirm && !confirmed }}
+      onCancel={onClose} onOk={submit} destroyOnHidden>
+      <Flex vertical gap={12}>
+        <Typography.Text type="secondary">
+          Khách: <b>{task.receiverName || task.customerName}</b> · {task.receiverAddress}
+        </Typography.Text>
+        <Flex gap={10}>
+          <div style={{ flex: 1 }}>
+            <div style={{ marginBottom: 4, fontSize: 13 }}>Ngày đi</div>
+            <DatePicker format="DD/MM/YYYY" allowClear={false} style={{ width: '100%' }}
+              value={dayjs(date)}
+              disabledDate={d => d.isBefore(dayjs(TODAY), 'day') || d.isAfter(dayjs(TODAY).add(3, 'day'), 'day')}
+              onChange={d => { if (d) setDate(d.format('YYYY-MM-DD')); }} />
+          </div>
+          <div style={{ flex: 1 }}>
+            <div style={{ marginBottom: 4, fontSize: 13 }}>Buổi đi</div>
+            <Select style={{ width: '100%' }} value={sessionId} onChange={setSessionId}
+              options={active.map(s => ({
+                value: s.id,
+                label: `${s.name} (${hhmm(s.startTime)}–${hhmm(s.endTime)})`,
+                disabled: ended(date, s.id)
+              }))} />
+          </div>
+        </Flex>
+        <div>
+          <div style={{ marginBottom: 4, fontSize: 13 }}>Shipper phụ trách</div>
+          <Select style={{ width: '100%' }} value={shipperId} onChange={setShipperId}
+            options={shippers.map(sp => ({ value: sp.id, label: `${sp.name} · đang có ${loadOf(sp.id)} lượt` }))} />
+        </div>
+        {pushedReturn && (
+          <div style={{ padding: '10px 12px', borderRadius: 8, background: '#fff7e6', border: '1px solid #ffd591', fontSize: 13 }}>
+            <div style={{ marginBottom: 8 }}>
+              Đổi lịch lấy sang <b>{slotText(date, shortSession(sesOf(sessionId)?.name))}</b> không đủ {MIN_GAP} buổi giặt trước hẹn giao cũ ({slotText(order.returnDate, shortSession(order.returnSessionName))}).
+              Đã gợi ý lịch giao sớm nhất, bạn có thể chọn lại theo ý khách:
+            </div>
+            <Flex gap={10}>
+              <div style={{ flex: 1 }}>
+                <div style={{ marginBottom: 4, fontSize: 12.5 }}>Ngày giao mới</div>
+                <DatePicker format="DD/MM/YYYY" allowClear={false} style={{ width: '100%' }}
+                  value={returnDate ? dayjs(returnDate) : dayjs(pushedReturn.date)}
+                  disabledDate={d => d.isBefore(dayjs(pushedReturn.date), 'day') || d.isAfter(maxReturnDay, 'day')}
+                  onChange={handleReturnDateChange} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ marginBottom: 4, fontSize: 12.5 }}>Buổi giao mới</div>
+                <Select style={{ width: '100%' }} value={returnSessionId} onChange={setReturnSessionId}
+                  options={active.map(s => ({
+                    value: s.id,
+                    label: `${s.name} (${hhmm(s.startTime)}–${hhmm(s.endTime)})`,
+                    disabled: isReturnSlotInvalid(returnDate || pushedReturn.date, s.id)
+                  }))} />
+              </div>
+            </Flex>
+          </div>
+        )}
+        {needConfirm && (
+          <Checkbox checked={confirmed} onChange={e => setConfirmed(e.target.checked)}>
+            Đã gọi xác nhận đổi lịch với khách (lịch trên đơn hàng sẽ cập nhật theo thực tế)
+          </Checkbox>
+        )}
+      </Flex>
+    </Modal>
   );
 }
 
 // 1 lượt đã phân công, gọn 2 dòng (viền trái theo loại, đỏ khi thất bại)
-function TaskCard({ t, onCancel, canceling }) {
+function TaskCard({ t, onEdit, onCancel, canceling }) {
   const { token } = theme.useToken();
   const failed = t.deliveryStatus === 'FAILED';
   const isReturn = t.assignmentType === 'RETURN';
@@ -419,20 +628,27 @@ function TaskCard({ t, onCancel, canceling }) {
           <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
         </div>
       )}
-      {t.deliveryStatus === 'ASSIGNED' && onCancel && (
-        <div style={{ marginTop: 6, textAlign: 'right' }}>
-          <Popconfirm
-            title={`Hủy phân công đơn ${orderCode(t.orderId)}?`}
-            description="Đơn sẽ quay lại danh sách chưa phân công để phân cho shipper khác."
-            okText="Hủy phân công"
-            cancelText="Đóng"
-            okButtonProps={{ danger: true }}
-            onConfirm={() => onCancel(t)}>
-            <Button size="small" danger type="text" loading={canceling} style={{ padding: '0 4px', height: 22, fontSize: 12 }}>
-              Hủy phân công
+      {t.deliveryStatus === 'ASSIGNED' && (onEdit || onCancel) && (
+        <Flex justify="flex-end" gap={4} style={{ marginTop: 6 }}>
+          {onEdit && (
+            <Button size="small" type="link" onClick={() => onEdit(t)} style={{ padding: '0 4px', height: 22, fontSize: 12 }}>
+              Đổi lịch
             </Button>
-          </Popconfirm>
-        </div>
+          )}
+          {onCancel && (
+            <Popconfirm
+              title={`Hủy phân công đơn ${orderCode(t.orderId)}?`}
+              description="Đơn sẽ quay lại danh sách chưa phân công để phân cho shipper khác."
+              okText="Hủy phân công"
+              cancelText="Đóng"
+              okButtonProps={{ danger: true }}
+              onConfirm={() => onCancel(t)}>
+              <Button size="small" danger type="text" loading={canceling} style={{ padding: '0 4px', height: 22, fontSize: 12 }}>
+                Hủy phân công
+              </Button>
+            </Popconfirm>
+          )}
+        </Flex>
       )}
     </div>
   );

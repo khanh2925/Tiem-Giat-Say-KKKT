@@ -7,6 +7,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CreateAssignmentRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliverConfirmRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PickupConfirmRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAssignmentResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.*;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
@@ -24,6 +25,7 @@ import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -255,28 +257,10 @@ public class DeliveryAssignmentService {
             }
         }
 
-        // Ngày hẹn: mặc định hôm nay, chỉ trong 4 ngày tới (hôm nay đến hôm nay + 3)
-        LocalDate today = LocalDate.now();
-        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : today;
-        if (day.isBefore(today)) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
-        if (day.isAfter(today.plusDays(3))) {
-            throw new IllegalArgumentException("Ngày phân công chỉ được trong 4 ngày tới (tối đa " + dayFmt(today.plusDays(3)) + ")");
-        }
-        DeliverySession session = activeSession(request.getDeliverySessionId());
-        // Buổi đã kết thúc trong hôm nay thì shipper không đi kịp
-        if (day.equals(today) && !session.getEndTime().isAfter(LocalTime.now())) {
-            throw new IllegalArgumentException("Buổi " + session.getName() + " hôm nay đã qua, chọn buổi hoặc ngày khác");
-        }
-        if (type.equals("PICKUP") && order.getReturnDate() != null) {
-            if (day.isAfter(order.getReturnDate())) {
-                throw new IllegalArgumentException("Ngày lấy đồ không được sau ngày hẹn giao (" + dayFmt(order.getReturnDate()) + ")");
-            }
-            if (day.equals(order.getReturnDate()) && order.getReturnSession() != null
-                    && !session.getStartTime().isBefore(order.getReturnSession().getStartTime())) {
-                throw new IllegalArgumentException("Buổi lấy đồ phải trước buổi hẹn giao (" + order.getReturnSession().getName() + ")");
-            }
-        }
-        reschedule(order, type.equals("PICKUP"), day, session, Boolean.TRUE.equals(request.getConfirmedWithCustomer()));
+        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : LocalDate.now();
+        DeliverySession session = validateDayAndSession(day, request.getDeliverySessionId());
+        applyScheduleAndReschedule(order, type.equals("PICKUP"), day, session,
+                Boolean.TRUE.equals(request.getConfirmedWithCustomer()), null, null);
 
         DeliveryAssignment a = new DeliveryAssignment();
         a.setOrder(order);
@@ -295,6 +279,45 @@ public class DeliveryAssignmentService {
         orderLog.log(order.getId(), "ASSIGN", "Phân công shipper" + shipperName(a) + (type.equals("PICKUP") ? " lấy đồ" : " giao đồ")
                 + " ngày " + dayFmt(day) + ", buổi " + a.getDeliverySession().getName(),
                 java.util.Map.of("type", type, "date", day.toString(), "session", a.getDeliverySession().getName()));
+        return mapToResponse(deliveryAssignmentRepository.save(a));
+    }
+
+    @Transactional
+    public DeliveryAssignmentResponse updateAssignment(Long id, UpdateAssignmentRequest request) {
+        DeliveryAssignment a = deliveryAssignmentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt phân công #" + id));
+        if (a.getDeliveryStatus() != DeliveryStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Chỉ đổi lịch được cho lượt chưa bắt đầu đi");
+        }
+        Order order = a.getOrder();
+        if (order == null) {
+            throw new IllegalArgumentException("Lượt này không gắn với đơn nào");
+        }
+        order = orderRepository.findByIdForUpdate(order.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đơn hàng"));
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn " + code(order) + " đã hoàn tất hoặc đã hủy, không đổi lịch được");
+        }
+
+        LocalDate day = request.getExpectedDeliveryDate();
+        DeliverySession session = validateDayAndSession(day, request.getDeliverySessionId());
+        Employee newShipper = activeShipper(request.getDeliveryStaffId());
+        Employee oldShipper = a.getDeliveryStaff();
+
+        applyScheduleAndReschedule(order, !isReturn(a), day, session,
+                Boolean.TRUE.equals(request.getConfirmedWithCustomer()),
+                request.getNewReturnDate(), request.getNewReturnSessionId());
+
+        a.setExpectedDeliveryDate(day);
+        a.setDeliverySession(session);
+        a.setDeliveryStaff(newShipper);
+
+        if (oldShipper == null || !Objects.equals(oldShipper.getId(), newShipper.getId())) {
+            orderLog.log(order.getId(), "ASSIGN",
+                    "Đổi shipper " + (isReturn(a) ? "giao đồ" : "lấy đồ") + " sang " + newShipper.getName()
+                            + " (ngày " + dayFmt(day) + ", buổi " + session.getName() + ")",
+                    java.util.Map.of("type", a.getAssignmentType(), "date", day.toString(), "session", session.getName()));
+        }
         return mapToResponse(deliveryAssignmentRepository.save(a));
     }
 
@@ -365,24 +388,168 @@ public class DeliveryAssignmentService {
         return e;
     }
 
+    private static final int MIN_GAP = 2;
+
+    private DeliverySession validateDayAndSession(LocalDate day, Long sessionId) {
+        LocalDate today = LocalDate.now();
+        if (day == null) throw new IllegalArgumentException("Chưa chọn ngày hẹn");
+        if (day.isBefore(today)) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        if (day.isAfter(today.plusDays(3))) {
+            throw new IllegalArgumentException("Ngày phân công chỉ được trong 4 ngày tới (tối đa " + dayFmt(today.plusDays(3)) + ")");
+        }
+        DeliverySession session = activeSession(sessionId);
+        if (day.equals(today) && !session.getEndTime().isAfter(LocalTime.now())) {
+            throw new IllegalArgumentException("Buổi " + session.getName() + " hôm nay đã qua, chọn buổi hoặc ngày khác");
+        }
+        return session;
+    }
+
     // Lượt đi khác lịch khách hẹn (đổi sớm hay muộn đều được) thì nhân viên phải xác nhận với khách trước.
-    // Xác nhận rồi thì cập nhật lịch hẹn của đơn để khách và chatbot thấy giờ mới, và ghi nhật ký
-    private void reschedule(Order order, boolean pickup, LocalDate day, DeliverySession session, boolean confirmed) {
+    // Với lượt PICKUP, nếu buổi lấy mới cách buổi hẹn giao ít hơn MIN_GAP (2 buổi) thì tự tính lại buổi giao sớm nhất hợp lệ.
+    // Luôn cập nhật lịch thực tế vào đơn hàng để khách, shipper và chatbot thấy đúng buổi.
+    private void applyScheduleAndReschedule(Order order, boolean pickup, LocalDate day, DeliverySession session,
+                                            boolean confirmed, LocalDate requestedReturnDate, Long requestedReturnSessionId) {
         LocalDate wantDay = pickup ? order.getPickupDate() : order.getReturnDate();
         DeliverySession wantSession = pickup ? order.getPickupSession() : order.getReturnSession();
-        if (wantDay == null || wantSession == null) return;   // khách chưa hẹn giờ: đi buổi nào cũng được
-        if (wantDay.equals(day) && wantSession.getId().equals(session.getId())) return;
+        boolean hadSchedule = wantDay != null && wantSession != null;
+        boolean scheduleChanged = hadSchedule && (!wantDay.equals(day) || !Objects.equals(wantSession.getId(), session.getId()));
 
-        String from = slot(wantSession, wantDay), to = slot(session, day);
-        if (!confirmed) {
+        LocalDate nextReturnDay = null;
+        DeliverySession nextReturnSession = null;
+        String oldReturnText = null;
+
+        if (pickup && order.getReturnDate() != null) {
+            List<DeliverySession> allSessions = deliverySessionRepository.findAll().stream()
+                    .sorted(Comparator.comparing(DeliverySession::getStartTime))
+                    .toList();
+            int pickupPos = indexOfSession(allSessions, session.getId());
+            int returnPos = order.getReturnSession() != null ? indexOfSession(allSessions, order.getReturnSession().getId()) : -1;
+
+            if (!allSessions.isEmpty() && pickupPos >= 0 && returnPos >= 0) {
+                long pickupIdx = day.toEpochDay() * allSessions.size() + pickupPos;
+                long returnIdx = order.getReturnDate().toEpochDay() * allSessions.size() + returnPos;
+
+                // Tính buổi giao sớm nhất hợp lệ (>= pickupIdx + MIN_GAP)
+                long minReturnIdx = pickupIdx + MIN_GAP;
+                LocalDate earliestDay = null;
+                DeliverySession earliestSession = null;
+                LocalDate baseDay = LocalDate.ofEpochDay(Math.floorDiv(minReturnIdx, allSessions.size()));
+                int startPos = (int) Math.floorMod(minReturnIdx, allSessions.size());
+                for (int offset = 0; offset < allSessions.size() * 7; offset++) {
+                    int idx = (startPos + offset) % allSessions.size();
+                    LocalDate d = baseDay.plusDays((startPos + offset) / allSessions.size());
+                    DeliverySession candidate = allSessions.get(idx);
+                    if (Boolean.TRUE.equals(candidate.getIsActive())) {
+                        earliestDay = d;
+                        earliestSession = candidate;
+                        break;
+                    }
+                }
+
+                if (requestedReturnDate != null && requestedReturnSessionId != null) {
+                    DeliverySession chosenReturn = activeSession(requestedReturnSessionId);
+                    int chosenPos = indexOfSession(allSessions, chosenReturn.getId());
+                    long chosenIdx = requestedReturnDate.toEpochDay() * allSessions.size() + chosenPos;
+                    if (chosenPos < 0 || chosenIdx - pickupIdx < MIN_GAP) {
+                        throw new IllegalArgumentException("Buổi giao mới phải cách buổi lấy đồ ít nhất " + MIN_GAP + " buổi");
+                    }
+                    LocalDate maxAllowed = LocalDate.now().plusDays(3);
+                    if (earliestDay != null && earliestDay.isAfter(maxAllowed)) maxAllowed = earliestDay;
+                    if (requestedReturnDate.isAfter(maxAllowed)) {
+                        throw new IllegalArgumentException("Ngày giao mới không được quá " + dayFmt(maxAllowed));
+                    }
+                    boolean returnChanged = !requestedReturnDate.equals(order.getReturnDate())
+                            || order.getReturnSession() == null
+                            || !Objects.equals(order.getReturnSession().getId(), chosenReturn.getId());
+                    if (returnChanged) {
+                        oldReturnText = slot(order.getReturnSession(), order.getReturnDate());
+                        if (!confirmed) {
+                            throw new IllegalArgumentException("Đơn " + code(order) + ": hãy xác nhận với khách trước khi dời hẹn giao sang "
+                                    + slot(chosenReturn, requestedReturnDate));
+                        }
+                        nextReturnDay = requestedReturnDate;
+                        nextReturnSession = chosenReturn;
+                    }
+                } else if (returnIdx - pickupIdx < MIN_GAP) {
+                    if (earliestDay == null) {
+                        throw new IllegalArgumentException("Không còn buổi giao nào đang hoạt động để dời lịch giao");
+                    }
+                    oldReturnText = slot(order.getReturnSession(), order.getReturnDate());
+                    if (!confirmed) {
+                        throw new IllegalArgumentException("Đơn " + code(order) + ": đổi lịch lấy sang " + slot(session, day)
+                                + " không đủ " + MIN_GAP + " buổi để giặt trước hẹn giao (" + oldReturnText
+                                + "). Hãy xác nhận với khách để dời hẹn giao sang " + slot(earliestSession, earliestDay));
+                    }
+                    nextReturnDay = earliestDay;
+                    nextReturnSession = earliestSession;
+                }
+            } else {
+                // Dự phòng khi không có danh sách đầy đủ các buổi
+                if (day.isAfter(order.getReturnDate())) {
+                    throw new IllegalArgumentException("Ngày lấy đồ không được sau ngày hẹn giao (" + dayFmt(order.getReturnDate()) + ")");
+                }
+                if (day.equals(order.getReturnDate()) && order.getReturnSession() != null
+                        && !session.getStartTime().isBefore(order.getReturnSession().getStartTime())) {
+                    throw new IllegalArgumentException("Buổi lấy đồ phải trước buổi hẹn giao (" + order.getReturnSession().getName() + ")");
+                }
+            }
+        }
+
+        if (scheduleChanged && !confirmed) {
+            String from = slot(wantSession, wantDay), to = slot(session, day);
             throw new IllegalArgumentException("Đơn " + code(order) + ": khách hẹn " + from + " nhưng lượt đi " + to
                     + ". Hãy xác nhận với khách trước khi phân công");
         }
-        if (pickup) { order.setPickupDate(day); order.setPickupSession(session); }
-        else { order.setReturnDate(day); order.setReturnSession(session); }
-        orderRepository.save(order);
-        orderLog.log(order.getId(), "RESCHEDULE", "Đổi lịch " + (pickup ? "lấy đồ" : "giao đồ") + " từ " + from + " sang " + to
-                + " (đã xác nhận với khách)", java.util.Map.of("from", from, "to", to));
+
+        boolean needSave = false;
+        if (pickup) {
+            if (!Objects.equals(order.getPickupDate(), day) || order.getPickupSession() == null
+                    || !Objects.equals(order.getPickupSession().getId(), session.getId())) {
+                order.setPickupDate(day);
+                order.setPickupSession(session);
+                needSave = true;
+            }
+            if (nextReturnDay != null && nextReturnSession != null) {
+                order.setReturnDate(nextReturnDay);
+                order.setReturnSession(nextReturnSession);
+                needSave = true;
+            }
+        } else {
+            if (!Objects.equals(order.getReturnDate(), day) || order.getReturnSession() == null
+                    || !Objects.equals(order.getReturnSession().getId(), session.getId())) {
+                order.setReturnDate(day);
+                order.setReturnSession(session);
+                needSave = true;
+            }
+        }
+
+        if (needSave) {
+            orderRepository.save(order);
+        }
+
+        if (scheduleChanged || nextReturnDay != null) {
+            String from = hadSchedule ? slot(wantSession, wantDay) : "chưa hẹn";
+            String to = slot(session, day);
+            String msg = "Đổi lịch " + (pickup ? "lấy đồ" : "giao đồ") + " từ " + from + " sang " + to + " (đã xác nhận với khách)";
+            java.util.Map<String, Object> meta = new java.util.HashMap<>();
+            meta.put("from", from);
+            meta.put("to", to);
+            if (nextReturnDay != null && nextReturnSession != null) {
+                String newReturnText = slot(nextReturnSession, nextReturnDay);
+                msg += "; lịch giao tự dời từ " + oldReturnText + " sang " + newReturnText + " (đủ " + MIN_GAP + " buổi giặt)";
+                meta.put("returnFrom", oldReturnText);
+                meta.put("returnTo", newReturnText);
+            }
+            orderLog.log(order.getId(), "RESCHEDULE", msg, meta);
+        }
+    }
+
+    private int indexOfSession(List<DeliverySession> sessions, Long id) {
+        if (id == null) return -1;
+        for (int i = 0; i < sessions.size(); i++) {
+            if (Objects.equals(sessions.get(i).getId(), id)) return i;
+        }
+        return -1;
     }
 
     private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");

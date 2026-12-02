@@ -10,6 +10,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.CreateAssignmentRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliverConfirmRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PickupConfirmRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliveryAssignmentResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAssignmentService;
@@ -67,6 +68,15 @@ public class DeliveryAssignmentController {
     @PostMapping
     public ResponseEntity<DeliveryAssignmentResponse> createAssignment(@Valid @RequestBody CreateAssignmentRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(deliveryAssignmentService.createAssignment(request));
+    }
+
+    /**
+     * Nhân viên quầy đổi lịch hoặc đổi shipper cho một lượt phân công chưa bắt đầu đi (ASSIGNED)
+     */
+    @PutMapping("/{id}")
+    public ResponseEntity<DeliveryAssignmentResponse> updateAssignment(@PathVariable Long id,
+                                                                       @Valid @RequestBody UpdateAssignmentRequest request) {
+        return ResponseEntity.ok(deliveryAssignmentService.updateAssignment(id, request));
     }
 
     /**
