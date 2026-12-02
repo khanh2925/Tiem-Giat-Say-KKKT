@@ -209,6 +209,22 @@ class SupportRequestServiceTest {
     }
 
     @Test
+    void findAll_khachChuaNhanThem_khongTuDongChuyenVePending() {
+        SupportRequest sr = buildSupportRequest(4L, "Đang xử lý từ dữ liệu mẫu", SupportStatus.PROCESSING);
+        sr.setCreatedAt(LocalDateTime.now().minusHours(2));
+        sr.setResponse("Tiệm đang kiểm tra lại");
+        sr.setCustomerReply(null);
+
+        when(supportRequestRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(sr));
+
+        List<SupportRequestResponse> result = supportRequestService.findAll(null);
+
+        assertEquals(1, result.size());
+        assertEquals(SupportStatus.PROCESSING.name(), result.get(0).getStatus());
+        verify(supportRequestRepository, never()).save(any());
+    }
+
+    @Test
     void reply_tinNhanRong_baoLoi() {
         SupportRequest sr = buildSupportRequest(1L, "Hỗ trợ gấp", SupportStatus.PENDING);
         when(supportRequestRepository.findById(1L)).thenReturn(Optional.of(sr));

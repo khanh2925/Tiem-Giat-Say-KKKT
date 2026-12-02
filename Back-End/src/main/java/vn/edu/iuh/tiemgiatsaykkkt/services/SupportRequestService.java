@@ -178,7 +178,7 @@ public class SupportRequestService {
         if (sr.getStatus() != SupportStatus.PROCESSING) {
             return false;
         }
-        LocalDateTime lastCustomerTime = latestTimestamp(sr.getCustomerReply(), sr.getCreatedAt(), sr.getCreatedAt());
+        LocalDateTime lastCustomerTime = latestTimestamp(sr.getCustomerReply(), sr.getCreatedAt(), null);
         LocalDateTime lastStaffTime = latestTimestamp(sr.getResponse(), sr.getCreatedAt(), null);
         if (lastCustomerTime != null
                 && (lastStaffTime == null || lastCustomerTime.isAfter(lastStaffTime))
