@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.Passwords;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 
@@ -38,6 +39,7 @@ public class AccountService {
         user.setPassword(request.getPassword());
         user.setName(request.getName().trim());
         user.setPhoneNumber(phoneNumber);
+        validateDateOfBirth(request.getDateOfBirth());
         user.setDateOfBirth(request.getDateOfBirth());
         user.setActive(true);
         // Không tự gắn đơn vãng lai cùng SĐT: ai cũng đăng ký được bằng SĐT người khác (chưa có OTP)
@@ -76,12 +78,31 @@ public class AccountService {
             checkPassword(request.getPassword());
             user.setPassword(request.getPassword());
         }
-        if (request.getName() != null && !request.getName().isBlank()) user.setName(request.getName().trim());
+        if (request.getName() != null) {
+            if (request.getName().isBlank()) {
+                throw new IllegalArgumentException("Họ tên không được để trống");
+            }
+            user.setName(request.getName().trim());
+        }
         if (request.getPhoneNumber() != null) {
             user.setPhoneNumber(validatePhoneNumber(request.getPhoneNumber(), id));
         }
-        if (request.getDateOfBirth() != null) user.setDateOfBirth(request.getDateOfBirth());
+        if (request.getDateOfBirth() != null) {
+            validateDateOfBirth(request.getDateOfBirth());
+            user.setDateOfBirth(request.getDateOfBirth());
+        }
         return toResponse(userRepository.save(user));
+    }
+
+    // T15: Ngày sinh không ở tương lai, năm >= 1900, tuổi >= 10
+    static void validateDateOfBirth(LocalDate dob) {
+        if (dob == null) return;
+        if (dob.isBefore(LocalDate.of(1900, 1, 1)) || dob.isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày sinh không hợp lệ");
+        }
+        if (dob.isAfter(LocalDate.now().minusYears(10))) {
+            throw new IllegalArgumentException("Tuổi phải từ 10 trở lên");
+        }
     }
 
     // Đăng nhập bằng email hoặc số điện thoại; mật khẩu so với mã BCrypt đã lưu

@@ -153,7 +153,7 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
           {item('roleId', 'Vai trò', <Select disabled={isSelf} options={ROLES.map(r => ({ value: r.id, label: ROLE_LABEL[r.name] }))} />)}
           {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}
           {item('workStatus', 'Tình trạng', <Select disabled={isSelf} options={optionsOf(WORK_STATUS)} />)}
-          {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />)}
+          {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" disabledDate={d => d && d > dayjs().endOf('day')} style={{ width: '100%' }} />)}
           <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input /></Form.Item></Col>
         </Row>
       </Form>

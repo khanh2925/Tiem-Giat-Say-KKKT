@@ -91,7 +91,8 @@ public class CustomerService {
         Address address = new Address();
         address.setCustomer(customer);
         address.setAddress(request.getAddress().trim());
-        address.setIsDefault(Boolean.TRUE.equals(request.getIsDefault()));
+        boolean isFirst = addressRepository.findByCustomerId(customerId).isEmpty();
+        address.setIsDefault(isFirst || Boolean.TRUE.equals(request.getIsDefault()));
         if (request.getDeliveryAreaId() == null)
             throw new IllegalArgumentException("Phường giao nhận là bắt buộc");
         DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
