@@ -42,12 +42,20 @@ public class PaymentMethodController {
     @PutMapping("/{id}")
     public ResponseEntity<PaymentMethodResponse> update(@PathVariable Long id,
                                                         @Valid @RequestBody PaymentMethodRequest request) {
-        if (service.findById(id) == null) {
+        PaymentMethod existing = service.findById(id);
+        if (existing == null) {
             return ResponseEntity.notFound().build();
         }
-        PaymentMethod method = toEntity(request);
-        method.setId(id);
-        return ResponseEntity.ok(toResponse(service.save(method)));
+        if (request.getName() != null) {
+            existing.setName(request.getName());
+        }
+        if (request.getDescription() != null) {
+            existing.setDescription(request.getDescription());
+        }
+        if (request.getIsActive() != null) {
+            existing.setIsActive(request.getIsActive());
+        }
+        return ResponseEntity.ok(toResponse(service.save(existing)));
     }
 
     // DELETE /api/payment-methods/1
