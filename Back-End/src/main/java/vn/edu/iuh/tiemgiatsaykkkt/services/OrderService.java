@@ -141,31 +141,22 @@ public class OrderService {
         if (request.getPickupDate() == null || request.getPickupSessionId() == null) {
             throw new IllegalArgumentException("Chọn ngày và buổi lấy đồ (hoặc buổi mang đồ tới tiệm)");
         }
-        // T7: Khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
-        List<OrderItemRequest> items = request.getItems();
-        List<CartDetail> cartDetailsToClear = null;
-        if (!Boolean.FALSE.equals(request.getFromCart())) {
-            Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
-            List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
-            if (cartDetails.isEmpty()) {
-                throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
-            }
-            if (items == null || items.isEmpty()) {
-                items = cartDetails.stream().map(cd -> {
-                    OrderItemRequest i = new OrderItemRequest();
-                    i.setServiceId(cd.getService().getId());
-                    i.setQuantity(cd.getQuantity());
-                    return i;
-                }).toList();
-            }
-            cartDetailsToClear = cartDetails;
+        // T7: Đơn online luôn khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
+        Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
+        List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
+        if (cartDetails.isEmpty()) {
+            throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
         }
-        Order order = buildOrder(request);
+        List<OrderItemRequest> items = cartDetails.stream().map(cd -> {
+            OrderItemRequest i = new OrderItemRequest();
+            i.setServiceId(cd.getService().getId());
+            i.setQuantity(cd.getQuantity());
+            return i;
+        }).toList();
+        Order order = buildOrder(request, true);
         order.setStatus(OrderStatus.PENDING);
         OrderResponse r = saveOrder(order, items);
-        if (cartDetailsToClear != null) {
-            cartDetailRepository.deleteAll(cartDetailsToClear);
-        }
+        cartDetailRepository.deleteAll(cartDetails);
         orderLog.log(r.getId(), "CREATED", "Khách đặt lịch online", Map.of("total", r.getTotalPrice()));
         return r;
     }
@@ -185,7 +176,7 @@ public class OrderService {
         request.setPickupDate(null);
         request.setPickupSessionId(null);
 
-        Order order = buildOrder(request);
+        Order order = buildOrder(request, false);
         order.setReceivingStaff(staff);
         order.setReceivedDate(LocalDateTime.now());
         order.setStatus(OrderStatus.PENDING_PAYMENT);
@@ -279,6 +270,28 @@ public class OrderService {
 
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
         QuantityRule.check(service, item.getQuantity());
+        // T13: Nếu đơn đã có dòng cùng serviceId thì cộng dồn số lượng vào dòng cũ (vẫn kiểm qua QuantityRule)
+        OrderDetail existing = orderDetailRepository.findByOrderId(orderId).stream()
+                .filter(d -> d.getService() != null && service.getId().equals(d.getService().getId()))
+                .findFirst()
+                .orElse(null);
+        if (existing != null) {
+            double mergedQty = Math.round((existing.getQuantity() + item.getQuantity()) * 10.0) / 10.0;
+            QuantityRule.check(service, mergedQty);
+            existing.setQuantity(mergedQty);
+            if (item.getItemCondition() != null && !item.getItemCondition().isBlank()) {
+                String oldCond = existing.getItemCondition();
+                existing.setItemCondition(oldCond == null || oldCond.isBlank()
+                        ? item.getItemCondition().trim()
+                        : oldCond.trim() + "; " + item.getItemCondition().trim());
+            }
+            orderDetailRepository.save(existing);
+            orderLog.log(order.getId(), "DETAIL",
+                    "Cộng thêm dịch vụ " + service.getName() + " (tổng " + num(mergedQty) + ", đã xác nhận với khách)",
+                    Map.of("service", service.getName(), "added", item.getQuantity(), "quantity", mergedQty));
+            return recalculate(order);
+        }
+
         OrderDetail detail = new OrderDetail();
         detail.setOrder(order);
         detail.setService(service);
@@ -494,7 +507,7 @@ public class OrderService {
     }
 
     // Chép thông tin chung từ request sang entity Order
-    private Order buildOrder(OrderRequest request) {
+    private Order buildOrder(OrderRequest request, boolean online) {
         Order order = new Order();
 
         if (request.getCustomerId() != null) {
@@ -519,10 +532,13 @@ public class OrderService {
         order.setIsDelivery(Boolean.TRUE.equals(request.getIsDelivery()));
         boolean atHome = order.getIsPickup() || order.getIsDelivery();
 
-        // T10: Nếu chọn từ sổ địa chỉ (addressId), server tự lấy đường và phường của địa chỉ đó (kiểm đúng của khách)
-        String street = request.getReceiverStreet();
-        Long areaId = request.getDeliveryAreaId();
-        if (atHome && request.getAddressId() != null) {
+        // T10: Đơn online có lấy/giao tận nhà bắt buộc chọn addressId trong sổ địa chỉ; chỉ đơn tại quầy mới nhận địa chỉ gõ tay
+        String street;
+        Long areaId;
+        if (atHome && online) {
+            if (request.getAddressId() == null) {
+                throw new IllegalArgumentException("Vui lòng chọn địa chỉ trong sổ địa chỉ");
+            }
             Address addr = addressRepository.findById(request.getAddressId())
                     .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy địa chỉ đã chọn"));
             if (order.getCustomer() != null && addr.getCustomer() != null
@@ -531,6 +547,19 @@ public class OrderService {
             }
             street = addr.getAddress();
             areaId = addr.getDeliveryArea() != null ? addr.getDeliveryArea().getId() : null;
+        } else {
+            street = request.getReceiverStreet();
+            areaId = request.getDeliveryAreaId();
+            if (atHome && request.getAddressId() != null) {
+                Address addr = addressRepository.findById(request.getAddressId())
+                        .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy địa chỉ đã chọn"));
+                if (order.getCustomer() != null && addr.getCustomer() != null
+                        && !addr.getCustomer().getId().equals(order.getCustomer().getId())) {
+                    throw new IllegalArgumentException("Địa chỉ không thuộc tài khoản của bạn");
+                }
+                street = addr.getAddress();
+                areaId = addr.getDeliveryArea() != null ? addr.getDeliveryArea().getId() : null;
+            }
         }
         if (atHome && (street == null || street.isBlank() || areaId == null)) {
             throw new IllegalArgumentException("Lấy hoặc giao tận nhà cần có địa chỉ và phường");

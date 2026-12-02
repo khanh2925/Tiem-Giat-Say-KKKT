@@ -12,6 +12,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
@@ -36,6 +37,7 @@ class PayOSServiceTest {
     @Mock private OrderRepository orderRepository;
     @Mock private PaymentRepository paymentRepository;
     @Mock private PaymentMethodRepository paymentMethodRepository;
+    @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @Mock private OrderLogService orderLog;
 
     private PayOSService service;
@@ -43,7 +45,7 @@ class PayOSServiceTest {
     @BeforeEach
     void setUp() {
         lenient().when(payOS.paymentRequests()).thenReturn(paymentRequests);
-        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
+        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, deliveryAssignmentRepository, orderLog);
         service = new PayOSService(
                 payOS,
                 support,
@@ -247,6 +249,75 @@ class PayOSServiceTest {
         when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
 
         assertEquals("https://pay.payos.vn/web/18", service.createPaymentUrl(18L, "/don-cua-toi"));
+    }
+
+    @Test
+    void counterPayosOnHomeDeliveryDropsDeliveryFeeAndCompletesOrder() {
+        Order order = sampleOrder(21L, OrderStatus.READY_FOR_PICKUP, 75_000.0);
+        order.setIsPickup(false);
+        order.setIsDelivery(true);
+        order.setShippingFee(15_000.0);
+        when(orderRepository.findById(21L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(21L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/21");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        String url = service.createPaymentUrl(21L, "/employee/don-hang/21", true);
+        assertEquals("https://pay.payos.vn/web/21", url);
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        assertEquals(60_000L, captor.getValue().getAmount());
+
+        long code = captor.getValue().getOrderCode();
+        PaymentLink paid = deliveryLink(code, PaymentLinkStatus.PAID);
+        paid.setId("payos-counter-21");
+        paid.setAmountPaid(60_000L);
+        when(paymentRequests.get(code)).thenReturn(paid);
+        PaymentMethod method = new PaymentMethod();
+        method.setName("PayOS");
+        when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(method));
+
+        var result = service.handleReturn(code, false);
+        assertTrue(result.success());
+        assertFalse(order.homeDelivery());
+        assertEquals(60_000.0, order.getTotalPrice());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        verify(deliveryAssignmentRepository).closeOpen(21L, "RETURN");
+    }
+
+    @Test
+    void t8_creatingSecondLinkCancelsPreviousOpenLink() {
+        Order order = sampleOrder(28L, OrderStatus.READY_FOR_PICKUP, 50_000.0);
+        when(orderRepository.findById(28L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(28L)).thenReturn(null);
+        CreatePaymentLinkResponse first = mockCheckout("https://pay.payos.vn/web/first");
+        CreatePaymentLinkResponse second = mockCheckout("https://pay.payos.vn/web/second");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class)))
+                .thenReturn(first, second);
+
+        service.createPaymentUrl(28L, "/don-cua-toi");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests, times(1)).create(captor.capture());
+        long firstCode = captor.getValue().getOrderCode();
+
+        String secondUrl = service.createPaymentUrl(28L, "/don-cua-toi");
+        assertEquals("https://pay.payos.vn/web/second", secondUrl);
+        verify(paymentRequests).cancel(firstCode);
+    }
+
+    @Test
+    void t9_deliveryCheckoutRejectsWhenPayOSDisabled() {
+        Order order = sampleOrder(29L, OrderStatus.DELIVERING, 40_000.0);
+        PaymentMethod disabled = new PaymentMethod();
+        disabled.setId(2L);
+        disabled.setName("PayOS");
+        disabled.setIsActive(false);
+        when(paymentMethodRepository.findById(2L)).thenReturn(Optional.of(disabled));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CREATE));
+        assertTrue(ex.getMessage().contains("tạm ngưng"));
+        verifyNoInteractions(paymentRequests);
     }
 
     @Test

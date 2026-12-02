@@ -147,8 +147,8 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
           {item('phoneNumber', 'Số điện thoại', <Input type="tel" />, [{ required: true, whitespace: true, message: 'Nhập số điện thoại' }])}
           {item('email', 'Email (dùng để đăng nhập)', <Input maxLength={255} placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
           {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [
-            { required: isNew, whitespace: isNew, message: 'Nhập mật khẩu' },
-            { validator: (_, v) => (!v || (v.trim().length > 0 && v.length >= 6) ? Promise.resolve() : Promise.reject(new Error('Mật khẩu cần ít nhất 6 ký tự và không toàn khoảng trắng'))) }
+            { required: isNew, message: 'Nhập mật khẩu' },
+            { validator: (_, v) => (!v ? Promise.resolve() : /\s/.test(v) ? Promise.reject(new Error('Mật khẩu không được chứa khoảng trắng')) : v.length >= 6 ? Promise.resolve() : Promise.reject(new Error('Mật khẩu cần ít nhất 6 ký tự'))) }
           ])}
           {item('roleId', 'Vai trò', <Select disabled={isSelf} options={ROLES.map(r => ({ value: r.id, label: ROLE_LABEL[r.name] }))} />)}
           {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}

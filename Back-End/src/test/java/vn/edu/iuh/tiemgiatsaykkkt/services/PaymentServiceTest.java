@@ -152,4 +152,34 @@ class PaymentServiceTest {
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
         verify(deliveryAssignmentRepository).closeOpen(14L, "RETURN");
     }
+
+    @Test
+    void pay_doiTenPhuongThucId1_vanThuTienMatDuoc() {
+        Order order = new Order();
+        order.setId(15L);
+        order.setStatus(OrderStatus.READY_FOR_PICKUP);
+        order.setTotalPrice(50000.0);
+
+        PaymentMethod renamedCash = new PaymentMethod();
+        renamedCash.setId(PaymentService.CASH_ID);
+        renamedCash.setName("Tiền mặt tại tiệm");
+        renamedCash.setIsActive(true);
+
+        when(orderRepository.findById(15L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(15L)).thenReturn(null);
+        when(paymentMethodRepository.findById(PaymentService.CASH_ID)).thenReturn(Optional.of(renamedCash));
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(inv -> {
+            Payment p = inv.getArgument(0);
+            p.setId(105L);
+            return p;
+        });
+
+        PaymentRequest request = new PaymentRequest();
+        request.setOrderId(15L);
+        request.setPaymentMethodId(PaymentService.CASH_ID);
+
+        PaymentResponse res = paymentService.pay(request);
+        assertEquals("Tiền mặt tại tiệm", res.getPaymentMethodName());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+    }
 }

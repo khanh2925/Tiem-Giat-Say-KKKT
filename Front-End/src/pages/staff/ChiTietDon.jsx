@@ -41,7 +41,7 @@ function nextStep(o, paid) {
         : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
     case 'DELIVERING': return { text: 'Shipper đang giao và sẽ xác nhận giao thành công sau khi đã thu đủ tiền.' };
     case 'SHIPPED': return paid ? { text: 'Đã giao và đã thu tiền.', label: 'Hoàn tất', to: 'COMPLETED' }
-      : { text: 'Đã giao nhưng chưa thu tiền. Khách chuyển khoản xong thì xác nhận ở khung Tiền, đơn tự hoàn tất.' };
+      : { text: 'Đã giao nhưng chưa thu tiền. Thu tiền mặt hoặc cho khách quét PayOS ở khung Tiền, đơn tự hoàn tất.' };
     case 'FAILED': return { text: 'Giao chưa được, hẹn khách buổi giao sau.', label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' };
     default: return null;
   }
@@ -127,21 +127,20 @@ export default function ChiTietDon() {
   };
 
   const shipHome = order.isDelivery && order.receiverStreet;
-  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED' || order.status === 'FAILED') && !payment;
-  // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
+  const canPay = ['READY_FOR_PICKUP', 'SHIPPED', 'FAILED'].includes(order.status) && !payment;
+  // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu (cả Tiền mặt và PayOS)
   const atCounter = shipHome && (order.status === 'READY_FOR_PICKUP' || order.status === 'FAILED');
-  // T21: Đơn hẹn giao tận nhà mà khách tới quầy lấy thì chỉ thu Tiền mặt tại quầy để trừ phí chiều giao và đóng lượt shipper
-  const payMethods = atCounter ? methods.filter(m => !isPayOSMethod(m) && !isVNPayMethod(m)) : methods;
+  const payMethods = methods;
   const chosenMethod = payMethods.find(m => m.id === pay.methodId);
   const isPayOS = isPayOSMethod(chosenMethod);
   const isVNPay = isVNPayMethod(chosenMethod);
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: null }), 'Đã thu tiền, đơn hoàn tất');
-  const payWithGateway = async (endpoint) => {
+  const payWithGateway = async (endpoint, counterDrop = false) => {
     if (gatewayLoading) return;
     setGatewayLoading(true);
     try {
-      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}`, atCounter: counterDrop });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
@@ -150,9 +149,31 @@ export default function ChiTietDon() {
   };
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
-    if (isPayOS) return payWithGateway('/api/payment/payos/create');
-    if (isVNPay) return payWithGateway('/api/payment/create');
-    if (!atCounter) return doPay();
+    if (isPayOS) {
+      if (atCounter) {
+        return modal.confirm({
+          title: 'Khách tới quầy lấy đồ?',
+          content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao và mở cổng PayOS thu ${vnd(payAmount)}.`,
+          okText: 'Mở PayOS', cancelText: 'Hủy',
+          onOk: () => payWithGateway('/api/payment/payos/create', true)
+        });
+      }
+      return modal.confirm({
+        title: 'Xác nhận thanh toán PayOS?',
+        content: `Mở cổng VietQR PayOS để thu ${vnd(order.totalPrice)}.`,
+        okText: 'Mở PayOS', cancelText: 'Hủy',
+        onOk: () => payWithGateway('/api/payment/payos/create', false)
+      });
+    }
+    if (isVNPay) return payWithGateway('/api/payment/create', false);
+    if (!atCounter) {
+      return modal.confirm({
+        title: 'Xác nhận thu tiền mặt?',
+        content: `Thu ${vnd(payAmount)} bằng Tiền mặt và hoàn tất đơn.`,
+        okText: 'Thu tiền', cancelText: 'Hủy',
+        onOk: doPay
+      });
+    }
     modal.confirm({ title: 'Khách tới quầy lấy đồ?', content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao, thu ${vnd(payAmount)}.`, okText: 'Thu tiền', cancelText: 'Hủy', onOk: doPay });
   };
 
@@ -280,7 +301,7 @@ export default function ChiTietDon() {
                       options={payMethods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
                     <Button type="primary" size="large" block className="btn-action" loading={busy || gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
-                        ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
+                        ? `${atCounter ? 'Khách tới quầy lấy: PayOS ' : 'Thanh toán qua cổng PayOS · '}${vnd(payAmount)}`
                         : isVNPay
                           ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
                           : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
@@ -302,8 +323,11 @@ export default function ChiTietDon() {
 // Hộp thêm dịch vụ vào đơn (chỉ sau khi đã gọi khách)
 function AddItemModal({ order, services, run, onClose }) {
   const [form] = Form.useForm();
+  // T13: Bỏ các dịch vụ đã có trong đơn để nhân viên không thêm trùng
+  const existingIds = new Set((order.items || []).map(i => i.serviceId));
+  const availableServices = services.filter(s => !existingIds.has(s.id));
   const serviceId = Form.useWatch('serviceId', form);
-  const svc = services.find(s => s.id === serviceId);
+  const svc = availableServices.find(s => s.id === serviceId);
   const u = svc?.unit === 'KG' ? 'KG' : 'ITEM';
   const { min, max } = QTY[u];
   const save = async (values) => {
@@ -315,7 +339,9 @@ function AddItemModal({ order, services, run, onClose }) {
       <Alert type="warning" showIcon style={{ marginBottom: 14 }} message={`Đã gọi xác nhận với khách ${order.customerPhone} chưa? Chỉ thêm khi khách đồng ý.`} />
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ quantity: 1 }}>
         <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ cần thêm' }]}>
-          <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…" options={services.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
+          <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…"
+            notFoundContent="Tất cả dịch vụ đều đã có trong đơn"
+            options={availableServices.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: 'number', min, max, message: u === 'KG' ? 'Từ 0,1 đến 100 kg' : 'Số nguyên từ 1 đến 100' }]} style={{ flex: 1 }}>

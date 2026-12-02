@@ -167,6 +167,32 @@ class AccountServiceTest {
         assertThrows(IllegalArgumentException.class, () -> accountService.updateProfile(1L, blankPass, true));
     }
 
+    @Test
+    void checkPasswordRejectsAnyWhitespace() {
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> AccountService.checkPassword("abc 123"));
+        assertEquals("Mật khẩu không được chứa khoảng trắng", ex.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> AccountService.checkPassword(" 123456"));
+        assertThrows(IllegalArgumentException.class, () -> AccountService.checkPassword("123456 "));
+    }
+
+    @Test
+    void updateProfileRejectsNewPasswordSameAsCurrent() {
+        Customer user = new Customer();
+        user.setId(5L);
+        user.setPassword("123456");
+        when(userRepository.findById(5L)).thenReturn(Optional.of(user));
+
+        ProfileUpdateRequest req = new ProfileUpdateRequest();
+        req.setOldPassword("123456");
+        req.setPassword("123456");
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> accountService.updateProfile(5L, req));
+        assertEquals("Mật khẩu mới phải khác mật khẩu hiện tại", ex.getMessage());
+        org.mockito.Mockito.verify(userRepository, org.mockito.Mockito.never()).save(any());
+    }
+
     private RegisterRequest validRequest() {
         RegisterRequest request = new RegisterRequest();
         request.setEmail("new@example.com");

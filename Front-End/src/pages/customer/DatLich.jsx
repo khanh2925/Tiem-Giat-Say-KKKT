@@ -52,8 +52,10 @@ function WayPicker({ label, value, onChange, home, self }) {
 // Màn Đặt lịch: chọn cách gửi đồ, cách nhận lại, địa chỉ, giờ hẹn rồi tạo đơn online từ giỏ
 export default function DatLich() {
   const { user } = useAuth();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const navigate = useNavigate();
+  const draftKey = `kkkt_datlich_draft_${user.id}`;
+  const [draftReady, setDraftReady] = useState(false);
   const [cart, setCart] = useState(null);
   const [addresses, setAddresses] = useState([]);
   const [areas, setAreas] = useState([]);
@@ -87,7 +89,7 @@ export default function DatLich() {
     return { day: 3, sessionId: null };
   };
 
-  // Tải giỏ, địa chỉ, khu vực, buổi, khuyến mãi; chọn sẵn địa chỉ mặc định và buổi gần nhất còn đặt được
+  // Tải giỏ, địa chỉ, khu vực, buổi, khuyến mãi; khôi phục lịch/lựa chọn nháp nếu khách vừa bấm "Thêm dịch vụ" quay lại
   useEffect(() => {
     Promise.all([
       api.get(`/api/carts/${user.id}`),
@@ -101,14 +103,40 @@ export default function DatLich() {
       setCart(c); setAddresses(a); setAreas(ar); setSessions(se); setAllSes(all); setPromos(p);
       const served = a.filter(x => ar.some(z => z.id === x.deliveryAreaId));
       const def = served.find(x => x.isDefault) || served[0];
-      setAddrId(def?.id ?? null);
-      if (!def) { setPickup(false); setDelivery(false); }   // chưa có địa chỉ phục vụ: mặc định tự mang tới, tự lấy
+      let draft = null;
+      try { draft = JSON.parse(sessionStorage.getItem(draftKey) || 'null'); } catch { /* bỏ qua */ }
+
+      const nextPickup = typeof draft?.pickup === 'boolean' ? draft.pickup : !!def;
+      const nextDelivery = typeof draft?.delivery === 'boolean' ? draft.delivery : !!def;
+      const nextAddr = served.find(x => x.id === draft?.addrId)?.id ?? def?.id ?? null;
+      setPickup(nextAddr ? nextPickup : false);
+      setDelivery(nextAddr ? nextDelivery : false);
+      setAddrId(nextAddr);
+      if (draft?.promoId && p.some(x => x.id === draft.promoId)) setPromoId(draft.promoId);
+      if (typeof draft?.note === 'string') setNote(draft.note);
+
       const today = se.find(x => !passed(x, 0));
-      const f = { day: today ? 0 : 1, sessionId: (today || se[0])?.id ?? null };
+      const defaultFrom = { day: today ? 0 : 1, sessionId: (today || se[0])?.id ?? null };
+      const df = draft?.from;
+      const dfSes = df && df.day >= 0 && df.day <= 3 ? se.find(x => x.id === df.sessionId) : null;
+      const f = dfSes && !passed(dfSes, df.day) ? { day: df.day, sessionId: df.sessionId } : defaultFrom;
       setFrom(f);
-      setBack(firstBack(f, se, all));
+
+      const db = draft?.back;
+      const dbSes = db && db.day >= 0 && db.day <= 3 ? se.find(x => x.id === db.sessionId) : null;
+      const bValid = dbSes && slot(db.day, db.sessionId, all) - slot(f.day, f.sessionId, all) >= MIN_GAP;
+      setBack(bValid ? { day: db.day, sessionId: db.sessionId } : firstBack(f, se, all));
+      setDraftReady(true);
     }).catch(e => setError(e.message));
   }, [user.id]);
+
+  // Lưu nháp lựa chọn trên màn Đặt lịch vào sessionStorage để không bị mất khi bấm "Thêm dịch vụ" rồi quay lại
+  useEffect(() => {
+    if (!draftReady || done) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify({ pickup, delivery, addrId, from, back, promoId, note }));
+    } catch { /* bỏ qua */ }
+  }, [draftReady, done, draftKey, pickup, delivery, addrId, from, back, promoId, note]);
 
   if (error) return <ErrorBox text={error} />;
   if (!cart) return <Loading />;
@@ -206,12 +234,32 @@ export default function DatLich() {
         note: note.trim() || null,
         items: items.map(l => ({ serviceId: l.serviceId, quantity: l.quantity }))
       });
+      try { sessionStorage.removeItem(draftKey); } catch { /* bỏ qua */ }
       setDone(order);
     } catch (e) {
       message.error(e.message);
       reloadDeliveryOptions();
     }
     setSaving(false);
+  }
+
+  // Hỏi xác nhận trước khi gửi đơn đặt lịch
+  function confirmSubmit() {
+    if (!canSubmit) return;
+    modal.confirm({
+      title: 'Xác nhận đặt lịch giặt sấy?',
+      content: (
+        <Flex vertical gap={4} style={{ marginTop: 8 }}>
+          <div><b>Gửi đồ:</b> {pickup ? 'Shipper tới lấy' : 'Tự mang tới'} · {fromText}</div>
+          <div><b>Nhận lại:</b> {delivery ? `Shipper giao về · ${backText}` : 'Tự tới tiệm lấy'}</div>
+          <div><b>Địa chỉ:</b> {placeText}</div>
+          <div><b>Tạm tính:</b> {vnd(grand)} ({items.length} dịch vụ)</div>
+        </Flex>
+      ),
+      okText: 'Xác nhận đặt',
+      cancelText: 'Kiểm tra lại',
+      onOk: submit
+    });
   }
 
   // Màn đặt thành công: trái là các bước tiếp theo kèm giờ hẹn, phải là món trong đơn + tiền
@@ -312,7 +360,7 @@ export default function DatLich() {
         {/* Tổng + nút đặt luôn nằm sát đáy khung */}
         <Flex vertical gap={10} style={{ marginTop: 'auto' }}>
           <TotalRow amount={grand} tentative />
-          <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
+          <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={confirmSubmit}>
             {saving ? 'Đang đặt lịch…' : blockReason || 'Xác nhận đặt lịch'}
           </Button>
           <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>Trả khi nhận đồ: tiền mặt, hoặc quét mã PayOS (tại quầy, của shipper, hoặc tự trả ở Đơn của tôi khi đồ đã xong).</Text>

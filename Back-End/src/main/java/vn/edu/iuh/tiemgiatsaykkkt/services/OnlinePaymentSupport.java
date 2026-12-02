@@ -9,6 +9,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
@@ -32,6 +33,7 @@ public class OnlinePaymentSupport {
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
     private final PaymentMethodRepository paymentMethodRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final OrderLogService orderLog;
 
     public record GatewayReturnResult(
@@ -55,13 +57,17 @@ public class OnlinePaymentSupport {
         return requirePayableOrder(orderId, defaultMethodId(gatewayName), gatewayName);
     }
 
-    public Order requirePayableOrder(Long orderId, Long fixedMethodId, String gatewayName) {
-        // T9: Kiểm tra phương thức thanh toán có đang bật không trước khi tạo link
+    public void requireGatewayActive(Long fixedMethodId, String gatewayName) {
         findGatewayMethod(fixedMethodId, gatewayName).ifPresent(m -> {
             if (!Boolean.TRUE.equals(m.getIsActive())) {
                 throw new IllegalArgumentException("Phương thức " + m.getName() + " đang tạm ngưng");
             }
         });
+    }
+
+    public Order requirePayableOrder(Long orderId, Long fixedMethodId, String gatewayName) {
+        // T9: Kiểm tra phương thức thanh toán có đang bật không trước khi tạo link
+        requireGatewayActive(fixedMethodId, gatewayName);
         if (orderId == null) {
             throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
         }
@@ -84,6 +90,34 @@ public class OnlinePaymentSupport {
             throw new IllegalArgumentException("Số tiền thanh toán phải lớn hơn 0");
         }
         return order;
+    }
+
+    // Đơn hẹn giao tận nhà nhưng khách tới quầy lấy và trả PayOS: đóng lượt shipper giao và trừ phí chiều giao (giống PaymentService)
+    public void dropHomeDeliveryForCounterPickup(Order order) {
+        if ((order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) && order.homeDelivery()) {
+            if (deliveryAssignmentRepository != null) {
+                orderLog.logClosedTrips(order.getId(),
+                        deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN"),
+                        "khách đã tới quầy nhận đồ");
+            }
+            double leg = order.dropLeg(false);
+            try {
+                String legText = String.format("%,.0f đ", leg).replace(',', '.');
+                orderLog.log(order.getId(), "FEE", "Khách tới quầy lấy đồ, bỏ phí chiều giao " + legText,
+                        Map.of("amount", leg));
+            } catch (RuntimeException ex) {
+                log.warn("Không ghi được nhật ký bỏ phí chiều giao cho đơn {}: {}", order.getId(), ex.getMessage());
+            }
+        }
+    }
+
+    public double previewCounterPayAmount(Order order) {
+        if ((order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) && order.homeDelivery()) {
+            int turns = (Boolean.TRUE.equals(order.getIsPickup()) ? 1 : 0) + 1;
+            double leg = order.getShippingFee() / turns;
+            return Math.max(0, order.getTotalPrice() - leg);
+        }
+        return order.getTotalPrice();
     }
 
     public Order findOrder(Long orderId) {

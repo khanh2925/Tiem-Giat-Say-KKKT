@@ -34,8 +34,9 @@ public class PayOSService {
     private final String cancelUrl;
     private final String frontendReturnUrl;
     private final Map<Long, PendingPayOS> pending = new ConcurrentHashMap<>();
+    private final Map<Long, Long> activeOrderLinks = new ConcurrentHashMap<>();
 
-    private record PendingPayOS(Long orderId, String returnPath) {
+    private record PendingPayOS(Long orderId, String returnPath, boolean atCounter) {
     }
 
     public enum DeliveryAction { CREATE, CHECK, CANCEL }
@@ -68,11 +69,28 @@ public class PayOSService {
 
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, String returnPath) {
+        return createPaymentUrl(orderId, returnPath, false);
+    }
+
+    @Transactional(readOnly = true)
+    public String createPaymentUrl(Long orderId, String returnPath, boolean atCounter) {
         requireConfiguration();
         Order order = support.requirePayableOrder(orderId, METHOD_NAME);
+        // T8: Nếu đơn đã có link PayOS đang mở thì huỷ link cũ trước khi tạo link mới (tránh 1 đơn nhiều link sống cùng lúc)
+        Long previousCode = activeOrderLinks.remove(orderId);
+        if (previousCode != null) {
+            pending.remove(previousCode);
+            try {
+                payOS.paymentRequests().cancel(previousCode);
+            } catch (Exception ignored) {
+                // Link cũ có thể đã hết hạn hoặc đã huỷ trước đó
+            }
+        }
         long code = nextCode(order);
-        CreatePaymentLinkResponse res = createLink(order, code);
-        pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath)));
+        long amount = Math.round(atCounter ? support.previewCounterPayAmount(order) : order.getTotalPrice());
+        CreatePaymentLinkResponse res = createLink(order, code, amount);
+        pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath), atCounter));
+        activeOrderLinks.put(orderId, code);
         return res.getCheckoutUrl();
     }
 
@@ -88,6 +106,8 @@ public class PayOSService {
             if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
                 throw new IllegalArgumentException("Số tiền đã thu không khớp với đơn hàng. Hãy báo quản lý kiểm tra.");
             }
+            // T9: Kiểm tra phương thức PayOS có đang bật không trước khi shipper tạo mã
+            support.requireGatewayActive(OnlinePaymentSupport.PAYOS_METHOD_ID, METHOD_NAME);
             requireConfiguration();
             if (order.getTotalPrice() == null || Math.round(order.getTotalPrice()) <= 0) {
                 throw new IllegalArgumentException("Số tiền thanh toán PayOS phải lớn hơn 0");
@@ -170,6 +190,10 @@ public class PayOSService {
     }
 
     private CreatePaymentLinkResponse createLink(Order order, long payOsOrderCode) {
+        return createLink(order, payOsOrderCode, Math.round(order.getTotalPrice()));
+    }
+
+    private CreatePaymentLinkResponse createLink(Order order, long payOsOrderCode, long amount) {
         String description = "Thanh toan don #" + order.getId();
         if (description.length() > 25) {
             description = description.substring(0, 25);
@@ -177,7 +201,7 @@ public class PayOSService {
 
         CreatePaymentLinkRequest req = CreatePaymentLinkRequest.builder()
                 .orderCode(payOsOrderCode)
-                .amount(Math.round(order.getTotalPrice()))
+                .amount(amount)
                 .description(description)
                 .returnUrl(returnUrl)
                 .cancelUrl(cancelUrl)
@@ -196,6 +220,9 @@ public class PayOSService {
         Long orderId = info != null
                 ? info.orderId()
                 : (payOsOrderCode != null && payOsOrderCode >= ORDER_CODE_SCALE ? payOsOrderCode / ORDER_CODE_SCALE : null);
+        if (orderId != null && payOsOrderCode != null) {
+            activeOrderLinks.remove(orderId, payOsOrderCode);
+        }
         String redirectBase = support.resolveRedirectBase(frontendReturnUrl, info != null ? info.returnPath() : null);
 
         if (info == null && orderId != null) {
@@ -227,8 +254,13 @@ public class PayOSService {
         if (order == null) {
             return GatewayReturnResult.fail(orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
-        if (link.getAmountPaid() != null && link.getAmountPaid() < Math.round(order.getTotalPrice())) {
+        boolean isCounterDrop = info != null && info.atCounter();
+        long expectedAmount = Math.round(isCounterDrop ? support.previewCounterPayAmount(order) : order.getTotalPrice());
+        if (link.getAmountPaid() != null && link.getAmountPaid() < expectedAmount) {
             return GatewayReturnResult.fail(orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
+        }
+        if (isCounterDrop) {
+            support.dropHomeDeliveryForCounterPickup(order);
         }
 
         if (!support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId)) {

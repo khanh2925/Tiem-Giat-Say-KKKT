@@ -135,11 +135,11 @@ function AddressCard({ customerId }) {
 
 // Đổi mật khẩu: gửi mật khẩu mới qua API cập nhật hồ sơ (ô mật khẩu có nút con mắt để hiện chữ)
 function PasswordCard({ userId }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
 
-  const change = async ({ current, next }) => {
+  const doChange = async ({ current, next }) => {
     if (saving) return;
     setSaving(true);
     try {
@@ -150,14 +150,28 @@ function PasswordCard({ userId }) {
     finally { setSaving(false); }
   };
 
+  const change = (values) => {
+    modal.confirm({
+      title: 'Xác nhận đổi mật khẩu?',
+      content: 'Sau khi đổi, lần đăng nhập tiếp theo bạn sẽ sử dụng mật khẩu mới.',
+      okText: 'Đổi mật khẩu',
+      cancelText: 'Hủy',
+      onOk: () => doChange(values)
+    });
+  };
+
   return (
     <Card className="kh-pane" title="Đổi mật khẩu">
       <Form form={form} layout="vertical" requiredMark={false} onFinish={change}>
         <Form.Item name="current" label="Mật khẩu hiện tại" rules={[{ required: true, whitespace: true, message: 'Nhập mật khẩu hiện tại.' }]}>
           <Input.Password placeholder="Mật khẩu đang dùng" autoComplete="current-password" />
         </Form.Item>
-        <Form.Item name="next" label="Mật khẩu mới" rules={[{ required: true, whitespace: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự và không toàn khoảng trắng.' }]}>
-          <Input.Password placeholder="Nhập ít nhất 6 ký tự" autoComplete="new-password" />
+        <Form.Item name="next" label="Mật khẩu mới" dependencies={['current']} rules={[
+          { required: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự.' },
+          { validator: (_, v) => (!v || !/\s/.test(v) ? Promise.resolve() : Promise.reject(new Error('Mật khẩu không được chứa khoảng trắng.'))) },
+          ({ getFieldValue }) => ({ validator: (_, v) => (!v || v !== getFieldValue('current') ? Promise.resolve() : Promise.reject(new Error('Mật khẩu mới phải khác mật khẩu hiện tại.'))) })
+        ]}>
+          <Input.Password placeholder="Ít nhất 6 ký tự, không dấu cách" autoComplete="new-password" />
         </Form.Item>
         <Form.Item name="again" label="Nhập lại mật khẩu mới" dependencies={['next']} rules={[
           { required: true, message: 'Nhập lại mật khẩu mới.' },

@@ -35,3 +35,10 @@
 .kd-svc .ant-radio-wrapper { margin: 0; padding: 10px 12px; border: 1px solid #E2E7EE; border-radius: 8px; }
 .kd-svc .ant-radio-wrapper-checked { border-color: var(--ant-color-primary, #1F6FEB); background: #EEF4FC; }
 .kd-svc .ant-radio-wrapper > span:last-child { flex: 1; }
+
+/* T26: Màn Tạo đơn ở màn hẹp (< 1200px): khung dịch vụ cao 50vh cuộn bên trong, tổng tiền + nút Tạo đơn dính đáy */
+@media (max-width: 1199px) {
+  .td-services { max-height: 50vh !important; height: 50vh !important; }
+  .td-order { max-height: none !important; height: auto !important; overflow: visible !important; }
+  .td-bar { position: sticky; bottom: 0; z-index: 10; box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12); }
+}

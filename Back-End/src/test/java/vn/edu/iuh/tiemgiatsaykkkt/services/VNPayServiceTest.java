@@ -14,6 +14,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
 import vn.edu.iuh.tiemgiatsaykkkt.payments.VNPayUtil;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
@@ -35,13 +36,14 @@ class VNPayServiceTest {
     @Mock private OrderRepository orderRepository;
     @Mock private PaymentRepository paymentRepository;
     @Mock private PaymentMethodRepository paymentMethodRepository;
+    @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @Mock private OrderLogService orderLog;
 
     private VNPayService vnPayService;
 
     @BeforeEach
     void setUp() {
-        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
+        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, deliveryAssignmentRepository, orderLog);
         vnPayService = new VNPayService(
                 support,
                 TMN, SECRET,

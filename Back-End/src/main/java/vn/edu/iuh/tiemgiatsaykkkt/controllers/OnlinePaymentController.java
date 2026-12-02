@@ -29,13 +29,17 @@ public class OnlinePaymentController {
     public record CreatePaymentRequest(
             @NotNull(message = "Mã đơn hàng là bắt buộc") Long orderId,
             String returnPath,
-            String method) {
+            String method,
+            Boolean atCounter) {
     }
 
     @PostMapping("/payos/create")
     public ResponseEntity<Map<String, String>> createPayOS(@Valid @RequestBody CreatePaymentRequest body) {
         checkOrderAccess(body.orderId());
-        return ResponseEntity.ok(Map.of("paymentUrl", payOSService.createPaymentUrl(body.orderId(), body.returnPath())));
+        // T32: Chỉ nhân viên quầy/quản lý mới được bật atCounter; khách gọi luôn coi là false
+        boolean atCounter = me.isStaff() && Boolean.TRUE.equals(body.atCounter());
+        return ResponseEntity.ok(Map.of("paymentUrl",
+                payOSService.createPaymentUrl(body.orderId(), body.returnPath(), atCounter)));
     }
 
     @PostMapping("/checkout")
@@ -44,7 +48,9 @@ public class OnlinePaymentController {
         if (body.method() != null && !body.method().isBlank() && !body.method().trim().toUpperCase().contains("PAYOS")) {
             throw new IllegalArgumentException("Chỉ hỗ trợ thanh toán trực tuyến qua PayOS");
         }
-        return ResponseEntity.ok(Map.of("paymentUrl", payOSService.createPaymentUrl(body.orderId(), body.returnPath())));
+        boolean atCounter = me.isStaff() && Boolean.TRUE.equals(body.atCounter());
+        return ResponseEntity.ok(Map.of("paymentUrl",
+                payOSService.createPaymentUrl(body.orderId(), body.returnPath(), atCounter)));
     }
 
     @GetMapping("/payos-return")

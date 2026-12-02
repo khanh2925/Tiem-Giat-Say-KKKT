@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.*;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
@@ -54,6 +55,28 @@ class OrderServiceThanhTest {
         return s;
     }
 
+    private void stubCartWithItem(Customer cus, vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc, double qty) {
+        Cart cart = new Cart();
+        cart.setId(5L);
+        cart.setCustomer(cus);
+        CartDetail cd = new CartDetail();
+        cd.setCart(cart);
+        cd.setService(svc);
+        cd.setQuantity(qty);
+        when(cartRepository.findWithLockByCustomerId(cus.getId())).thenReturn(Optional.of(cart));
+        when(cartDetailRepository.findByCartId(5L)).thenReturn(List.of(cd));
+    }
+
+    private vn.edu.iuh.tiemgiatsaykkkt.entities.Service sampleService() {
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        svc.setId(1L);
+        svc.setName("Giặt sấy");
+        svc.setPrice(15000.0);
+        svc.setUnit("KG");
+        svc.setIsActive(true);
+        return svc;
+    }
+
     @Test
     void t6_rejectsBlankGuestNameAndInvalidReceiverPhone() {
         Employee staff = new Employee();
@@ -73,10 +96,10 @@ class OrderServiceThanhTest {
         cus.setActive(true);
         when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
         when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
+        stubCartWithItem(cus, sampleService(), 2.0);
 
         OrderRequest badReceiverPhone = new OrderRequest();
         badReceiverPhone.setCustomerId(1L);
-        badReceiverPhone.setFromCart(false);
         badReceiverPhone.setCustomerName("   ");
         badReceiverPhone.setCustomerPhone("abc");
         badReceiverPhone.setIsPickup(false);
@@ -98,12 +121,8 @@ class OrderServiceThanhTest {
         when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
         when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
 
-        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
-        svc.setId(1L);
-        svc.setName("Giặt sấy");
-        svc.setPrice(15000.0);
-        svc.setUnit("KG");
-        svc.setIsActive(true);
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = sampleService();
+        stubCartWithItem(cus, svc, 2.0);
         when(serviceRepository.findById(1L)).thenReturn(Optional.of(svc));
         when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
             Order o = inv.getArgument(0);
@@ -114,21 +133,17 @@ class OrderServiceThanhTest {
 
         OrderRequest req = new OrderRequest();
         req.setCustomerId(1L);
-        req.setFromCart(false);
         req.setCustomerName("Fake Name");
         req.setCustomerPhone("abc");
         req.setIsPickup(false);
         req.setIsDelivery(false);
         req.setPickupDate(LocalDate.now().plusDays(1));
         req.setPickupSessionId(1L);
-        OrderItemRequest item = new OrderItemRequest();
-        item.setServiceId(1L);
-        item.setQuantity(2.0);
-        req.setItems(List.of(item));
 
         var res = orderService.createOnlineOrder(req);
         assertEquals("Nguyễn Văn An", res.getCustomerName());
         assertEquals("0901000001", res.getCustomerPhone());
+        verify(cartDetailRepository).deleteAll(anyList());
     }
 
     @Test
@@ -167,10 +182,10 @@ class OrderServiceThanhTest {
         cus.setActive(true);
         when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
         when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
+        stubCartWithItem(cus, sampleService(), 1.0);
 
         OrderRequest far = new OrderRequest();
         far.setCustomerId(1L);
-        far.setFromCart(false);
         far.setIsPickup(false);
         far.setIsDelivery(false);
         far.setPickupDate(LocalDate.now().plusDays(10));
@@ -210,5 +225,63 @@ class OrderServiceThanhTest {
         assertEquals(0.0, res.getShippingFee());
         assertEquals(1, res.getItems().size());
         assertEquals(3.0, res.getItems().get(0).getQuantity());
+    }
+
+    @Test
+    void t10_onlineHomeOrderRequiresAddressId() {
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("Nguyễn Văn An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+        stubCartWithItem(cus, sampleService(), 2.0);
+
+        OrderRequest req = new OrderRequest();
+        req.setCustomerId(1L);
+        req.setIsPickup(true);
+        req.setIsDelivery(false);
+        req.setPickupDate(LocalDate.now().plusDays(1));
+        req.setPickupSessionId(1L);
+        req.setReceiverStreet("123 Đường tự gõ");
+        req.setDeliveryAreaId(1L);
+        req.setAddressId(null);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> orderService.createOnlineOrder(req));
+        assertTrue(ex.getMessage().contains("sổ địa chỉ"));
+    }
+
+    @Test
+    void t13_addDetailMergesQuantityWhenServiceAlreadyInOrder() {
+        Order order = new Order();
+        order.setId(55L);
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        order.setShippingFee(0.0);
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = sampleService();
+        OrderDetail existing = new OrderDetail();
+        existing.setId(10L);
+        existing.setOrder(order);
+        existing.setService(svc);
+        existing.setQuantity(2.5);
+        existing.setUnitPrice(15000.0);
+
+        when(orderRepository.findById(55L)).thenReturn(Optional.of(order));
+        when(serviceRepository.findById(1L)).thenReturn(Optional.of(svc));
+        when(orderDetailRepository.findByOrderId(55L)).thenReturn(List.of(existing));
+        when(orderDetailRepository.save(any(OrderDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderImageRepository.findByOrderId(55L)).thenReturn(List.of());
+
+        OrderItemRequest req = new OrderItemRequest();
+        req.setServiceId(1L);
+        req.setQuantity(1.5);
+        req.setItemCondition("Có vết bẩn");
+
+        var res = orderService.addDetail(55L, req);
+        assertEquals(1, res.getItems().size());
+        assertEquals(4.0, existing.getQuantity());
+        assertEquals("Có vết bẩn", existing.getItemCondition());
+        verify(orderDetailRepository, times(1)).save(existing);
     }
 }
