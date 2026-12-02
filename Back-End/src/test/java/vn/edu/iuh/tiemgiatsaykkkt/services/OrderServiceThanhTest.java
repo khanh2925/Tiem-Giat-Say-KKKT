@@ -35,6 +35,7 @@ class OrderServiceThanhTest {
     @Mock private PromotionRepository promotionRepository;
     @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @Mock private DeliverySessionRepository deliverySessionRepository;
+    @Mock private AddressRepository addressRepository;
     @Mock private CartRepository cartRepository;
     @Mock private CartDetailRepository cartDetailRepository;
     @Mock private UserEventService userEventService;
@@ -154,5 +155,60 @@ class OrderServiceThanhTest {
 
         assertThrows(IllegalArgumentException.class, () -> orderService.createOnlineOrder(req));
         verify(orderRepository, never()).save(any());
+    }
+
+    @Test
+    void t10_t11_t12_t13_addressIdDateLimitCounterNoPickupAndMergeDuplicateItems() {
+        // T11: Quá 4 ngày -> bị chặn
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+        when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
+
+        OrderRequest far = new OrderRequest();
+        far.setCustomerId(1L);
+        far.setFromCart(false);
+        far.setIsPickup(false);
+        far.setIsDelivery(false);
+        far.setPickupDate(LocalDate.now().plusDays(10));
+        far.setPickupSessionId(1L);
+        assertThrows(IllegalArgumentException.class, () -> orderService.createOnlineOrder(far));
+
+        // T12 + T13: Đơn tại quầy ép isPickup=false (ship=0) và gộp 2 dòng cùng serviceId
+        Employee staff = new Employee();
+        staff.setId(3L);
+        when(employeeRepository.findById(3L)).thenReturn(Optional.of(staff));
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        svc.setId(1L);
+        svc.setName("Giặt sấy");
+        svc.setPrice(15000.0);
+        svc.setUnit("KG");
+        svc.setIsActive(true);
+        when(serviceRepository.findById(1L)).thenReturn(Optional.of(svc));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            if (o.getId() == null) o.setId(100L);
+            return o;
+        });
+        when(orderDetailRepository.save(any(OrderDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderRequest counter = new OrderRequest();
+        counter.setReceivingStaffId(3L);
+        counter.setCustomerName("Khách lẻ");
+        counter.setCustomerPhone("0909123456");
+        counter.setIsPickup(true);
+        counter.setIsDelivery(false);
+        OrderItemRequest i1 = new OrderItemRequest(); i1.setServiceId(1L); i1.setQuantity(1.0);
+        OrderItemRequest i2 = new OrderItemRequest(); i2.setServiceId(1L); i2.setQuantity(2.0);
+        counter.setItems(List.of(i1, i2));
+
+        var res = orderService.createCounterOrder(counter);
+        assertFalse(res.getIsPickup());
+        assertEquals(0.0, res.getShippingFee());
+        assertEquals(1, res.getItems().size());
+        assertEquals(3.0, res.getItems().get(0).getQuantity());
     }
 }

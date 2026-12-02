@@ -195,6 +195,7 @@ export default function DatLich() {
         returnDate: delivery ? dayAt(back.day).iso : null, returnSessionId: delivery ? back.sessionId : null,
         receiverName: user.name,
         receiverPhone: user.phoneNumber,
+        addressId: atHome ? addr?.id : null,
         receiverStreet: atHome ? addr?.address : null,
         deliveryAreaId: atHome ? addr?.deliveryAreaId : null,
         promotionId: promoId ?? null,
