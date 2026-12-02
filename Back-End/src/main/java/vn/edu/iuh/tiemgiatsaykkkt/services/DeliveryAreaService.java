@@ -38,14 +38,12 @@ public class DeliveryAreaService {
         if (repository.existsByNameIgnoreCase(cleanName)) {
             throw new IllegalArgumentException("Tên khu vực '" + cleanName + "' đã tồn tại");
         }
-        if (request.getFeePerTurn() < 0) {
-            throw new IllegalArgumentException("Phí giao nhận mỗi lượt không được âm");
-        }
+        validateFee(request.getFeePerTurn());
 
         DeliveryArea area = new DeliveryArea();
         area.setName(cleanName);
-        area.setFeePerTurn(request.getFeePerTurn());
-        area.setIsActive(Boolean.TRUE.equals(request.getIsActive()));
+        area.setFeePerTurn(Math.round(request.getFeePerTurn()));
+        area.setIsActive(request.getIsActive() == null || request.getIsActive());
         return toResponse(repository.save(area));
     }
 
@@ -63,17 +61,27 @@ public class DeliveryAreaService {
         if (repository.existsByNameIgnoreCaseAndIdNot(cleanName, id)) {
             throw new IllegalArgumentException("Tên khu vực '" + cleanName + "' đã được sử dụng bởi khu vực khác");
         }
-        if (request.getFeePerTurn() < 0) {
-            throw new IllegalArgumentException("Phí giao nhận mỗi lượt không được âm");
-        }
+        validateFee(request.getFeePerTurn());
 
         existing.setName(cleanName);
-        existing.setFeePerTurn(request.getFeePerTurn());
+        existing.setFeePerTurn(Math.round(request.getFeePerTurn()));
         if (request.getIsActive() != null) {
             existing.setIsActive(request.getIsActive());
         }
 
         return toResponse(repository.save(existing));
+    }
+
+    private void validateFee(Double fee) {
+        if (fee == null || Double.isNaN(fee) || Double.isInfinite(fee)) {
+            throw new IllegalArgumentException("Phí giao nhận mỗi lượt không được để trống");
+        }
+        if (fee < 0 || fee > 200_000) {
+            throw new IllegalArgumentException("Phí giao nhận mỗi lượt phải từ 0 đến 200.000 đ");
+        }
+        if (fee != Math.floor(fee)) {
+            throw new IllegalArgumentException("Phí giao nhận mỗi lượt phải là số nguyên đồng");
+        }
     }
 
     @Transactional
