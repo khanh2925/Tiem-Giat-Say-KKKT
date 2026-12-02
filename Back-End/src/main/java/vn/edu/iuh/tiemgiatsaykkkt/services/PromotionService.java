@@ -7,17 +7,20 @@ import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.PromotionRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.PromotionResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.PromotionRepository;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
 public class PromotionService {
 
     private final PromotionRepository repository;
+    private final OrderRepository orderRepository;
 
     public List<PromotionResponse> findAll() {
         return toResponseList(repository.findAll());
@@ -70,10 +73,18 @@ public class PromotionService {
 
         validateRequest(request, id);
 
+        int existingKg = existing.getKg() != null ? existing.getKg() : 0;
+        int requestedKg = request.getKg() != null ? request.getKg() : 0;
+        boolean discountOrKgChanged = !Objects.equals(existing.getDiscount(), request.getDiscount())
+                || existingKg != requestedKg;
+        if (discountOrKgChanged && orderRepository.existsByPromotionId(id)) {
+            throw new IllegalArgumentException("Khuyến mãi đã có đơn dùng, hãy tạo khuyến mãi mới");
+        }
+
         existing.setName(request.getName().trim());
         existing.setStartDate(request.getStartDate());
         existing.setEndDate(request.getEndDate());
-        existing.setKg(request.getKg() != null ? request.getKg() : 0);
+        existing.setKg(requestedKg);
         existing.setDiscount(request.getDiscount());
         if (request.getActive() != null) {
             existing.setActive(request.getActive());
