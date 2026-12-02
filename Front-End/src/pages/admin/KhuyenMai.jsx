@@ -27,7 +27,7 @@ export default function KhuyenMai() {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null);   // null = đóng; {} = thêm; khuyến mãi = sửa
 
-  const load = () => api.get('/api/promotions').then(setPromos).catch(e => message.error(e.message)).finally(() => setLoading(false));
+  const load = () => api.get('/api/promotions').then(setPromos).catch(e => { message.error(e.message); return false; }).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   // Lọc theo ô tìm và tab trạng thái
@@ -67,7 +67,7 @@ export default function KhuyenMai() {
 
       <Card title={<Tabs items={tabs} value={filter} onChange={setFilter} />} style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
         <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-          scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: 'Không có chương trình nào khớp.' }}
+          scroll={{ x: 'max-content', y: TABLE_Y_TABS }} locale={{ emptyText: 'Không có chương trình nào khớp.' }}
           onRow={(p) => ({ style: { opacity: ['off', 'exp'].includes(stateOf(p)) ? 0.6 : 1 } })} />
       </Card>
 
@@ -80,25 +80,29 @@ export default function KhuyenMai() {
 function PromoModal({ promo, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const isNew = !promo.id;
 
   const save = async ({ name, discount, kg, range, active }) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: name.trim(), discount, kg: Number(kg) || 0, startDate: range[0].format('YYYY-MM-DD'), endDate: range[1].format('YYYY-MM-DD'), active };
     try {
       await (isNew ? api.post('/api/promotions', body) : api.put(`/api/promotions/${promo.id}`, body));
       message.success(isNew ? 'Đã thêm khuyến mãi' : 'Đã lưu');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={isNew ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{
         name: promo.name, discount: promo.discount ?? 10, kg: promo.kg || null, active: promo.active ?? true,
         range: [dayjs(promo.startDate || TODAY), promo.endDate ? dayjs(promo.endDate) : null]
       }}>
         <Form.Item name="name" label="Tên chương trình" rules={[{ required: true, whitespace: true, message: 'Nhập tên chương trình' }]}>
-          <Input />
+          <Input maxLength={255} />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="discount" label="Giảm (%)" style={{ flex: 1 }} rules={[{ required: true, type: 'number', min: 1, max: 100, message: 'Mức giảm từ 1% đến 100%' }]}>

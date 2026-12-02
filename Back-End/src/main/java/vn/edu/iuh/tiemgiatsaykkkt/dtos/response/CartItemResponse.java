@@ -13,4 +13,5 @@ public class CartItemResponse {
     private double unitPrice;
     private double quantity;
     private double subtotal;
+    private Boolean isActive;
 }

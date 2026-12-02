@@ -35,7 +35,7 @@ export default function HoTro() {
   // Tải lại mỗi khi đổi bộ lọc trạng thái
   const load = () => api.get('/api/support-requests' + (status ? '?status=' + status : ''))
     .then(data => { setRequests(data); setError(''); })
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => {
     setLoading(true); load();
@@ -46,7 +46,7 @@ export default function HoTro() {
   // Tìm theo mã yêu cầu, mã đơn, tên khách
   const kw = keyword.trim().toLowerCase();
   const shown = requests.filter(r => !kw ||
-    [String(r.id), orderCode(r.orderId), r.customerName, r.title].some(t => t?.toLowerCase().includes(kw)));
+    [String(r.id), reqCode(r.id), orderCode(r.orderId), r.customerName, r.title].some(t => t?.toLowerCase().includes(kw)));
   const selected = shown.find(r => r.id === selectedId) || shown[0];
 
   const pick = (r) => { setSelectedId(r.id); setDraft(''); };
@@ -68,7 +68,7 @@ export default function HoTro() {
   const canResolve = draft.trim() || selected?.response;
   // Bong bóng tin nhắn: khách bên trái (nền xám), tiệm bên phải (nền xanh)
   const bubble = (us) => ({ maxWidth: '86%', padding: '10px 14px', borderRadius: 14, alignSelf: us ? 'flex-end' : 'flex-start',
-    background: us ? token.colorPrimary : token.colorFillQuaternary, color: us ? '#fff' : undefined, lineHeight: 1.5 });
+    background: us ? token.colorPrimary : token.colorFillQuaternary, color: us ? '#fff' : undefined, lineHeight: 1.5, whiteSpace: 'pre-line' });
 
   return (
     <div className="page">
@@ -127,7 +127,7 @@ export default function HoTro() {
             {/* Ô trả lời: chỉ hiện khi yêu cầu chưa xử lý xong */}
             {isOpen ? (
               <Flex vertical gap={10} style={{ flex: 'none' }}>
-                <Input.TextArea rows={3} value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
+                <Input.TextArea rows={3} maxLength={255} showCount value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
                   placeholder={selected.response ? 'Viết thêm phản hồi (sẽ thay phản hồi cũ)' : 'Nhập nội dung trả lời khách'} />
                 <Flex align="center" gap={10} wrap>
                   <Button type="primary" icon={<Icon name="send" size={16} />} disabled={!draft.trim()} onClick={() => respond('PROCESSING')}>Gửi phản hồi</Button>

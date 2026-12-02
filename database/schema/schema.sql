@@ -357,23 +357,6 @@ CREATE TABLE `user` (
   UNIQUE KEY `uk_user_phone` (`phone_number`)
 ) ENGINE=InnoDB AUTO_INCREMENT=8 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
-DROP TABLE IF EXISTS `user_event`;
-/*!40101 SET @saved_cs_client     = @@character_set_client */;
-/*!40101 SET character_set_client = utf8mb4 */;
-CREATE TABLE `user_event` (
-  `id` bigint(20) NOT NULL AUTO_INCREMENT,
-  `created_at` datetime(6) DEFAULT NULL,
-  `event_type` enum('ADD_TO_CART','ORDER','VIEW_SERVICE') DEFAULT NULL,
-  `session_id` varchar(255) DEFAULT NULL,
-  `customer_id` bigint(20) DEFAULT NULL,
-  `service_id` bigint(20) DEFAULT NULL,
-  PRIMARY KEY (`id`),
-  KEY `FKfw9wwooh8v2xkhuq40qa5ck3h` (`customer_id`),
-  KEY `FKang4nrtfklpcym711u61fcrdv` (`service_id`),
-  CONSTRAINT `FKang4nrtfklpcym711u61fcrdv` FOREIGN KEY (`service_id`) REFERENCES `service` (`id`),
-  CONSTRAINT `FKfw9wwooh8v2xkhuq40qa5ck3h` FOREIGN KEY (`customer_id`) REFERENCES `customer` (`id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-/*!40101 SET character_set_client = @saved_cs_client */;
 DROP TABLE IF EXISTS `vector_store`;
 /*!40101 SET @saved_cs_client     = @@character_set_client */;
 /*!40101 SET character_set_client = utf8mb4 */;

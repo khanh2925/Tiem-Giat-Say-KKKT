@@ -237,4 +237,48 @@ class CartServiceTest {
         itemReq.setQuantity(3.0);
         cartService.addItem(1L, itemReq);
     }
+
+    @Test
+    void getOrCreateExcludesInactiveServiceFromTotal() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service activeSvc = new Service();
+        activeSvc.setId(1L);
+        activeSvc.setName("Giặt sấy");
+        activeSvc.setUnit("KG");
+        activeSvc.setPrice(15000);
+        activeSvc.setIsActive(true);
+
+        Service inactiveSvc = new Service();
+        inactiveSvc.setId(2L);
+        inactiveSvc.setName("Giặt hấp");
+        inactiveSvc.setUnit("ITEM");
+        inactiveSvc.setPrice(80000);
+        inactiveSvc.setIsActive(false);
+
+        CartDetail d1 = new CartDetail();
+        d1.setId(1L);
+        d1.setCart(cart);
+        d1.setService(activeSvc);
+        d1.setQuantity(2.0);
+
+        CartDetail d2 = new CartDetail();
+        d2.setId(2L);
+        d2.setCart(cart);
+        d2.setService(inactiveSvc);
+        d2.setQuantity(1.0);
+
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(customer));
+        when(cartRepository.findByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(detailRepository.findByCartId(10L)).thenReturn(List.of(d1, d2));
+
+        CartResponse res = cartService.getOrCreate(1L);
+        assertEquals(30000.0, res.getTotal());
+        assertEquals(true, res.getItems().get(0).getIsActive());
+        assertEquals(false, res.getItems().get(1).getIsActive());
+    }
 }

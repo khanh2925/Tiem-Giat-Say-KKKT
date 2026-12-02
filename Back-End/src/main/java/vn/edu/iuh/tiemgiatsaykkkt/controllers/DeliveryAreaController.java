@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -36,13 +37,13 @@ public class DeliveryAreaController {
 
     // POST /api/delivery-areas  body: {"name":"Hạnh Thông","feePerTurn":10000,"isActive":true}
     @PostMapping
-    public ResponseEntity<DeliveryAreaResponse> create(@RequestBody DeliveryAreaRequest request) {
+    public ResponseEntity<DeliveryAreaResponse> create(@Valid @RequestBody DeliveryAreaRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.save(request));
     }
 
     // PUT /api/delivery-areas/1  body: {"name":"Hạnh Thông","feePerTurn":12000,"isActive":true}
     @PutMapping("/{id}")
-    public ResponseEntity<DeliveryAreaResponse> update(@PathVariable Long id, @RequestBody DeliveryAreaRequest request) {
+    public ResponseEntity<DeliveryAreaResponse> update(@PathVariable Long id, @Valid @RequestBody DeliveryAreaRequest request) {
         return ResponseEntity.of(Optional.ofNullable(service.update(id, request)));
     }
 

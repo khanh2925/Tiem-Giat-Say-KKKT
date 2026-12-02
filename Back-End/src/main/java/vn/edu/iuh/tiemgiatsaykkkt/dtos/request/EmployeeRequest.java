@@ -28,6 +28,7 @@ public class EmployeeRequest {
     private LocalDate dateOfBirth;
     private Boolean active;
     private LocalDate joinDate;
+    @Size(max = 255, message = "Địa chỉ không được vượt quá 255 ký tự")
     private String address;
     private WorkStatus workStatus;
     private WorkShift shift;

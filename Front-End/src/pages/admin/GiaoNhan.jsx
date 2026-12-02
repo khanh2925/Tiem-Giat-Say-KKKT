@@ -46,7 +46,7 @@ export default function GiaoNhan() {
       setTasks(t); setOrders(o); setAreas(a); setSessions(s);
       setShippers(e.filter(x => x.roleName === 'SHIPPER'));
       return { tasks: t, orders: o };
-    }).catch(err => message.error(err.message))
+    }).catch(err => { message.error(err.message); return false; })
       .finally(() => setLoading(false));
   }
   useEffect(() => { load(); }, []);
@@ -411,7 +411,7 @@ function ToggleButton({ on, title, description, onConfirm }) {
 // Khung bảng của tab Khu vực / Buổi giao
 const ListCard = ({ rows, columns, empty }) => (
   <Card style={{ height: FULL, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
-    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ y: TABLE_Y }}
+    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 'max-content', y: TABLE_Y }}
       locale={{ emptyText: empty }} onRow={(r) => ({ style: { opacity: r.isActive ? 1 : 0.55 } })} />
   </Card>
 );
@@ -440,21 +440,25 @@ function Areas({ areas, onEdit, toggle, remove }) {
 function AreaModal({ area, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
 
   const save = async ({ name, feePerTurn }) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: name.trim(), feePerTurn };
     try {
       if (area.id) await api.put('/api/delivery-areas/' + area.id, body);
       else await api.post('/api/delivery-areas', { ...body, isActive: true });
       onSaved(area.id ? 'Đã lưu ' + body.name : 'Đã thêm khu vực');
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={area.id ? 'Sửa khu vực' : 'Thêm khu vực'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={area.id ? 'Sửa khu vực' : 'Thêm khu vực'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ name: area.name, feePerTurn: area.feePerTurn }}>
         <Form.Item name="name" label="Tên khu vực" rules={[{ required: true, whitespace: true, message: 'Nhập tên khu vực' }]}>
-          <Input placeholder="VD Phường 5, Gò Vấp" />
+          <Input maxLength={255} placeholder="VD Phường 5, Gò Vấp" />
         </Form.Item>
         <Form.Item name="feePerTurn" label="Phí mỗi lượt" rules={[{ required: true, type: 'number', min: 0, message: 'Phí mỗi lượt không được âm' }]} extra="Tính cho mỗi chiều tận nhà (shipper lấy hoặc shipper giao). Đơn đã đặt giữ phí cũ." style={{ marginBottom: 0 }}>
           <MoneyInput />
@@ -485,21 +489,25 @@ function Slots({ sessions, tasks, onEdit, toggle }) {
 function SlotModal({ slot, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const toTime = (t) => (t ? dayjs(`2000-01-01T${hhmm(t)}`) : null);
   // Giờ không đổi thì gửi lại đúng giá trị cũ
   const keep = (v, old) => { const s = v ? v.format('HH:mm') : ''; return !s || s === hhmm(old) ? old : s; };
 
   const save = async ({ start, end }) => {
+    if (saving) return;
+    setSaving(true);
     try {
       await api.put('/api/delivery-sessions/' + slot.id, {
         startTime: keep(start, slot.startTime), endTime: keep(end, slot.endTime)
       });
       onSaved('Đã lưu buổi ' + slot.name);
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={'Sửa buổi ' + slot.name} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={'Sửa buổi ' + slot.name} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} initialValues={{ start: toTime(slot.startTime), end: toTime(slot.endTime) }}>
         <Flex gap={12}>
           <Form.Item name="start" label="Giờ bắt đầu" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>

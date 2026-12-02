@@ -93,4 +93,63 @@ class PaymentServiceTest {
         assertNull(res.getTransactionId());
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
     }
+    @Test
+    void pay_payosBiTuChoiTaiQuay() {
+        Order order = new Order();
+        order.setId(13L);
+        order.setStatus(OrderStatus.READY_FOR_PICKUP);
+        order.setTotalPrice(90000.0);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setId(4L);
+        method.setName("PayOS");
+        method.setIsActive(true);
+
+        when(orderRepository.findById(13L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(13L)).thenReturn(null);
+        when(paymentMethodRepository.findById(4L)).thenReturn(Optional.of(method));
+
+        PaymentRequest request = new PaymentRequest();
+        request.setOrderId(13L);
+        request.setPaymentMethodId(4L);
+        request.setTransactionId("   fake   ");
+
+        assertThrows(IllegalArgumentException.class, () -> paymentService.pay(request));
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void pay_donGiaoHutFailed_thanhCongVaDongLuotReturn() {
+        Order order = new Order();
+        order.setId(14L);
+        order.setStatus(OrderStatus.FAILED);
+        order.setIsDelivery(true);
+        order.setReceiverStreet("123 Lê Lợi");
+        order.setShippingFee(15000.0);
+        order.setTotalPrice(75000.0);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setId(1L);
+        method.setName("Tiền mặt");
+        method.setIsActive(true);
+
+        when(orderRepository.findById(14L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(14L)).thenReturn(null);
+        when(paymentMethodRepository.findById(1L)).thenReturn(Optional.of(method));
+        when(deliveryAssignmentRepository.closeOpen(14L, "RETURN")).thenReturn(java.util.List.of());
+        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
+            Payment p = invocation.getArgument(0);
+            p.setId(104L);
+            return p;
+        });
+
+        PaymentRequest request = new PaymentRequest();
+        request.setOrderId(14L);
+        request.setPaymentMethodId(1L);
+
+        PaymentResponse res = paymentService.pay(request);
+        assertEquals(60000.0, res.getAmount());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        verify(deliveryAssignmentRepository).closeOpen(14L, "RETURN");
+    }
 }
