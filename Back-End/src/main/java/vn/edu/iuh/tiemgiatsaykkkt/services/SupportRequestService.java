@@ -106,8 +106,14 @@ public class SupportRequestService {
         SupportStatus status = (request.getStatus() == null || request.getStatus().isBlank())
                 ? SupportStatus.PROCESSING : parseStatus(request.getStatus());
 
-        if (request.getResponse() != null) {
-            sr.setResponse(request.getResponse().trim());
+        if (request.getResponse() != null && !request.getResponse().isBlank()) {
+            String trimmed = request.getResponse().trim();
+            // Nếu khác nội dung hiện tại thì nối thêm dòng kèm giờ để giữ lịch sử hội thoại;
+            // nếu giống hệt (nhân viên chỉ bấm Đánh dấu đã xử lý / Đóng mà không nhập thêm) thì giữ nguyên
+            if (!trimmed.equals(sr.getResponse())) {
+                String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] " + trimmed;
+                sr.setResponse(sr.getResponse() == null || sr.getResponse().isBlank() ? line : sr.getResponse() + "\n" + line);
+            }
         }
         sr.setHandledBy(employee);
         sr.setStatus(status);
@@ -126,7 +132,7 @@ public class SupportRequestService {
         SupportRequest sr = repository.findById(id).orElse(null);
         if (sr == null) return null;
         if (text == null || text.isBlank()) throw new IllegalArgumentException("Nhập nội dung tin nhắn");
-        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm dd/MM")) + "] " + text.trim();
+        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] " + text.trim();
         sr.setCustomerReply(sr.getCustomerReply() == null ? line : sr.getCustomerReply() + "\n" + line);
         sr.setStatus(SupportStatus.PENDING);
         sr.setResolvedAt(null);

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Badge, Button, Card, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Statistic, Tag, Typography, theme } from 'antd';
+import { App, Avatar, Badge, Button, Card, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Select, Statistic, Tag, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
 import { PageHeader, SearchBox, ErrorBox, FULL_H } from '../../components/common/ui';
@@ -13,6 +13,7 @@ export default function DanhGia() {
   const { token } = theme.useToken();
   const [reviews, setReviews] = useState([]);
   const [keyword, setKeyword] = useState('');
+  const [serviceName, setServiceName] = useState(null);
   const [star, setStar] = useState(0);       // 0 = mọi số sao
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -25,30 +26,42 @@ export default function DanhGia() {
     .then(updated => { setReviews(reviews.map(x => (x.id === r.id ? updated : x))); message.success(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá'); })
     .catch(e => message.error(e.message));
 
-  // Thống kê chỉ tính đánh giá đang hiện (đúng như khách thấy)
-  const visible = reviews.filter(r => !r.hidden);
+  // Danh sách dịch vụ xuất hiện trong các đánh giá để lọc
+  const serviceOptions = [...new Set(reviews.flatMap(r => (r.serviceSummary ? r.serviceSummary.split(', ') : [])))]
+    .sort((a, b) => a.localeCompare(b, 'vi'))
+    .map(name => ({ value: name, label: name }));
+
+  // Phạm vi đánh giá theo dịch vụ đang chọn (không chọn = toàn bộ)
+  const scopedReviews = serviceName
+    ? reviews.filter(r => r.serviceSummary?.split(', ').includes(serviceName))
+    : reviews;
+
+  // Thống kê chỉ tính đánh giá đang hiện trong phạm vi dịch vụ đang chọn
+  const visible = scopedReviews.filter(r => !r.hidden);
   const avg = visible.length ? visible.reduce((s, r) => s + r.rating, 0) / visible.length : 0;
   const countOf = (n) => visible.filter(r => r.rating === n).length;
   const maxCount = Math.max(1, ...[1, 2, 3, 4, 5].map(countOf));
 
-  // Lọc theo số sao và từ khóa (tên khách, mã đơn, nội dung)
+  // Lọc tiếp theo số sao và từ khóa (tên khách, mã đơn, nội dung, dịch vụ)
   const kw = keyword.trim().toLowerCase();
-  const shown = reviews.filter(r => (!star || r.rating === star) &&
-    (!kw || [r.customerName, orderCode(r.orderId), r.comment].some(t => t?.toLowerCase().includes(kw))));
+  const shown = scopedReviews.filter(r => (!star || r.rating === star) &&
+    (!kw || [r.customerName, orderCode(r.orderId), r.comment, r.serviceSummary].some(t => t?.toLowerCase().includes(kw))));
 
   return (
     <div className="page">
       <PageHeader title="Đánh giá" onRefresh={load}>
-        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, nội dung" />
+        <Select allowClear showSearch placeholder="Tất cả dịch vụ" value={serviceName} onChange={v => setServiceName(v ?? null)}
+          options={serviceOptions} style={{ width: 220 }} />
+        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, dịch vụ, nội dung" />
       </PageHeader>
 
       <Flex gap={20} style={{ height: FULL }}>
         {/* Điểm trung bình + phân bố sao (bấm 1 dòng để lọc, bấm lại để bỏ lọc) */}
-        <Card title="Điểm trung bình" size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
+        <Card title={serviceName ? `Điểm trung bình · ${serviceName}` : 'Điểm trung bình'} size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
           styles={{ body: { flex: 1, overflowY: 'auto' } }}>
           <Statistic value={avg.toFixed(1)} suffix="/5" valueStyle={{ fontSize: 34, fontWeight: 700 }} />
-          <Rate disabled value={Math.round(avg)} style={{ fontSize: 18 }} />
-          <div><Typography.Text type="secondary">{visible.length} lượt đánh giá{reviews.length > visible.length ? ` · ${reviews.length - visible.length} đã ẩn` : ''}</Typography.Text></div>
+          <Rate disabled allowHalf value={Math.round(avg * 2) / 2} style={{ fontSize: 18 }} />
+          <div><Typography.Text type="secondary">{visible.length} lượt đánh giá{scopedReviews.length > visible.length ? ` · ${scopedReviews.length - visible.length} đã ẩn` : ''}</Typography.Text></div>
           <Divider style={{ margin: '14px 0 6px' }} />
           <Menu mode="inline" selectedKeys={[String(star)]} style={{ border: 0 }} onClick={({ key }) => setStar(Number(key) === star ? 0 : Number(key))}
             items={[{ key: '0', label: 'Mọi số sao' }, ...[5, 4, 3, 2, 1].map(n => ({
