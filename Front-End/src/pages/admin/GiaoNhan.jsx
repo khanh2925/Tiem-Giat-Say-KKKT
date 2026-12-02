@@ -230,6 +230,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 
   // Gửi các lượt đã tick cho shipper đang chọn
   async function send(confirmed) {
+    if (sending) return;
     setSending(true);
     const failed = [];
     for (const n of chosen) {
@@ -261,6 +262,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
   }
   // Có lượt đi khác lịch khách hẹn thì hỏi lại trước khi gửi
   function assign() {
+    if (sending) return;
     const list = chosen.filter(moved);
     if (!list.length) return send(false);
     modal.confirm({
