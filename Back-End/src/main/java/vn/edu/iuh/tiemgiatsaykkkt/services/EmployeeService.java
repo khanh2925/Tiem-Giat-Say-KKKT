@@ -15,6 +15,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -68,6 +69,7 @@ public class EmployeeService {
             AccountService.checkPassword(request.getPassword());
         if (request.getName() != null && request.getName().isBlank())
             throw new IllegalArgumentException("Họ tên không được để trống");
+        validateDates(request);
 
         // Tính trước trạng thái active và vai trò sau khi cập nhật để kiểm tra chặn tự khoá / khoá ADMIN cuối cùng
         boolean targetActive = Boolean.TRUE.equals(employee.getActive());
@@ -147,6 +149,14 @@ public class EmployeeService {
         validatePhoneNumber(request.getPhoneNumber(), null);
         if (request.getRoleId() == null)
             throw new IllegalArgumentException("Vui lòng chọn vai trò cho nhân viên");
+        validateDates(request);
+    }
+
+    private void validateDates(EmployeeRequest request) {
+        AccountService.validateDateOfBirth(request.getDateOfBirth());
+        if (request.getJoinDate() != null && request.getJoinDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày vào làm không được ở tương lai");
+        }
     }
 
     private Role role(Long roleId) {
