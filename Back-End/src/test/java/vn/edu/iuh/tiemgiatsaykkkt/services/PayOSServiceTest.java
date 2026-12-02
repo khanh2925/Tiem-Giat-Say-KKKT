@@ -290,9 +290,10 @@ class PayOSServiceTest {
         Order order = sampleOrder(28L, OrderStatus.READY_FOR_PICKUP, 50_000.0);
         when(orderRepository.findById(28L)).thenReturn(Optional.of(order));
         when(paymentRepository.findByOrderId(28L)).thenReturn(null);
+        CreatePaymentLinkResponse first = mockCheckout("https://pay.payos.vn/web/first");
+        CreatePaymentLinkResponse second = mockCheckout("https://pay.payos.vn/web/second");
         when(paymentRequests.create(any(CreatePaymentLinkRequest.class)))
-                .thenReturn(mockCheckout("https://pay.payos.vn/web/first"))
-                .thenReturn(mockCheckout("https://pay.payos.vn/web/second"));
+                .thenReturn(first, second);
 
         service.createPaymentUrl(28L, "/don-cua-toi");
         ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
@@ -302,6 +303,21 @@ class PayOSServiceTest {
         String secondUrl = service.createPaymentUrl(28L, "/don-cua-toi");
         assertEquals("https://pay.payos.vn/web/second", secondUrl);
         verify(paymentRequests).cancel(firstCode);
+    }
+
+    @Test
+    void t9_deliveryCheckoutRejectsWhenPayOSDisabled() {
+        Order order = sampleOrder(29L, OrderStatus.DELIVERING, 40_000.0);
+        PaymentMethod disabled = new PaymentMethod();
+        disabled.setId(2L);
+        disabled.setName("PayOS");
+        disabled.setIsActive(false);
+        when(paymentMethodRepository.findById(2L)).thenReturn(Optional.of(disabled));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CREATE));
+        assertTrue(ex.getMessage().contains("tạm ngưng"));
+        verifyNoInteractions(paymentRequests);
     }
 
     @Test

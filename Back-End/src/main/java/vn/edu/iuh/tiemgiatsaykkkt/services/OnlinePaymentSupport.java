@@ -57,13 +57,17 @@ public class OnlinePaymentSupport {
         return requirePayableOrder(orderId, defaultMethodId(gatewayName), gatewayName);
     }
 
-    public Order requirePayableOrder(Long orderId, Long fixedMethodId, String gatewayName) {
-        // T9: Kiểm tra phương thức thanh toán có đang bật không trước khi tạo link
+    public void requireGatewayActive(Long fixedMethodId, String gatewayName) {
         findGatewayMethod(fixedMethodId, gatewayName).ifPresent(m -> {
             if (!Boolean.TRUE.equals(m.getIsActive())) {
                 throw new IllegalArgumentException("Phương thức " + m.getName() + " đang tạm ngưng");
             }
         });
+    }
+
+    public Order requirePayableOrder(Long orderId, Long fixedMethodId, String gatewayName) {
+        // T9: Kiểm tra phương thức thanh toán có đang bật không trước khi tạo link
+        requireGatewayActive(fixedMethodId, gatewayName);
         if (orderId == null) {
             throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
         }

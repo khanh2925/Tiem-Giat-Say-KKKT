@@ -106,6 +106,8 @@ public class PayOSService {
             if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
                 throw new IllegalArgumentException("Số tiền đã thu không khớp với đơn hàng. Hãy báo quản lý kiểm tra.");
             }
+            // T9: Kiểm tra phương thức PayOS có đang bật không trước khi shipper tạo mã
+            support.requireGatewayActive(OnlinePaymentSupport.PAYOS_METHOD_ID, METHOD_NAME);
             requireConfiguration();
             if (order.getTotalPrice() == null || Math.round(order.getTotalPrice()) <= 0) {
                 throw new IllegalArgumentException("Số tiền thanh toán PayOS phải lớn hơn 0");

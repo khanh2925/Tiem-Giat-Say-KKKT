@@ -6,6 +6,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, QuickSelectChips, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { orderCode, vnd, date, dateTime } from '../../utils/format';
+import { isPayOSMethod } from '../../utils/payment';
 import './NhanVien.css';
 
 const TABS = [
@@ -41,6 +42,13 @@ export default function Shipper() {
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(null);   // hộp xác nhận: { task, kind: pickup|deliver|fail }
   const [busyIds, setBusyIds] = useState({});
+  const [payosEnabled, setPayosEnabled] = useState(true);
+
+  useEffect(() => {
+    api.get('/api/payment-methods')
+      .then((list) => setPayosEnabled(list.some((m) => m.isActive && isPayOSMethod(m))))
+      .catch(() => {});
+  }, []);
 
   // Tải việc đang có và lịch sử của shipper đang đăng nhập (staffId = id tài khoản)
   function load() {
@@ -176,7 +184,7 @@ export default function Shipper() {
       )}
 
       {confirm && (
-        <ConfirmModal key={confirm.task.id} {...confirm}
+        <ConfirmModal key={confirm.task.id} {...confirm} payosEnabled={payosEnabled}
           task={tasks.find((task) => task.id === confirm.task.id) ?? confirm.task}
           onClose={() => { setConfirm(null); load(); }} onSubmit={act} />
       )}
@@ -184,7 +192,7 @@ export default function Shipper() {
   );
 }
 
-function ConfirmModal({ task, kind, onClose, onSubmit }) {
+function ConfirmModal({ task, kind, payosEnabled, onClose, onSubmit }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
@@ -288,7 +296,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
             </Form.Item>
             {!paid && !payosPending && (
               <Form.Item name="paymentMethod" label="Phương thức thanh toán">
-                <Radio.Group options={DELIVERY_PAYMENT_METHODS}
+                <Radio.Group options={payosEnabled ? DELIVERY_PAYMENT_METHODS : DELIVERY_PAYMENT_METHODS.filter((m) => m.value !== 'PAYOS')}
                   disabled={working} onChange={() => form.setFieldValue('cashReceived', false)} />
               </Form.Item>
             )}
