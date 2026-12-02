@@ -39,13 +39,17 @@ public class ReviewService {
         return toResponseList(reviewRepository.findByCustomerIdOrderByCreatedAtDesc(customerId));
     }
 
-    // Đánh giá công khai theo dịch vụ: ẩn SĐT của khách
+    // Đánh giá công khai theo dịch vụ: ẩn SĐT, customerId và che tên khách
     @Transactional(readOnly = true)
     public List<ReviewResponse> findByService(Long serviceId) {
         // Trang công khai: bỏ đánh giá đã bị ẩn
         List<ReviewResponse> list = toResponseList(reviewRepository.findByServiceId(serviceId).stream()
                 .filter(r -> !Boolean.TRUE.equals(r.getHidden())).toList());
-        list.forEach(r -> r.setCustomerPhone(null));
+        list.forEach(r -> {
+            r.setCustomerPhone(null);
+            r.setCustomerId(null);
+            r.setCustomerName(OrderService.maskName(r.getCustomerName()));
+        });
         return list;
     }
 
