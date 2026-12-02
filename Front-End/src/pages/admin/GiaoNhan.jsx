@@ -457,7 +457,8 @@ function EditAssignmentModal({ task, order, allTasks, shippers, sessions, onClos
   const [shipperId, setShipperId] = useState(task.shipperId);
   const [confirmed, setConfirmed] = useState(false);
 
-  const active = sessions.filter(s => s.isActive).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const allSorted = [...sessions].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  const active = allSorted.filter(s => s.isActive);
   const sesOf = (id) => active.find(s => s.id === id);
   const ended = (d, id) => d === TODAY && sesOf(id) && hhmm(sesOf(id).endTime) <= nowHM();
   const loadOf = (id) => allTasks.filter(t => t.shipperId === id && (t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING')).length;
@@ -465,12 +466,52 @@ function EditAssignmentModal({ task, order, allTasks, shippers, sessions, onClos
   const isPickup = task.assignmentType === 'PICKUP';
   const scheduleChanged = date !== task.expectedDeliveryDate || sessionId !== task.sessionId;
   const pushedReturn = isPickup ? calcPushedReturn(order, date, sessionId, sessions) : null;
+
+  const [returnDate, setReturnDate] = useState(null);
+  const [returnSessionId, setReturnSessionId] = useState(null);
+
+  useEffect(() => {
+    if (pushedReturn) {
+      setReturnDate(pushedReturn.date);
+      setReturnSessionId(pushedReturn.session.id);
+    } else {
+      setReturnDate(null);
+      setReturnSessionId(null);
+    }
+  }, [pushedReturn?.date, pushedReturn?.session?.id]);
+
+  const toDays = (d) => Math.round(new Date(d + 'T00:00:00Z').getTime() / 86400000);
+  const pickupIdx = allSorted.length && sessionId ? toDays(date) * allSorted.length + allSorted.findIndex(s => s.id === sessionId) : -1;
+  const isReturnSlotInvalid = (d, sid) => {
+    if (pickupIdx < 0 || !d) return false;
+    const pos = allSorted.findIndex(s => s.id === sid);
+    if (pos < 0) return true;
+    return toDays(d) * allSorted.length + pos - pickupIdx < MIN_GAP;
+  };
+  const maxReturnDay = pushedReturn && pushedReturn.date > dayjs(TODAY).add(3, 'day').format('YYYY-MM-DD')
+    ? dayjs(pushedReturn.date)
+    : dayjs(TODAY).add(3, 'day');
+
+  const handleReturnDateChange = (d) => {
+    if (!d) return;
+    const nextDate = d.format('YYYY-MM-DD');
+    setReturnDate(nextDate);
+    if (isReturnSlotInvalid(nextDate, returnSessionId)) {
+      const firstValid = active.find(s => !isReturnSlotInvalid(nextDate, s.id));
+      if (firstValid) setReturnSessionId(firstValid.id);
+    }
+  };
+
   const needConfirm = scheduleChanged || !!pushedReturn;
 
   const submit = async () => {
     if (saving) return;
     if (!date || !sessionId || !shipperId) {
       message.error('Chọn đủ ngày, buổi và shipper');
+      return;
+    }
+    if (pushedReturn && (!returnDate || !returnSessionId || isReturnSlotInvalid(returnDate, returnSessionId))) {
+      message.error(`Chọn ngày và buổi giao mới cách buổi lấy ít nhất ${MIN_GAP} buổi`);
       return;
     }
     if (needConfirm && !confirmed) {
@@ -483,7 +524,8 @@ function EditAssignmentModal({ task, order, allTasks, shippers, sessions, onClos
         expectedDeliveryDate: date,
         deliverySessionId: sessionId,
         deliveryStaffId: shipperId,
-        confirmedWithCustomer: confirmed
+        confirmedWithCustomer: confirmed,
+        ...(pushedReturn ? { newReturnDate: returnDate, newReturnSessionId: returnSessionId } : {})
       });
       message.success(`Đã cập nhật lịch ${isPickup ? 'lấy đồ' : 'giao đồ'} đơn ${orderCode(task.orderId)}`);
       onSaved();
@@ -527,9 +569,29 @@ function EditAssignmentModal({ task, order, allTasks, shippers, sessions, onClos
             options={shippers.map(sp => ({ value: sp.id, label: `${sp.name} · đang có ${loadOf(sp.id)} lượt` }))} />
         </div>
         {pushedReturn && (
-          <div style={{ padding: '8px 10px', borderRadius: 8, background: '#fff7e6', border: '1px solid #ffd591', fontSize: 13 }}>
-            Đổi lịch lấy sang <b>{slotText(date, shortSession(sesOf(sessionId)?.name))}</b> không đủ {MIN_GAP} buổi giặt trước hẹn giao hiện tại ({slotText(order.returnDate, shortSession(order.returnSessionName))}).
-            Lịch hẹn giao của đơn sẽ tự động dời sang <b>{slotText(pushedReturn.date, shortSession(pushedReturn.session.name))}</b>.
+          <div style={{ padding: '10px 12px', borderRadius: 8, background: '#fff7e6', border: '1px solid #ffd591', fontSize: 13 }}>
+            <div style={{ marginBottom: 8 }}>
+              Đổi lịch lấy sang <b>{slotText(date, shortSession(sesOf(sessionId)?.name))}</b> không đủ {MIN_GAP} buổi giặt trước hẹn giao cũ ({slotText(order.returnDate, shortSession(order.returnSessionName))}).
+              Đã gợi ý lịch giao sớm nhất, bạn có thể chọn lại theo ý khách:
+            </div>
+            <Flex gap={10}>
+              <div style={{ flex: 1 }}>
+                <div style={{ marginBottom: 4, fontSize: 12.5 }}>Ngày giao mới</div>
+                <DatePicker format="DD/MM/YYYY" allowClear={false} style={{ width: '100%' }}
+                  value={returnDate ? dayjs(returnDate) : dayjs(pushedReturn.date)}
+                  disabledDate={d => d.isBefore(dayjs(pushedReturn.date), 'day') || d.isAfter(maxReturnDay, 'day')}
+                  onChange={handleReturnDateChange} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ marginBottom: 4, fontSize: 12.5 }}>Buổi giao mới</div>
+                <Select style={{ width: '100%' }} value={returnSessionId} onChange={setReturnSessionId}
+                  options={active.map(s => ({
+                    value: s.id,
+                    label: `${s.name} (${hhmm(s.startTime)}–${hhmm(s.endTime)})`,
+                    disabled: isReturnSlotInvalid(returnDate || pushedReturn.date, s.id)
+                  }))} />
+              </div>
+            </Flex>
           </div>
         )}
         {needConfirm && (

@@ -21,5 +21,9 @@ public class UpdateAssignmentRequest {
     @NotNull(message = "Chưa chọn ngày hẹn")
     private LocalDate expectedDeliveryDate;
 
+    private LocalDate newReturnDate;
+    @Positive(message = "ID buổi giao mới phải lớn hơn 0")
+    private Long newReturnSessionId;
+
     private Boolean confirmedWithCustomer;
 }
