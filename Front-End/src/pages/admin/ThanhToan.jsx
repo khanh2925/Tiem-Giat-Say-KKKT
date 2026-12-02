@@ -22,7 +22,7 @@ export default function ThanhToan() {
 
   const remove = (m) => api.del(`/api/payment-methods/${m.id}`)
     .then(() => { message.success('Đã xóa ' + m.name); load(); })
-    .catch(() => message.error('Không xóa được vì đã có thanh toán dùng phương thức này. Hãy tạm ngưng.'));
+    .catch(e => message.error(e.message));
 
   const columns = [
     { title: 'Tên', dataIndex: 'name', width: 220, render: (n) => <Typography.Text strong>{n}</Typography.Text> },
