@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.exceptions;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -88,5 +89,12 @@ class GlobalExceptionHandlerTest {
         ResponseEntity<Map<String, String>> res = handler.conflict(ex);
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertEquals("Nội dung hoặc ảnh quá dài", res.getBody().get("message"));
+    }
+
+    @Test
+    void mapsCannotAcquireLockToConflict() {
+        ResponseEntity<Map<String, String>> res = handler.lockConflict();
+        assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
+        assertEquals("Đơn đang được xử lý, tải lại trang", res.getBody().get("message"));
     }
 }
