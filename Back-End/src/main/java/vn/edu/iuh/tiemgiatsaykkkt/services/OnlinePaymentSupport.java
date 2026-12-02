@@ -15,15 +15,19 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.Optional;
 
 /**
- * Logic dùng chung cho cổng thanh toán trực tuyến PayOS:
- * kiểm tra đơn đủ điều kiện, ghi nhận thanh toán + hoàn tất đơn, và chống open redirect.
+ * Logic dùng chung cho các cổng thanh toán trực tuyến (PayOS, VNPay):
+ * kiểm tra phương thức đang bật, kiểm tra đơn đủ điều kiện, chống trùng thanh toán, và chống open redirect.
  */
 @Slf4j
 @Component
 @RequiredArgsConstructor
 public class OnlinePaymentSupport {
+
+    public static final Long PAYOS_METHOD_ID = 2L;
+    public static final Long VNPAY_METHOD_ID = 3L;
 
     private final OrderRepository orderRepository;
     private final PaymentRepository paymentRepository;
@@ -48,6 +52,16 @@ public class OnlinePaymentSupport {
     }
 
     public Order requirePayableOrder(Long orderId, String gatewayName) {
+        return requirePayableOrder(orderId, defaultMethodId(gatewayName), gatewayName);
+    }
+
+    public Order requirePayableOrder(Long orderId, Long fixedMethodId, String gatewayName) {
+        // T9: Kiểm tra phương thức thanh toán có đang bật không trước khi tạo link
+        findGatewayMethod(fixedMethodId, gatewayName).ifPresent(m -> {
+            if (!Boolean.TRUE.equals(m.getIsActive())) {
+                throw new IllegalArgumentException("Phương thức " + m.getName() + " đang tạm ngưng");
+            }
+        });
         if (orderId == null) {
             throw new IllegalArgumentException("Mã đơn hàng là bắt buộc");
         }
@@ -59,9 +73,11 @@ public class OnlinePaymentSupport {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
+        // T18: Cho phép cả đơn FAILED (giao hụt, đồ đã giặt xong) thanh toán online
         if (order.getStatus() != OrderStatus.READY_FOR_PICKUP
                 && order.getStatus() != OrderStatus.DELIVERING
-                && order.getStatus() != OrderStatus.SHIPPED) {
+                && order.getStatus() != OrderStatus.SHIPPED
+                && order.getStatus() != OrderStatus.FAILED) {
             throw new IllegalArgumentException("Chỉ thanh toán " + gatewayName + " khi đơn đã giặt xong hoặc đã giao");
         }
         if (order.getTotalPrice() == null || order.getTotalPrice() <= 0) {
@@ -78,22 +94,37 @@ public class OnlinePaymentSupport {
         return orderRepository.findByDeliveryPayosCodeForUpdate(orderId, code).orElse(null);
     }
 
-    public void recordSuccessfulPayment(Order order, String methodName, String methodDescription, String transactionId) {
-        if (paymentRepository.findByOrderId(order.getId()) != null) {
-            return;
+    // T8: Trả về false nếu đơn đã thanh toán trước đó (đồng thời ghi log cảnh báo để tiệm hoàn tiền)
+    public boolean recordSuccessfulPayment(Order order, String methodName, String methodDescription, String transactionId) {
+        Payment existing = paymentRepository.findByOrderId(order.getId());
+        if (existing != null) {
+            // Nếu cùng mã giao dịch (refresh trang return) thì idempotent -> trả true
+            if (transactionId != null && transactionId.equals(existing.getTransactionId())) {
+                return true;
+            }
+            try {
+                orderLog.log(order.getId(), "PAYMENT_WARNING",
+                        "Phát hiện thanh toán " + methodName + " trùng cho đơn đã trả trước đó (mã GD: " + transactionId + "), cần kiểm tra hoàn tiền",
+                        Map.of("method", methodName, "transactionId", transactionId != null ? transactionId : ""));
+            } catch (RuntimeException ex) {
+                log.warn("Không ghi được cảnh báo thanh toán trùng cho đơn {}: {}", order.getId(), ex.getMessage());
+            }
+            return false;
         }
-        recordPayment(order, new Payment(), methodName, methodDescription, transactionId);
+        recordPayment(order, new Payment(), defaultMethodId(methodName), methodName, methodDescription, transactionId);
+        return true;
     }
 
     public void recordDeliveryPayosPayment(Order order, Payment payment, String methodName, String methodDescription,
                                            String transactionId) {
         Payment deliveryPayment = payment != null ? payment : new Payment();
-        recordPayment(order, deliveryPayment, methodName, methodDescription, transactionId);
+        recordPayment(order, deliveryPayment, defaultMethodId(methodName), methodName, methodDescription, transactionId);
         order.setPayment(deliveryPayment);
     }
 
-    private void recordPayment(Order order, Payment payment, String methodName, String methodDescription, String transactionId) {
-        PaymentMethod method = paymentMethodRepository.findFirstByNameIgnoreCase(methodName)
+    private void recordPayment(Order order, Payment payment, Long fixedMethodId, String methodName, String methodDescription, String transactionId) {
+        // T9: Tìm phương thức theo mã cố định trước để đổi tên ở màn Admin không tạo thêm dòng trùng
+        PaymentMethod method = findGatewayMethod(fixedMethodId, methodName)
                 .orElseGet(() -> {
                     PaymentMethod created = new PaymentMethod();
                     created.setName(methodName);
@@ -110,7 +141,7 @@ public class OnlinePaymentSupport {
         payment.setStatus(PaymentStatus.SUCCESS);
         paymentRepository.save(payment);
 
-        // Đơn giao tận nhà chưa giao (READY_FOR_PICKUP / DELIVERING): chỉ ghi nhận đã trả, giữ trạng thái để shipper giao;
+        // Đơn giao tận nhà chưa giao (READY_FOR_PICKUP / DELIVERING / FAILED): giữ trạng thái để shipper giao;
         // khi shipper xác nhận giao thành công, DeliveryAssignmentService (paidBefore) sẽ tự chuyển sang COMPLETED.
         boolean completeNow = order.getStatus() == OrderStatus.SHIPPED
                 || (order.getStatus() == OrderStatus.READY_FOR_PICKUP && !order.homeDelivery());
@@ -130,6 +161,18 @@ public class OnlinePaymentSupport {
         } catch (RuntimeException ex) {
             log.warn("Không ghi được nhật ký thanh toán {} vào MongoDB cho đơn {}: {}", methodName, order.getId(), ex.getMessage());
         }
+    }
+
+    private Optional<PaymentMethod> findGatewayMethod(Long fixedId, String fallbackName) {
+        Optional<PaymentMethod> byName = paymentMethodRepository.findFirstByNameIgnoreCase(fallbackName);
+        if (byName.isPresent()) return byName;
+        return fixedId != null ? paymentMethodRepository.findById(fixedId) : Optional.empty();
+    }
+
+    private Long defaultMethodId(String gatewayName) {
+        if ("PayOS".equalsIgnoreCase(gatewayName)) return PAYOS_METHOD_ID;
+        if ("VNPay".equalsIgnoreCase(gatewayName)) return VNPAY_METHOD_ID;
+        return null;
     }
 
     public String sanitizeReturnPath(String returnPath) {
