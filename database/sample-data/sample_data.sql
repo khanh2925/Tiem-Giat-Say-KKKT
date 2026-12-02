@@ -154,7 +154,8 @@ INSERT INTO delivery_session (id, name, start_time, end_time, is_active) VALUES
 
 INSERT INTO payment_method (id, name, description, is_active) VALUES
 (1, 'Tiền mặt', 'Trả tiền mặt tại quầy hoặc cho shipper', 1),
-(2, 'PayOS',    'Quét mã VietQR qua cổng PayOS',         1);
+(2, 'PayOS',    'Quét mã VietQR qua cổng PayOS',         1),
+(3, 'VNPay',    'Cổng thanh toán trực tuyến VNPay',      0);
 
 INSERT INTO promotion (id, name, start_date, end_date, kg, discount, active) VALUES
 (1, 'Giặt từ 10 kg giảm 10%', '2026-10-01', '2026-12-31', 10, 10, 1),
@@ -310,7 +311,7 @@ ALTER TABLE service_category AUTO_INCREMENT = 4;
 ALTER TABLE service AUTO_INCREMENT = 7;
 ALTER TABLE delivery_area AUTO_INCREMENT = 4;
 ALTER TABLE delivery_session AUTO_INCREMENT = 4;
-ALTER TABLE payment_method AUTO_INCREMENT = 3;
+ALTER TABLE payment_method AUTO_INCREMENT = 4;
 ALTER TABLE promotion AUTO_INCREMENT = 3;
 ALTER TABLE address AUTO_INCREMENT = 5;
 ALTER TABLE cart AUTO_INCREMENT = 4;
