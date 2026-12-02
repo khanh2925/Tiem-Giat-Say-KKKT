@@ -135,11 +135,11 @@ function AddressCard({ customerId }) {
 
 // Đổi mật khẩu: gửi mật khẩu mới qua API cập nhật hồ sơ (ô mật khẩu có nút con mắt để hiện chữ)
 function PasswordCard({ userId }) {
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [form] = Form.useForm();
   const [saving, setSaving] = useState(false);
 
-  const change = async ({ current, next }) => {
+  const doChange = async ({ current, next }) => {
     if (saving) return;
     setSaving(true);
     try {
@@ -148,6 +148,16 @@ function PasswordCard({ userId }) {
       message.success('Đã đổi mật khẩu. Lần đăng nhập sau dùng mật khẩu mới.');
     } catch (e) { message.error(e.message); }
     finally { setSaving(false); }
+  };
+
+  const change = (values) => {
+    modal.confirm({
+      title: 'Xác nhận đổi mật khẩu?',
+      content: 'Sau khi đổi, lần đăng nhập tiếp theo bạn sẽ sử dụng mật khẩu mới.',
+      okText: 'Đổi mật khẩu',
+      cancelText: 'Hủy',
+      onOk: () => doChange(values)
+    });
   };
 
   return (

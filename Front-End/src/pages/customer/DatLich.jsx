@@ -242,6 +242,25 @@ export default function DatLich() {
     setSaving(false);
   }
 
+  // Hỏi xác nhận trước khi gửi đơn đặt lịch
+  function confirmSubmit() {
+    if (!canSubmit) return;
+    modal.confirm({
+      title: 'Xác nhận đặt lịch giặt sấy?',
+      content: (
+        <Flex vertical gap={4} style={{ marginTop: 8 }}>
+          <div><b>Gửi đồ:</b> {pickup ? 'Shipper tới lấy' : 'Tự mang tới'} · {fromText}</div>
+          <div><b>Nhận lại:</b> {delivery ? `Shipper giao về · ${backText}` : 'Tự tới tiệm lấy'}</div>
+          <div><b>Địa chỉ:</b> {placeText}</div>
+          <div><b>Tạm tính:</b> {vnd(grand)} ({items.length} dịch vụ)</div>
+        </Flex>
+      ),
+      okText: 'Xác nhận đặt',
+      cancelText: 'Kiểm tra lại',
+      onOk: submit
+    });
+  }
+
   // Màn đặt thành công: trái là các bước tiếp theo kèm giờ hẹn, phải là món trong đơn + tiền
   if (done) {
     return (
@@ -337,7 +356,7 @@ export default function DatLich() {
         {/* Tổng + nút đặt luôn nằm sát đáy khung */}
         <Flex vertical gap={10} style={{ marginTop: 'auto' }}>
           <TotalRow amount={grand} tentative />
-          <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
+          <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={confirmSubmit}>
             {saving ? 'Đang đặt lịch…' : blockReason || 'Xác nhận đặt lịch'}
           </Button>
           <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>Trả khi nhận đồ: tiền mặt, hoặc quét mã PayOS (tại quầy, của shipper, hoặc tự trả ở Đơn của tôi khi đồ đã xong).</Text>

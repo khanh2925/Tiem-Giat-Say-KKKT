@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Segmented, Select, Typography } from 'antd';
+import { App, Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Segmented, Select, Typography } from 'antd';
 import dayjs from 'dayjs';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps, FULL_H, NameAvatar } from '../../components/common/ui';
@@ -36,6 +36,7 @@ function backSlots(sessions) {
 // Nhân viên tạo đơn khi khách mang đồ tới quầy: trái chọn dịch vụ, phải là đơn đang tạo
 export default function TaoDon() {
   const { user } = useAuth();
+  const { modal } = App.useApp();
   const [services, setServices] = useState([]);
   const [promotions, setPromotions] = useState([]);
   const [loadError, setLoadError] = useState('');
@@ -296,7 +297,16 @@ export default function TaoDon() {
             {fee > 0 && <Flex justify="space-between"><Typography.Text type="secondary">Phí giao tận nhà</Typography.Text>{vnd(fee)}</Flex>}
             <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={subtotal - discount + fee} />
             <ErrorBox text={error} />
-            <Button type="primary" size="large" block className="btn-action" loading={saving} icon={<Icon name="plus" size={18} />} onClick={submit}>
+            <Button type="primary" size="large" block className="btn-action" loading={saving} icon={<Icon name="plus" size={18} />} onClick={() => {
+              const khach = customer ? `${customer.name} (${customer.phoneNumber})` : `${newName.trim() || 'Khách lẻ'} (${phone.trim() || 'chưa nhập SĐT'})`;
+              modal.confirm({
+                title: 'Xác nhận tạo đơn tại quầy?',
+                content: `Khách: ${khach} · ${lines.length} dịch vụ · Tạm tính ${vnd(subtotal - discount + fee)}.`,
+                okText: 'Tạo đơn',
+                cancelText: 'Kiểm tra lại',
+                onOk: submit
+              });
+            }}>
               {saving ? 'Đang tạo đơn…' : 'Tạo đơn'}
             </Button>
           </Flex>
