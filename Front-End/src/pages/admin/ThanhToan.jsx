@@ -78,10 +78,10 @@ function MethodModal({ method, onClose, onSaved }) {
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false}
         initialValues={{ name: method.name, description: method.description || '', isActive: isNew ? true : !!method.isActive }}>
         <Form.Item name="name" label="Tên phương thức" rules={[{ required: true, whitespace: true, message: 'Nhập tên phương thức' }]}>
-          <Input placeholder="VD: Ví điện tử" />
+          <Input maxLength={255} placeholder="VD: Ví điện tử" />
         </Form.Item>
         <Form.Item name="description" label="Mô tả">
-          <Input.TextArea rows={3} placeholder="Hướng dẫn ngắn cho nhân viên" />
+          <Input.TextArea maxLength={255} rows={3} placeholder="Hướng dẫn ngắn cho nhân viên" />
         </Form.Item>
         <Form.Item name="isActive" label="Đang dùng" valuePropName="checked" style={{ marginBottom: 0 }}>
           <Switch />

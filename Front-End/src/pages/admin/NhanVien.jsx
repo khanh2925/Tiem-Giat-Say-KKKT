@@ -143,9 +143,9 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
         : { name: e.name || '', phoneNumber: e.phoneNumber || '', email: e.email || '', roleId: e.roleId || 2, shift: e.shift || 'MORNING',
             workStatus: e.workStatus || 'ACTIVE', joinDate: e.joinDate ? dayjs(e.joinDate) : null, address: e.address || '' }}>
         <Row gutter={12}>
-          {item('name', 'Họ tên', <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
+          {item('name', 'Họ tên', <Input maxLength={255} />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
           {item('phoneNumber', 'Số điện thoại', <Input type="tel" />, [{ required: true, whitespace: true, message: 'Nhập số điện thoại' }])}
-          {item('email', 'Email (dùng để đăng nhập)', <Input placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
+          {item('email', 'Email (dùng để đăng nhập)', <Input maxLength={255} placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
           {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [
             { required: isNew, whitespace: isNew, message: 'Nhập mật khẩu' },
             { validator: (_, v) => (!v || (v.trim().length > 0 && v.length >= 6) ? Promise.resolve() : Promise.reject(new Error('Mật khẩu cần ít nhất 6 ký tự và không toàn khoảng trắng'))) }
@@ -154,7 +154,7 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
           {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}
           {item('workStatus', 'Tình trạng', <Select disabled={isSelf} options={optionsOf(WORK_STATUS)} />)}
           {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />)}
-          <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input /></Form.Item></Col>
+          <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input maxLength={255} /></Form.Item></Col>
         </Row>
       </Form>
     </Modal>

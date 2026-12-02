@@ -102,7 +102,7 @@ function ServiceModal({ service, categories, onClose, onSaved }) {
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false}
         initialValues={{ unit: 'KG', isActive: true, imageUrl: '', ...service }}>
         <Form.Item name="name" label="Tên dịch vụ" rules={[{ required: true, whitespace: true, message: 'Nhập tên dịch vụ' }]}>
-          <Input placeholder="VD: Giặt ủi áo sơ mi" />
+          <Input maxLength={255} placeholder="VD: Giặt ủi áo sơ mi" />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="categoryId" label="Danh mục" rules={[{ required: true, message: 'Chọn danh mục' }]} style={{ flex: 1 }}>
@@ -116,7 +116,7 @@ function ServiceModal({ service, categories, onClose, onSaved }) {
           <Radio.Group options={[{ value: 'KG', label: 'Theo kg' }, { value: 'ITEM', label: 'Theo món' }]} />
         </Form.Item>
         <Form.Item name="description" label="Mô tả">
-          <Input.TextArea rows={2} />
+          <Input.TextArea maxLength={255} rows={2} />
         </Form.Item>
         <Form.Item label="Ảnh">
           <Flex gap={12} align="center">
@@ -161,7 +161,7 @@ function CategoryModal({ categories, countOf, onClose, onChanged }) {
         </List.Item>
       )} />
       <Space.Compact style={{ width: '100%', marginTop: 12 }}>
-        <Input placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} onPressEnter={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))} />
+        <Input maxLength={255} placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} onPressEnter={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))} />
         <Button type="primary" onClick={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))}>Thêm</Button>
       </Space.Compact>
     </Modal>
