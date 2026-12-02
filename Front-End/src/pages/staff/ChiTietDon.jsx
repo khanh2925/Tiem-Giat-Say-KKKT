@@ -122,21 +122,20 @@ export default function ChiTietDon() {
   };
 
   const shipHome = order.isDelivery && order.receiverStreet;
-  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
-  // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
+  const canPay = ['READY_FOR_PICKUP', 'SHIPPED', 'FAILED'].includes(order.status) && !payment;
+  // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu (cả Tiền mặt và PayOS)
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
-  // T21: Đơn hẹn giao tận nhà mà khách tới quầy lấy thì chỉ thu Tiền mặt tại quầy để trừ phí chiều giao và đóng lượt shipper
-  const payMethods = atCounter ? methods.filter(m => !isPayOSMethod(m) && !isVNPayMethod(m)) : methods;
+  const payMethods = methods;
   const chosenMethod = payMethods.find(m => m.id === pay.methodId);
   const isPayOS = isPayOSMethod(chosenMethod);
   const isVNPay = isVNPayMethod(chosenMethod);
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: null }), 'Đã thu tiền, đơn hoàn tất');
-  const payWithGateway = async (endpoint) => {
+  const payWithGateway = async (endpoint, counterDrop = false) => {
     if (gatewayLoading) return;
     setGatewayLoading(true);
     try {
-      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}`, atCounter: counterDrop });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
@@ -145,9 +144,31 @@ export default function ChiTietDon() {
   };
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
-    if (isPayOS) return payWithGateway('/api/payment/payos/create');
-    if (isVNPay) return payWithGateway('/api/payment/create');
-    if (!atCounter) return doPay();
+    if (isPayOS) {
+      if (atCounter) {
+        return modal.confirm({
+          title: 'Khách tới quầy lấy đồ?',
+          content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao và mở cổng PayOS thu ${vnd(payAmount)}.`,
+          okText: 'Mở PayOS', cancelText: 'Hủy',
+          onOk: () => payWithGateway('/api/payment/payos/create', true)
+        });
+      }
+      return modal.confirm({
+        title: 'Xác nhận thanh toán PayOS?',
+        content: `Mở cổng VietQR PayOS để thu ${vnd(order.totalPrice)}.`,
+        okText: 'Mở PayOS', cancelText: 'Hủy',
+        onOk: () => payWithGateway('/api/payment/payos/create', false)
+      });
+    }
+    if (isVNPay) return payWithGateway('/api/payment/create', false);
+    if (!atCounter) {
+      return modal.confirm({
+        title: 'Xác nhận thu tiền mặt?',
+        content: `Thu ${vnd(payAmount)} bằng Tiền mặt và hoàn tất đơn.`,
+        okText: 'Thu tiền', cancelText: 'Hủy',
+        onOk: doPay
+      });
+    }
     modal.confirm({ title: 'Khách tới quầy lấy đồ?', content: `Đơn sẽ thôi giao tận nhà, trừ phí chiều giao, thu ${vnd(payAmount)}.`, okText: 'Thu tiền', cancelText: 'Hủy', onOk: doPay });
   };
 
@@ -271,7 +292,7 @@ export default function ChiTietDon() {
                       options={payMethods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
                     <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
-                        ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
+                        ? `${atCounter ? 'Khách tới quầy lấy: PayOS ' : 'Thanh toán qua cổng PayOS · '}${vnd(payAmount)}`
                         : isVNPay
                           ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
                           : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}

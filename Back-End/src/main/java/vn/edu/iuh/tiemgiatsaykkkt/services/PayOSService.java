@@ -35,7 +35,7 @@ public class PayOSService {
     private final String frontendReturnUrl;
     private final Map<Long, PendingPayOS> pending = new ConcurrentHashMap<>();
 
-    private record PendingPayOS(Long orderId, String returnPath) {
+    private record PendingPayOS(Long orderId, String returnPath, boolean atCounter) {
     }
 
     public enum DeliveryAction { CREATE, CHECK, CANCEL }
@@ -68,11 +68,17 @@ public class PayOSService {
 
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, String returnPath) {
+        return createPaymentUrl(orderId, returnPath, false);
+    }
+
+    @Transactional(readOnly = true)
+    public String createPaymentUrl(Long orderId, String returnPath, boolean atCounter) {
         requireConfiguration();
         Order order = support.requirePayableOrder(orderId, METHOD_NAME);
         long code = nextCode(order);
-        CreatePaymentLinkResponse res = createLink(order, code);
-        pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath)));
+        long amount = Math.round(atCounter ? support.previewCounterPayAmount(order) : order.getTotalPrice());
+        CreatePaymentLinkResponse res = createLink(order, code, amount);
+        pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath), atCounter));
         return res.getCheckoutUrl();
     }
 
@@ -162,6 +168,10 @@ public class PayOSService {
     }
 
     private CreatePaymentLinkResponse createLink(Order order, long payOsOrderCode) {
+        return createLink(order, payOsOrderCode, Math.round(order.getTotalPrice()));
+    }
+
+    private CreatePaymentLinkResponse createLink(Order order, long payOsOrderCode, long amount) {
         String description = "Thanh toan don #" + order.getId();
         if (description.length() > 25) {
             description = description.substring(0, 25);
@@ -169,7 +179,7 @@ public class PayOSService {
 
         CreatePaymentLinkRequest req = CreatePaymentLinkRequest.builder()
                 .orderCode(payOsOrderCode)
-                .amount(Math.round(order.getTotalPrice()))
+                .amount(amount)
                 .description(description)
                 .returnUrl(returnUrl)
                 .cancelUrl(cancelUrl)
@@ -219,8 +229,13 @@ public class PayOSService {
         if (order == null) {
             return GatewayReturnResult.fail(orderId, txnId, "NOT_FOUND", "Không tìm thấy đơn hàng #" + orderId, redirectBase);
         }
-        if (link.getAmountPaid() != null && link.getAmountPaid() < Math.round(order.getTotalPrice())) {
+        boolean isCounterDrop = info != null && info.atCounter();
+        long expectedAmount = Math.round(isCounterDrop ? support.previewCounterPayAmount(order) : order.getTotalPrice());
+        if (link.getAmountPaid() != null && link.getAmountPaid() < expectedAmount) {
             return GatewayReturnResult.fail(orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
+        }
+        if (isCounterDrop) {
+            support.dropHomeDeliveryForCounterPickup(order);
         }
 
         if (!support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId)) {
