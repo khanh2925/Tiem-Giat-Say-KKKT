@@ -382,8 +382,9 @@ public class OrderService {
         boolean dangTiepNhan = order.getStatus() == OrderStatus.PENDING
                 || order.getStatus() == OrderStatus.PENDING_PAYMENT;
         if (!dangTiepNhan) {
-            throw new IllegalArgumentException("Đơn đang ở trạng thái " + order.getStatus()
-                    + ", chỉ sửa dịch vụ được khi đơn là PENDING hoặc PENDING_PAYMENT");
+            String label = OrderLogService.STATUS_LABEL.getOrDefault(order.getStatus(), "không hợp lệ");
+            throw new IllegalArgumentException("Đơn đang ở trạng thái \"" + label
+                    + "\", chỉ sửa dịch vụ được khi đơn đang chờ tiếp nhận hoặc chờ kiểm");
         }
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn đã thanh toán, không sửa dịch vụ được");
@@ -401,6 +402,9 @@ public class OrderService {
 
     // Lưu ý: entity tên "Service" trùng với annotation @Service nên phải ghi đầy đủ package
     private vn.edu.iuh.tiemgiatsaykkkt.entities.Service findActiveService(Long serviceId) {
+        if (serviceId == null) {
+            throw new IllegalArgumentException("Chọn dịch vụ");
+        }
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = serviceRepository.findById(serviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ id = " + serviceId));
         if (!service.getIsActive()) {
