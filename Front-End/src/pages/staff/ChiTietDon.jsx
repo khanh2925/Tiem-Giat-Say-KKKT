@@ -8,6 +8,7 @@ import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
 import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf } from '../../utils/format';
+import { parseGatewayReturn, withOnlineGateways } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
 
@@ -27,8 +28,10 @@ const STEPS = [
 function nextStep(o, paid) {
   switch (o.status) {
     case 'PENDING': return o.isPickup
-      ? { text: 'Chờ shipper lấy đồ về tiệm. Khách tự mang đồ tới thì bấm nút bên cạnh: lượt shipper lấy được đóng, đơn trừ phí chiều lấy.', label: 'Khách tự mang tới', to: 'PENDING_PAYMENT', soft: true,
-          ask: 'Khách tự mang đồ tới tiệm? Lượt shipper lấy sẽ được đóng và đơn trừ phí chiều lấy.' }
+      ? {
+        text: 'Chờ shipper lấy đồ về tiệm. Khách tự mang đồ tới thì bấm nút bên cạnh: lượt shipper lấy được đóng, đơn trừ phí chiều lấy.', label: 'Khách tự mang tới', to: 'PENDING_PAYMENT', soft: true,
+        ask: 'Khách tự mang đồ tới tiệm? Lượt shipper lấy sẽ được đóng và đơn trừ phí chiều lấy.'
+      }
       : { text: 'Khách mang đồ tới thì nhận đồ rồi cân, kiểm.', label: 'Đã nhận đồ', to: 'PENDING_PAYMENT' };
     case 'PENDING_PAYMENT': return { text: 'Cân thực tế, ghi tình trạng, chụp ảnh rồi chốt giá ở màn Kiểm đồ.', label: 'Kiểm đồ', go: 'kiem-do' };
     case 'PROCESSING': return { text: 'Giặt sấy xong thì báo để trả đồ.', label: 'Giặt xong', to: 'READY_FOR_PICKUP' };
@@ -54,7 +57,7 @@ export default function ChiTietDon() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { message, modal } = App.useApp();
   const [order, setOrder] = useState(null);
-  const [vnpayLoading, setVnpayLoading] = useState(false);
+  const [gatewayLoading, setGatewayLoading] = useState(false);
   const [payment, setPayment] = useState(null);
   const [services, setServices] = useState([]);
   const [methods, setMethods] = useState([]);
@@ -70,17 +73,16 @@ export default function ChiTietDon() {
   ]);
   useEffect(() => {
     load();
-    api.get('/api/services').then(setServices).catch(() => {});
-    api.get('/api/payment-methods').then(list => setMethods(list.filter(m => m.isActive))).catch(() => {});
+    api.get('/api/services').then(setServices).catch(() => { });
+    api.get('/api/payment-methods').then(list => setMethods(list.filter(m => m.isActive))).catch(() => { });
   }, [id]);
 
-  // Xử lý kết quả VNPay chuyển hướng về (?vnpay=success|failed&message=...)
+  // Xử lý kết quả VNPay / PayOS chuyển hướng về
   useEffect(() => {
-    const status = searchParams.get('vnpay');
-    if (!status) return;
-    const msg = searchParams.get('message') || (status === 'success' ? 'Thanh toán VNPay thành công' : 'Thanh toán VNPay thất bại');
-    if (status === 'success') { message.success(msg); load(); }
-    else message.error(msg);
+    const res = parseGatewayReturn(searchParams);
+    if (!res) return;
+    if (res.success) { message.success(res.text); load(); }
+    else message.error(res.text);
     setSearchParams({}, { replace: true });
   }, [searchParams]);
 
@@ -115,31 +117,32 @@ export default function ChiTietDon() {
   };
 
   // ----- Thanh toán: thu khi khách nhận lại đồ (Chờ trả tại quầy, hoặc Đã giao mà chưa thu); backend tự chuyển đơn sang Hoàn tất -----
-  const payMethods = methods.some(m => m.name?.toLowerCase() === 'vnpay')
-    ? methods
-    : [...methods, { id: 'VNPAY', name: 'VNPay' }];
+  const payMethods = withOnlineGateways(methods);
   const chosenMethod = payMethods.find(m => m.id === pay.methodId);
   const isVNPay = chosenMethod?.name?.toLowerCase() === 'vnpay';
+  const isPayOS = chosenMethod?.name?.toLowerCase() === 'payos';
+  const isOnlineGateway = isVNPay || isPayOS;
   const shipHome = order.isDelivery && order.receiverStreet;
   const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId?.trim() || null }), 'Đã thu tiền, đơn hoàn tất');
-  const payWithVNPay = async () => {
-    if (vnpayLoading) return;
-    setVnpayLoading(true);
+  const payWithGateway = async (endpoint) => {
+    if (gatewayLoading) return;
+    setGatewayLoading(true);
     try {
-      const res = await api.post('/api/payment/create', { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
+      const res = await api.post(endpoint, { orderId: order.id, returnPath: `${base}/don-hang/${order.id}` });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
-      setVnpayLoading(false);
+      setGatewayLoading(false);
     }
   };
   const confirmPay = () => {
     if (!pay.methodId) return message.error('Chọn phương thức thanh toán');
-    if (isVNPay) return payWithVNPay();
+    if (isPayOS) return payWithGateway('/api/payment/payos/create');
+    if (isVNPay) return payWithGateway('/api/payment/create');
     if (chosenMethod && chosenMethod.name !== 'Tiền mặt' && !pay.transactionId?.trim()) {
       return message.error('Nhập mã giao dịch');
     }
@@ -148,10 +151,10 @@ export default function ChiTietDon() {
   };
 
   const meta = [shipText(order),
-    order.pickupDate && !order.receivedDate && `Hẹn ${order.isPickup ? 'lấy' : 'mang tới'} ${slotText(order.pickupDate, order.pickupSessionName)}`,
-    order.returnDate && !order.returnedDate && `Hẹn giao ${slotText(order.returnDate, order.returnSessionName)}`,
-    order.receivedDate && `Nhận ${dateTime(order.receivedDate)}`,
-    order.returnedDate && `Trả ${dateTime(order.returnedDate)}`].filter(Boolean).join(' · ');
+  order.pickupDate && !order.receivedDate && `Hẹn ${order.isPickup ? 'lấy' : 'mang tới'} ${slotText(order.pickupDate, order.pickupSessionName)}`,
+  order.returnDate && !order.returnedDate && `Hẹn giao ${slotText(order.returnDate, order.returnSessionName)}`,
+  order.receivedDate && `Nhận ${dateTime(order.receivedDate)}`,
+  order.returnedDate && `Trả ${dateTime(order.returnedDate)}`].filter(Boolean).join(' · ');
 
   // Nút sang bước kế (bước cần hỏi lại thì bọc Popconfirm)
   // Bước kiểm đồ dùng chung một màn Kiểm đồ (như khi bấm "Kiểm đồ ngay" lúc tạo đơn)
@@ -163,9 +166,9 @@ export default function ChiTietDon() {
   return (
     <div className="page">
       <PageHeader title={<Flex align="center" gap={6}>
-          <Button type="text" icon={<Icon name="back" size={18} />} aria-label="Về danh sách đơn" title="Về danh sách đơn" onClick={() => navigate(base + '/don-hang')} />
-          Đơn {orderCode(order.id)}
-        </Flex>}
+        <Button type="text" icon={<Icon name="back" size={18} />} aria-label="Về danh sách đơn" title="Về danh sách đơn" onClick={() => navigate(base + '/don-hang')} />
+        Đơn {orderCode(order.id)}
+      </Flex>}
         sub={<><StatusChip status={order.status} />{order.failedReturns >= 2 && <Tag color="warning">Giao hụt 2 lần · gọi khách tới lấy</Tag>}{order.overdue && <Tag color="error">Quá hạn giữ đồ · {order.waitingDays} ngày</Tag>}{payment && <Tag color="success">Đã thu tiền</Tag>}{meta}</>} onRefresh={load} />
 
       <Flex vertical gap={14} style={{ height: FULL_H, minHeight: 520 }}>
@@ -206,7 +209,7 @@ export default function ChiTietDon() {
                     title={item.serviceName}
                     description={editable
                       ? <Input size="small" variant="underlined" defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
-                          aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
+                        aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
                       : item.itemCondition || 'Không ghi chú tình trạng'} />
                 </List.Item>
               )} />
@@ -265,13 +268,15 @@ export default function ChiTietDon() {
                   <Flex vertical gap={10}>
                     <Radio.Group optionType="button" buttonStyle="solid" value={pay.methodId} aria-label="Phương thức thanh toán"
                       options={payMethods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
-                    {chosenMethod && chosenMethod.name !== 'Tiền mặt' && !isVNPay && (
+                    {chosenMethod && chosenMethod.name !== 'Tiền mặt' && !isOnlineGateway && (
                       <Input placeholder="Mã giao dịch (bắt buộc)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                     )}
-                    <Button type="primary" size="large" block className="btn-action" loading={vnpayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
-                      {isVNPay
-                        ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
-                        : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
+                    <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
+                      {isPayOS
+                        ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
+                        : isVNPay
+                          ? `Thanh toán qua cổng VNPay · ${vnd(order.totalPrice)}`
+                          : `${atCounter ? 'Khách tới quầy lấy: thu ' : 'Thu '}${vnd(payAmount)}${order.status === 'SHIPPED' ? '' : ' và trả đồ'}`}
                     </Button>
                   </Flex>
                 )}

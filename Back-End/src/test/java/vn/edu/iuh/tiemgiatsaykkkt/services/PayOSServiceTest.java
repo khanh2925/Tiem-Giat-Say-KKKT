@@ -1,0 +1,172 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.PaymentMethod;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentMethodRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
+import vn.payos.PayOS;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
+import vn.payos.model.v2.paymentRequests.CreatePaymentLinkResponse;
+import vn.payos.model.v2.paymentRequests.PaymentLink;
+import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
+import vn.payos.service.blocking.v2.paymentRequests.PaymentRequestsService;
+
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class PayOSServiceTest {
+
+    @Mock private PayOS payOS;
+    @Mock private PaymentRequestsService paymentRequests;
+    @Mock private OrderRepository orderRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private PaymentMethodRepository paymentMethodRepository;
+    @Mock private OrderLogService orderLog;
+
+    private PayOSService service;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(payOS.paymentRequests()).thenReturn(paymentRequests);
+        OnlinePaymentSupport support = new OnlinePaymentSupport(orderRepository, paymentRepository, paymentMethodRepository, orderLog);
+        service = new PayOSService(
+                payOS,
+                support,
+                "test-client-id",
+                "test-api-key",
+                "test-checksum-key",
+                "http://localhost:8080/api/payment/payos-return",
+                "http://localhost:8080/api/payment/payos-return?cancel=true",
+                "http://localhost:5173/don-cua-toi"
+        );
+    }
+
+    private Order sampleOrder(Long id, OrderStatus status, double total) {
+        Order order = new Order();
+        order.setId(id);
+        order.setStatus(status);
+        order.setTotalPrice(total);
+        return order;
+    }
+
+    private CreatePaymentLinkResponse mockCheckout(String url) {
+        CreatePaymentLinkResponse res = mock(CreatePaymentLinkResponse.class);
+        when(res.getCheckoutUrl()).thenReturn(url);
+        return res;
+    }
+
+    @Test
+    void createPaymentUrl_successForReadyOrder() {
+        Order order = sampleOrder(12L, OrderStatus.READY_FOR_PICKUP, 50_000.0);
+        when(orderRepository.findById(12L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(12L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/abc123");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        String url = service.createPaymentUrl(12L, "/employee/don-hang/12");
+
+        assertEquals("https://pay.payos.vn/web/abc123", url);
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        assertEquals(50_000L, captor.getValue().getAmount());
+        assertTrue(captor.getValue().getDescription().length() <= 25);
+        assertEquals(12L, captor.getValue().getOrderCode() / 1_000_000L);
+    }
+
+    @Test
+    void createPaymentUrl_rejectsUnfinishedOrder() {
+        Order order = sampleOrder(5L, OrderStatus.PROCESSING, 30_000.0);
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(5L)).thenReturn(null);
+
+        assertThrows(IllegalArgumentException.class, () -> service.createPaymentUrl(5L, null));
+        verifyNoInteractions(paymentRequests);
+    }
+
+    @Test
+    void handleReturn_paidRecordsPaymentAndCompletesOrder() {
+        Order order = sampleOrder(7L, OrderStatus.READY_FOR_PICKUP, 2_000.0);
+        when(orderRepository.findById(7L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(7L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/xyz");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        service.createPaymentUrl(7L, "/employee/don-hang/7");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        long payOsOrderCode = captor.getValue().getOrderCode();
+
+        PaymentLink paidLink = mock(PaymentLink.class);
+        when(paidLink.getId()).thenReturn("payos-link-999");
+        when(paidLink.getStatus()).thenReturn(PaymentLinkStatus.PAID);
+        when(paidLink.getAmountPaid()).thenReturn(2_000L);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(paidLink);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setName("PayOS");
+        when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(method));
+
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
+
+        assertTrue(result.success());
+        assertEquals(7L, result.orderId());
+        assertEquals("payos-link-999", result.transactionNo());
+        assertEquals("http://localhost:5173/employee/don-hang/7", result.redirectBaseUrl());
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+        assertNotNull(order.getReturnedDate());
+        ArgumentCaptor<Payment> paymentCaptor = ArgumentCaptor.forClass(Payment.class);
+        verify(paymentRepository).save(paymentCaptor.capture());
+        assertEquals(PaymentStatus.SUCCESS, paymentCaptor.getValue().getStatus());
+        assertEquals("payos-link-999", paymentCaptor.getValue().getTransactionId());
+    }
+
+    @Test
+    void handleReturn_cancelledDoesNotRecordPayment() {
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(7_000_123L, true);
+
+        assertFalse(result.success());
+        assertEquals("CANCELLED", result.statusCode());
+        verifyNoInteractions(paymentRequests);
+        verify(paymentRepository, never()).save(any());
+    }
+
+    @Test
+    void handleReturn_unpaidStatusRejectedAndBlocksOpenRedirect() {
+        Order order = sampleOrder(9L, OrderStatus.SHIPPED, 20_000.0);
+        when(orderRepository.findById(9L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(9L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/9");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        service.createPaymentUrl(9L, "https://evil.example/phish");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        long payOsOrderCode = captor.getValue().getOrderCode();
+
+        PaymentLink pendingLink = mock(PaymentLink.class);
+        when(pendingLink.getId()).thenReturn("link-9");
+        when(pendingLink.getStatus()).thenReturn(PaymentLinkStatus.PENDING);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(pendingLink);
+
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
+
+        assertFalse(result.success());
+        assertEquals("http://localhost:5173/don-cua-toi", result.redirectBaseUrl());
+        verify(paymentRepository, never()).save(any());
+    }
+}

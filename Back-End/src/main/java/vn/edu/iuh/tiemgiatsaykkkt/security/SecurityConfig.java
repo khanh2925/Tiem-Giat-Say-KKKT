@@ -58,7 +58,7 @@ public class SecurityConfig {
                 .requestMatchers("/api", "/api/auth", "/api/auth/login", "/api/auth/register", "/api/auth/logout").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/services/**", "/api/service-categories/**", "/api/promotions/active",
                         "/api/delivery-areas/**", "/api/delivery-sessions/**", "/api/reviews/service/**",
-                        "/api/orders/lookup", "/api/recommendations", "/api/payment/vnpay-return").permitAll()
+                        "/api/orders/lookup", "/api/recommendations", "/api/payment/vnpay-return", "/api/payment/payos-return").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/chat", "/api/events").permitAll()
                 // Chỉ quản lý
                 .requestMatchers("/api/reports/**").hasRole("ADMIN")
