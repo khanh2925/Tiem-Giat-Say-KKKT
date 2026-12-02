@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.GlobalExceptionHandler;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAreaRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliverySessionRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAreaService;
@@ -34,6 +35,7 @@ class DeliveryConfigurationControllerTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
                     new DeliveryAreaController(new DeliveryAreaService(areas)),
                     new DeliverySessionController(new DeliverySessionService(sessions)))
+            .setControllerAdvice(new GlobalExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()
                     .featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
             .build();
@@ -56,7 +58,7 @@ class DeliveryConfigurationControllerTest {
     }
 
     @Test
-    void creatingAreaUsesGeneratedIdAndKeepsInactiveDefault() throws Exception {
+    void creatingAreaUsesGeneratedIdAndDefaultsActiveTrue() throws Exception {
         when(areas.save(any(DeliveryArea.class))).thenAnswer(invocation -> {
             DeliveryArea area = invocation.getArgument(0);
             assertNull(area.getId());
@@ -72,7 +74,28 @@ class DeliveryConfigurationControllerTest {
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.name").value("Phường 7"))
                 .andExpect(jsonPath("$.feePerTurn").value(12000))
-                .andExpect(jsonPath("$.isActive").value(false));
+                .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void creatingAreaRejectsMissingFractionalOrExcessiveFee() throws Exception {
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8","feePerTurn":0.5}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8","feePerTurn":250000}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
