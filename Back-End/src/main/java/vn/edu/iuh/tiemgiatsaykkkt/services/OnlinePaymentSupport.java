@@ -90,7 +90,7 @@ public class OnlinePaymentSupport {
 
     // Đơn hẹn giao tận nhà nhưng khách tới quầy lấy và trả PayOS: đóng lượt shipper giao và trừ phí chiều giao (giống PaymentService)
     public void dropHomeDeliveryForCounterPickup(Order order) {
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
+        if ((order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) && order.homeDelivery()) {
             if (deliveryAssignmentRepository != null) {
                 orderLog.logClosedTrips(order.getId(),
                         deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN"),
@@ -108,7 +108,7 @@ public class OnlinePaymentSupport {
     }
 
     public double previewCounterPayAmount(Order order) {
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
+        if ((order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) && order.homeDelivery()) {
             int turns = (Boolean.TRUE.equals(order.getIsPickup()) ? 1 : 0) + 1;
             double leg = order.getShippingFee() / turns;
             return Math.max(0, order.getTotalPrice() - leg);
