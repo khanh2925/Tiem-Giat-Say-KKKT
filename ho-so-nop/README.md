@@ -1,6 +1,6 @@
 # Hồ sơ nộp – Nhóm 15
 
-Đề tài: Xây dựng website quản lý tiệm giặt sấy KKKT · Lớp học phần DHKTPM19A – 420300362102 · Lập trình WWW (Java)
+Đề tài: Xây dựng website quản lý tiệm giặt sấy KKKT · Lớp học phần DHKTPM19B – 420300362102 · Lập trình WWW (Java)
 
 | STT | Hạng mục | Vị trí |
 |---|---|---|
