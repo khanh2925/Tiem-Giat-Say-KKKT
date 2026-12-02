@@ -28,6 +28,7 @@ const GioHang = lazy(() => import('./pages/customer/GioHang'));
 const DatLich = lazy(() => import('./pages/customer/DatLich'));
 const DonCuaToi = lazy(() => import('./pages/customer/DonCuaToi'));
 const TraCuuDon = lazy(() => import('./pages/customer/TraCuuDon'));
+const KhachKhuyenMai = lazy(() => import('./pages/customer/KhachKhuyenMai'));
 const KhachHoTro = lazy(() => import('./pages/customer/KhachHoTro'));
 const KhachDanhGia = lazy(() => import('./pages/customer/KhachDanhGia'));
 const TaiKhoan = lazy(() => import('./pages/customer/TaiKhoan'));
@@ -68,6 +69,7 @@ export default function App() {
       <Route element={<CustomerLayout />}>
         <Route path="/" element={<TrangChu />} />
         <Route path="/tra-cuu-don" element={<TraCuuDon />} />
+        <Route path="/khuyen-mai" element={<KhachKhuyenMai />} />
         <Route element={<RequireRole roles={['CUSTOMER']} loginPath="/khach/dang-nhap" />}>
           <Route path="/gio-hang" element={<GioHang />} />
           <Route path="/dat-lich" element={<DatLich />} />

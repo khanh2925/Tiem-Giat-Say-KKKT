@@ -7,10 +7,7 @@ target/
 # Local tooling and generated deliverables
 outputs/
 
-# File nháp, không đẩy lên GitHub
-Claude outputs/
-
-# Tài liệu Word sinh tự động, chỉ dùng cục bộ
+# Tài liệu Word chỉ dùng cục bộ
 documents/api-documentation/giai-thich-phan-thanh-user-tracking.docx
 
 # Cấu hình trình soạn thảo của từng máy

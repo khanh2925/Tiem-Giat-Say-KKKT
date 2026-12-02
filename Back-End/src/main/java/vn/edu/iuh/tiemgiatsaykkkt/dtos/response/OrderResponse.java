@@ -38,6 +38,11 @@ public class OrderResponse {
     private String receiverStreet;
     private String deliveryAreaName;
     private String receivingStaffName;
+    // Shipper lấy / giao: lượt đã xong, không thì lượt đang mở, không thì lượt hụt gần nhất (null: không có lượt nào)
+    private String pickupShipper;
+    private String pickupTrip;            // DELIVERED, ASSIGNED, DELIVERING, FAILED
+    private String returnShipper;
+    private String returnTrip;
     private Long promotionId;
     private String promotionName;
     private double discountAmount;

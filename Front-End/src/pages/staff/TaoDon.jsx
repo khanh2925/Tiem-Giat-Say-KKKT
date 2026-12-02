@@ -9,14 +9,6 @@ import { useAuth, useBase } from '../../context/AuthContext';
 import { vnd, dateTime, unit, stepOf, chuanSoLuong, qtyText } from '../../utils/format';
 import './NhanVien.css';
 
-// Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số lượng
-const PRESETS = [
-  { find: 'giặt sấy thường', qty: 7, label: 'Giặt sấy 7 kg' },
-  { find: 'giặt sấy thường', qty: 10, label: 'Giặt sấy 10 kg' },
-  { find: 'chăn', qty: 1, label: 'Chăn mền' },
-  { find: 'hấp áo vest', qty: 1, label: 'Hấp vest' }
-];
-
 // Giao tận nhà: buổi giao phải cách lúc nhận đồ ít nhất 2 buổi (R5, backend kiểm lại); cho chọn trong 4 ngày tới
 const MIN_GAP = 2;
 const hhmm = (t) => (t || '').slice(0, 5);
@@ -107,11 +99,6 @@ export default function TaoDon() {
       : [...rest, { service, quantity }];
   });
 
-  // Gói chọn nhanh: chỉ hiện gói tìm được dịch vụ thật
-  const presets = PRESETS
-    .map(p => ({ ...p, service: services.find(s => s.name.toLowerCase().includes(p.find)) }))
-    .filter(p => p.service);
-
   // ----- Tiền: khuyến mãi chỉ áp khi đủ số kg -----
   const subtotal = lines.reduce((sum, l) => sum + l.service.price * l.quantity, 0);
   const totalKg = Math.round(lines.filter(l => l.service.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0) * 10) / 10;
@@ -189,11 +176,8 @@ export default function TaoDon() {
     <div className="page">
       <PageHeader title="Tạo đơn tại quầy" />
       <Flex gap={16} wrap align="stretch" style={{ minHeight: 520 }}>
-        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung (T26: màn hẹp cao 50vh, cuộn bên trong) */}
+        {/* Trái: tìm, nhóm dịch vụ, lưới dịch vụ cuộn trong khung (T26: màn hẹp cao 50vh, cuộn bên trong) */}
         <Card size="small" title="Chọn dịch vụ" className="td-services"
-          extra={<Flex gap={6} wrap>{presets.map(p => (
-            <Button key={p.label} size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(p.service, p.service.unit === 'KG' ? p.qty : 1)}>{p.label}</Button>
-          ))}</Flex>}
           style={{ ...fillCard, flex: '1 1 460px', maxHeight: FULL_H }} styles={{ header: { paddingBlock: 8 }, body: { ...fillBody, padding: 0 } }}>
           <div style={{ padding: '10px 12px 0', flex: 'none' }}>
             <SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm dịch vụ…" />

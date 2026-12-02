@@ -62,6 +62,9 @@ const UNIT = { KG: 'kg', ITEM: 'món' };
 export const unit = (u) => UNIT[u] || u;
 export const stepOf = (u) => (u === 'KG' ? 0.5 : 1);
 
+// Mã yêu cầu hỗ trợ, dùng chung cho màn khách và màn nhân viên: 3 -> "YC-003"
+export const reqCode = (id) => 'YC-' + String(id).padStart(3, '0');
+
 export const QTY = { KG: { min: 0.1, max: 100 }, ITEM: { min: 1, max: 100 } };
 // Định dạng số lượng kèm đơn vị, làm tròn 1 chữ số lẻ và dùng dấu phẩy ("3,4 kg", "3 món")
 export function qtyText(q, u) {
@@ -76,4 +79,37 @@ export function chuanSoLuong(u, v) {
   if (!Number.isFinite(n)) return min;
   const r = u === 'KG' ? Math.round(n * 10) / 10 : Math.round(n);
   return Math.min(max, Math.max(min, r));
+}
+
+// Gom content, response và customerReply thành danh sách tin nhắn sắp theo thời gian
+export function parseSupportChat(r) {
+  if (!r) return [];
+  const baseDate = r.createdAt ? new Date(r.createdAt) : new Date();
+  const baseYear = isNaN(baseDate) ? new Date().getFullYear() : baseDate.getFullYear();
+  const secTs = (d) => (d && !isNaN(d) ? Math.floor(d.getTime() / 1000) * 1000 : 0);
+
+  const msgs = [];
+  if (r.content) {
+    msgs.push({ key: 'init', from: 'CUSTOMER', text: r.content, time: dateTime(r.createdAt), ts: secTs(baseDate), order: 0 });
+  }
+
+  const pushLines = (raw, from, fallbackDate, baseOrder) => {
+    if (!raw) return;
+    raw.split('\n').forEach((line, idx) => {
+      const m = line.match(/^\[(\d{2}):(\d{2})(?::(\d{2}))?\s+(\d{2})\/(\d{2})\]\s*(.*)$/);
+      if (m) {
+        const [, hh, mm, ss = '00', dd, mo, text] = m;
+        const d = new Date(baseYear, Number(mo) - 1, Number(dd), Number(hh), Number(mm), Number(ss), 0);
+        msgs.push({ key: `${from}-${idx}`, from, text, time: `${dd}/${mo}/${baseYear} ${hh}:${mm}`, ts: d.getTime(), order: baseOrder + idx });
+      } else if (line.trim()) {
+        const d = fallbackDate ? new Date(fallbackDate) : baseDate;
+        msgs.push({ key: `${from}-${idx}`, from, text: line, time: dateTime(fallbackDate), ts: secTs(d), order: baseOrder + idx });
+      }
+    });
+  };
+
+  pushLines(r.customerReply, 'CUSTOMER', r.createdAt, 100);
+  pushLines(r.response, 'STAFF', r.resolvedAt || r.createdAt, 200);
+
+  return msgs.sort((a, b) => (a.ts - b.ts) || (a.order - b.order));
 }

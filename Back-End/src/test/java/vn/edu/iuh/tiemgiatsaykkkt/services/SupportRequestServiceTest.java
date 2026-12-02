@@ -117,7 +117,7 @@ class SupportRequestServiceTest {
 
         assertNotNull(response);
         assertEquals("RESOLVED", response.getStatus());
-        assertEquals("Đã giải quyết thỏa đáng", response.getResponse());
+        assertTrue(response.getResponse().endsWith("] Đã giải quyết thỏa đáng"));
         assertEquals(10L, response.getHandledById());
         assertEquals("Nhân viên tư vấn", response.getHandledByName());
         assertNotNull(response.getResolvedAt());

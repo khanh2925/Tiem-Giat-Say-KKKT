@@ -1,19 +1,66 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Avatar, Button, Card, DatePicker, Flex, Select, Table, Tag, Typography } from 'antd';
+import { Avatar, Button, Card, DatePicker, Divider, Flex, Modal, Select, Table, Tag, Typography } from 'antd';
 import StatusChip from '../../components/common/StatusChip';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, ErrorBox, NameAvatar, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL, PROMO_STATE, promoStateOf } from '../../constants/status';
-import { vnd, orderCode, dateTime, date, receivedInRange, unit } from '../../utils/format';
+import { vnd, orderCode, dateTime, date, receivedInRange, unit, shipText, qtyText } from '../../utils/format';
+import { inHoaDon } from '../../utils/hoaDon';
 
-const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
-const ADMIN_SAMPLES = ['DH-0004', 'giao', '09', 'giặt'];
 // Bỏ dấu, viết thường, bỏ khoảng trắng/gạch để "dh0004" khớp "DH-0004", "binh" khớp "Bình"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
 const sub = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
+
+// Người lấy / giao đồ theo bảng phân công: lượt đã xong ghi tên người thực tế đi; chưa xong ghi kèm tình trạng lượt.
+// Không có lượt nào: chiều tận nhà thì "Chưa phân", còn lại là khách tự mang tới / tự tới quầy lấy
+const TRIP = { ASSIGNED: 'đã phân, chưa đi', DELIVERING: 'đang đi', FAILED: 'đi hụt' };
+const leg = (shipper, trip, atHome, cancelled) => trip
+  ? <>{shipper || '—'}{TRIP[trip] && <><br />{sub(TRIP[trip])}</>}</>
+  : sub(cancelled ? '—' : atHome ? 'Chưa phân' : 'Tại quầy');
+
+// Chi tiết đơn cho quản lý (chỉ xem), trình bày như tờ hóa đơn: thông tin đơn, các món, tiền, thanh toán
+const line = (left, right, strong) => <Flex justify="space-between" gap={12}><Typography.Text strong={strong}>{left}</Typography.Text><Typography.Text strong={strong}>{right}</Typography.Text></Flex>;
+function ChiTietDonModal({ order: o, onClose }) {
+  const [payment, setPayment] = useState();
+  useEffect(() => { setPayment(undefined); if (o) api.get(`/api/payments/order/${o.id}`).then(setPayment).catch(() => setPayment(null)); }, [o]);
+  if (!o) return null;
+  const cancelled = o.status === 'CANCELLED';
+  return (
+    <Modal open onCancel={onClose} width={460} centered
+      title={<Flex align="center" gap={10}>Chi tiết đơn <span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>}
+      footer={[payment && <Button key="in" icon={<Icon name="printer" size={14} />} onClick={() => inHoaDon(o, payment)}>In hóa đơn</Button>,
+        <Button key="dong" type="primary" onClick={onClose}>Đóng</Button>]}>
+      <Flex vertical gap={4}>
+        {line('Khách', <>{o.customerName} · {o.customerPhone}</>)}
+        {line('Ngày nhận đồ', dateTime(o.receivedDate) || '—')}
+        {line('NV tiếp nhận', o.receivingStaffName || sub('Chưa nhận đồ'))}
+        {line('Giao nhận', shipText(o))}
+        {line('Người lấy', leg(o.pickupShipper, o.pickupTrip, o.isPickup, cancelled))}
+        {line('Người giao', leg(o.returnShipper, o.returnTrip, o.isDelivery, cancelled))}
+      </Flex>
+      <Divider dashed style={{ margin: '12px 0' }} />
+      <Flex vertical gap={8}>
+        {o.items.map((i, k) => <Flex key={k} justify="space-between" gap={12}>
+          <div><b>{i.serviceName}</b><br />{sub(`${qtyText(i.quantity, i.unit)} × ${vnd(i.unitPrice)}`)}</div>
+          <span>{vnd(i.subtotal)}</span>
+        </Flex>)}
+      </Flex>
+      <Divider dashed style={{ margin: '12px 0' }} />
+      <Flex vertical gap={4}>
+        {o.shippingFee > 0 && line('Phí giao nhận', vnd(o.shippingFee))}
+        {o.discountAmount > 0 && line(`Khuyến mãi ${o.promotionName || ''}`, '−' + vnd(o.discountAmount))}
+        {line('Tổng tiền', <span style={{ fontSize: 18 }}>{vnd(o.totalPrice)}</span>, true)}
+      </Flex>
+      <Divider dashed style={{ margin: '12px 0' }} />
+      {payment === undefined ? sub('Đang tải thanh toán…') : payment
+        ? <Flex vertical gap={4}>{line('Đã thu', vnd(payment.amount))}{line('Hình thức', payment.paymentMethodName)}{line('Thời gian thu', dateTime(payment.paymentDate))}</Flex>
+        : <Tag color={cancelled ? 'default' : 'warning'} bordered={false}>{cancelled ? 'Đơn đã hủy' : 'Chưa thu tiền'}</Tag>}
+    </Modal>
+  );
+}
 
 // Tra cứu chung (backend chưa có API tìm chung nên tải về rồi lọc ở trình duyệt), mỗi vai trò tra phần việc của mình:
 // nhân viên quầy: đơn, khách, dịch vụ, khuyến mãi đang chạy; quản lý: đơn (chỉ xem, không xử lý), nhân viên, dịch vụ, khuyến mãi
@@ -28,13 +75,14 @@ export default function TraCuu() {
   const [tab, setTab] = useState('orders');
   const [status, setStatus] = useState('ALL');
   const [receivedRange, setReceivedRange] = useState(null);
+  const [viewing, setViewing] = useState(null);   // đơn quản lý đang xem chi tiết
 
   const load = () => (isAdmin
     ? Promise.all([api.get('/api/orders'), api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
-        .then(([orders, employees, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }))
+        .then(([orders, employees, services, promotions]) => { setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }); setError(''); })
     // Nhân viên quầy xem khuyến mãi đang chạy (để báo khách tại quầy); danh sách đầy đủ chỉ quản lý xem
     : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services'), api.get('/api/promotions/active')])
-        .then(([orders, customers, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions })))
+        .then(([orders, customers, services, promotions]) => { setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions }); setError(''); }))
     .catch(e => { setError(e.message); return false; });
   useEffect(() => { load(); }, []);
 
@@ -45,7 +93,7 @@ export default function TraCuu() {
 
   const orders = data ? data.orders.filter(o =>
     receivedInRange(o.receivedDate, from, to) && (status === 'ALL' || o.status === status) &&
-    hit(orderCode(o.id) + o.customerName + o.customerPhone + o.items.map(i => i.serviceName).join(' '))) : [];
+    hit(orderCode(o.id) + o.customerName + o.customerPhone + o.items.map(i => i.serviceName).join(' ') + (o.receivingStaffName || '') + (o.pickupShipper || '') + (o.returnShipper || ''))) : [];
   const customers = data ? data.customers.filter(c => hit(c.name + c.phoneNumber + c.email)) : [];
   const services = data ? data.services.filter(s => hit(s.name + s.categoryName)) : [];
   const employees = data ? data.employees.filter(e => hit(e.name + e.phoneNumber + e.email + ROLE_LABEL[e.roleName])) : [];
@@ -66,6 +114,8 @@ export default function TraCuu() {
       { title: 'Khách', width: 200, render: (o) => <><b>{o.customerName}</b><br />{sub(o.customerPhone)}</> },
       { title: 'Đồ', render: (o) => <Typography.Text type="secondary" ellipsis>{o.items.map(i => i.serviceName).join(', ')}</Typography.Text> },
       { title: 'Ngày nhận', width: 150, render: (o) => dateTime(o.receivedDate) || '—' },
+      isAdmin && { title: 'Người lấy', width: 150, render: (o) => leg(o.pickupShipper, o.pickupTrip, o.isPickup, o.status === 'CANCELLED') },
+      isAdmin && { title: 'Người giao', width: 150, render: (o) => leg(o.returnShipper, o.returnTrip, o.isDelivery, o.status === 'CANCELLED') },
       { title: 'Tổng', align: 'right', width: 120, render: (o) => <b>{vnd(o.totalPrice)}</b> },
       { title: 'Trạng thái', width: 180, render: (o) => <StatusChip status={o.status} /> },
       // Xử lý đơn là việc của nhân viên quầy: quản lý chỉ tra cứu, không mở màn xử lý
@@ -112,7 +162,7 @@ export default function TraCuu() {
 
       <ErrorBox text={error} />
 
-      {/* Tab loại kết quả + lọc trạng thái ở tiêu đề khung; từ khóa thử nhanh ở góc phải */}
+      {/* Tab loại kết quả + lọc trạng thái ở tiêu đề khung */}
       <Card style={{ height: FULL_H, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
         title={<Flex align="center" gap={10} wrap>
           <Tabs items={tabs} value={tab} onChange={setTab} />
@@ -121,13 +171,13 @@ export default function TraCuu() {
               options={[{ value: 'ALL', label: 'Mọi trạng thái' }, ...ORDER_STATUS_KEYS.map(k => ({ value: k, label: ORDER_STATUS[k].label }))]} />
             <DatePicker.RangePicker value={receivedRange} onChange={setReceivedRange} format="DD/MM/YYYY" placeholder={['Nhận từ ngày', 'Nhận đến ngày']} />
           </>}
-        </Flex>}
-        extra={<Flex align="center" gap={6}><Typography.Text type="secondary">Thử nhanh:</Typography.Text>{(isAdmin ? ADMIN_SAMPLES : SAMPLES).map(s => <Button key={s} size="small" onClick={() => setKeyword(s)}>{s}</Button>)}</Flex>}>
+        </Flex>}>
         <Table key={tab} rowKey="id" size="middle" loading={!data && !error} columns={columns[tab]} dataSource={rows[tab]} pagination={false}
-          scroll={{ x: 800, y: 'calc(100dvh - 255px)' }}
+          scroll={{ x: isAdmin ? 1300 : 800, y: 'calc(100dvh - 255px)' }}
           locale={{ emptyText: `Không có kết quả${keyword ? ` cho “${keyword}”` : ''}. Thử gõ ngắn hơn${isAdmin ? '.' : ', tìm theo SĐT (0901…) hoặc mã đơn (DH-0004).'}` }}
-          onRow={(r) => (tab === 'orders' && !isAdmin ? { onClick: () => openOrder(r.id), style: { cursor: 'pointer' } } : {})} />
+          onRow={(r) => (tab === 'orders' ? { onClick: () => (isAdmin ? setViewing(r) : openOrder(r.id)), style: { cursor: 'pointer' } } : {})} />
       </Card>
+      <ChiTietDonModal order={viewing} onClose={() => setViewing(null)} />
     </div>
   );
 }

@@ -17,7 +17,6 @@ import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.CustomerRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
-import vn.edu.iuh.tiemgiatsaykkkt.repositories.PaymentRepository;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -34,18 +33,18 @@ import static org.mockito.Mockito.when;
 class ReportServiceTest {
     @Mock private OrderRepository orderRepository;
     @Mock private CustomerRepository customerRepository;
-    @Mock private PaymentRepository paymentRepository;
     @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @InjectMocks private ReportService reportService;
 
     @Test
-    void summaryUsesSuccessfulPaymentsAndCountsOrdersPerService() {
+    void summaryCountsRevenueOnlyForCompletedOrdersAndCountsOrdersPerService() {
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service laundryService =
                 new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
         laundryService.setName("Giặt sấy");
 
         Order included = order(OrderStatus.COMPLETED, LocalDateTime.of(2026, 10, 10, 9, 0));
         included.setOrderDetails(List.of(detail(laundryService, 2.5)));
+        included.setPayment(payment(120_000, PaymentStatus.SUCCESS, LocalDateTime.of(2026, 10, 15, 10, 0)));
         Order notReceived = order(OrderStatus.PENDING, null);
         notReceived.setOrderDetails(List.of(detail(laundryService, 100)));
         Order cancelled = order(OrderStatus.CANCELLED, LocalDateTime.of(2026, 10, 12, 9, 0));
@@ -54,10 +53,6 @@ class ReportServiceTest {
 
         when(customerRepository.count()).thenReturn(2L);
         when(customerRepository.countByActiveTrue()).thenReturn(1L);
-
-        when(paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
-                eq(PaymentStatus.SUCCESS), any(), any()))
-                .thenReturn(List.of(payment(120_000, PaymentStatus.SUCCESS, LocalDateTime.of(2026, 10, 15, 10, 0))));
 
         Employee shipper = new Employee();
         shipper.setId(4L);
@@ -84,28 +79,32 @@ class ReportServiceTest {
     }
 
     @Test
-    void summaryIncludesBothBoundaryDatesAndUsesPaymentDateIndependentlyOfOrderDate() {
+    void summaryIncludesBoundaryDatesAndIgnoresRevenueFromNonCompletedOrders() {
         LocalDateTime first = LocalDateTime.of(2026, 10, 1, 0, 0);
         LocalDateTime nextMonth = LocalDateTime.of(2026, 11, 1, 0, 0);
         Order oldOrder = order(OrderStatus.COMPLETED, first.minusDays(1));
-        Order unpaidOrder = order(OrderStatus.PENDING_PAYMENT, first);
-        unpaidOrder.setTotalPrice(9_000_000.0);
-        when(orderRepository.findAllForReport()).thenReturn(List.of(oldOrder, unpaidOrder,
-                order(OrderStatus.COMPLETED, nextMonth.minusNanos(1)),
-                order(OrderStatus.PENDING, nextMonth), order(OrderStatus.PENDING, null)));
+        oldOrder.setPayment(payment(100_000, PaymentStatus.SUCCESS, first));
 
-        Payment latePayment = payment(100_000, PaymentStatus.SUCCESS, first);
-        latePayment.setOrder(oldOrder);
-        when(paymentRepository.findByStatusAndPaymentDateGreaterThanEqualAndPaymentDateLessThan(
-                eq(PaymentStatus.SUCCESS), eq(first), eq(nextMonth)))
-                .thenReturn(List.of(latePayment, payment(20_000, PaymentStatus.SUCCESS, nextMonth.minusNanos(1))));
+        // Đơn chưa hoàn tất (kể cả đã thanh toán trước) không được tính vào doanh thu, chỉ thống kê trạng thái
+        Order prepaidReadyOrder = order(OrderStatus.READY_FOR_PICKUP, first);
+        prepaidReadyOrder.setTotalPrice(9_000_000.0);
+        prepaidReadyOrder.setPayment(payment(9_000_000, PaymentStatus.SUCCESS, first));
+
+        Order completedInRange = order(OrderStatus.COMPLETED, nextMonth.minusNanos(1));
+        completedInRange.setPayment(payment(20_000, PaymentStatus.SUCCESS, nextMonth.minusNanos(1)));
+
+        when(orderRepository.findAllForReport()).thenReturn(List.of(oldOrder, prepaidReadyOrder,
+                completedInRange, order(OrderStatus.PENDING, nextMonth), order(OrderStatus.PENDING, null)));
 
         ReportSummaryResponse result = reportService.summary(first.toLocalDate(),
                 nextMonth.minusDays(1).toLocalDate());
 
         assertEquals(2, result.getTotalOrders());
         assertEquals(1, result.getCompletedOrders());
-        assertEquals(120_000, result.getRevenue());
+        assertEquals(1, result.getPaidOrders());
+        assertEquals(20_000, result.getRevenue());
+        assertEquals(1L, result.getOrdersByStatus().get(OrderStatus.READY_FOR_PICKUP.name()));
+        assertEquals(1L, result.getOrdersByStatus().get(OrderStatus.COMPLETED.name()));
     }
 
     @Test

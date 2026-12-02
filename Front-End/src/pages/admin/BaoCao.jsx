@@ -70,8 +70,10 @@ export default function BaoCao() {
 }
 
 function ReportBody({ report }) {
-  // TB mỗi lần thu tiền (cùng tập với doanh thu)
-  const avgOrder = report.paidOrders ? report.revenue / report.paidOrders : 0;
+  // TB mỗi đơn hoàn tất (cùng tập với doanh thu)
+  const completedCount = report.completedOrders || 0;
+  const otherOrdersCount = Math.max(0, (report.totalOrders || 0) - completedCount);
+  const avgOrder = completedCount ? report.revenue / completedCount : 0;
   const statuses = Object.entries(report.ordersByStatus || {});
   const maxStatus = Math.max(1, ...statuses.map(([, n]) => n));
   // Số đơn có dùng từng dịch vụ
@@ -91,10 +93,10 @@ function ReportBody({ report }) {
     <>
       {/* 4 ô chỉ số chính */}
       <Row gutter={[16, 16]}>
-        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng doanh thu" figure={vnd(report.revenue)} sub={`Tiền đã thu từ ${report.paidOrders} đơn`} icon="card" variant="primary" /></Col>
-        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng số đơn giặt" figure={report.totalOrders} sub={`${report.completedOrders} đơn đã hoàn tất`} icon="orders" /></Col>
-        <Col xs={24} sm={12} xl={6}><StatCard label="Giá trị TB / đơn" figure={vnd(avgOrder)} sub="Tính trên các đơn đã thu tiền" icon="chart" /></Col>
-        <Col xs={24} sm={12} xl={6}><StatCard label="Khách hàng sử dụng" figure={report.servedCustomers} sub={`Có đơn trong khoảng · ${report.totalCustomers} tài khoản`} icon="users" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng doanh thu" figure={vnd(report.revenue)} sub={`Chỉ tính từ ${completedCount} đơn hoàn tất`} icon="card" variant="primary" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Tổng số đơn giặt" figure={report.totalOrders} sub={report.totalOrders ? `${completedCount} hoàn tất · ${otherOrdersCount} đơn trạng thái khác` : 'Chưa có đơn trong khoảng này'} icon="orders" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Giá trị TB / đơn" figure={vnd(avgOrder)} sub="Tính trên các đơn đã hoàn tất" icon="chart" /></Col>
+        <Col xs={24} sm={12} xl={6}><StatCard label="Khách hàng đặt đơn" figure={report.servedCustomers} sub={`Đã đặt đơn trong kỳ (hệ thống có ${report.totalCustomers} tài khoản)`} icon="users" /></Col>
       </Row>
 
       {/* Các khung cao bằng nhau tới đáy màn hình */}

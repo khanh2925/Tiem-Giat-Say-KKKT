@@ -32,6 +32,11 @@ public class PromotionService {
         return toResponseList(repository.findValidPromotions(today));
     }
 
+    // Trang Khuyến mãi của khách: đang chạy + sắp chạy
+    public List<PromotionResponse> findCurrentAndUpcoming() {
+        return toResponseList(repository.findNotEnded(LocalDate.now()));
+    }
+
     // Lấy các khuyến mãi hợp lệ vào ngày hôm nay thỏa mãn số kg
     public List<PromotionResponse> findValidPromotionsForKg(Integer kg) {
         LocalDate today = LocalDate.now();
@@ -52,6 +57,9 @@ public class PromotionService {
     @Transactional
     public PromotionResponse create(PromotionRequest request) {
         validateRequest(request, null);
+        if (request.getEndDate() != null && request.getEndDate().isBefore(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày kết thúc không được trước hôm nay");
+        }
 
         Promotion promotion = new Promotion();
         promotion.setName(request.getName().trim());
@@ -72,6 +80,10 @@ public class PromotionService {
         }
 
         validateRequest(request, id);
+        if (request.getEndDate() != null && !request.getEndDate().equals(existing.getEndDate())
+                && request.getEndDate().isBefore(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày kết thúc không được trước hôm nay");
+        }
 
         int existingKg = existing.getKg() != null ? existing.getKg() : 0;
         int requestedKg = request.getKg() != null ? request.getKg() : 0;

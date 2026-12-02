@@ -6,7 +6,7 @@ import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, receivedInRange, shipText, unit } from '../../utils/format';
+import { vnd, orderCode, dateTime, receivedInRange, shipText, qtyText } from '../../utils/format';
 import { useBase } from '../../context/AuthContext';
 import './NhanVien.css';
 
@@ -49,7 +49,7 @@ const SIDE_COLUMNS = ['SHIPPED', 'FAILED'];   // cột phụ (đã giao chưa th
 
 // Bỏ dấu, viết thường để tìm "bich" ra "Bích"
 const norm = (s) => (s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/[\s-]/g, '');
-const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} ×${i.quantity.toLocaleString('vi-VN')} ${unit(i.unit)}`).join(', ');
+const itemsText = (o) => (o.items || []).map(i => `${i.serviceName} × ${qtyText(i.quantity, i.unit)}`).join(', ');
 // R15: đồ giặt xong nằm ở tiệm quá 30 ngày -> nhắc nhân viên gọi khách tới lấy
 // Giao hụt 2 lần: đơn đã thôi giao tận nhà, lẫn với đơn "Tự tới lấy" thường -> nhắc gọi khách tới quầy
 const holdTag = (o) => <>
@@ -66,7 +66,7 @@ const shipLine = (o) => <Flex align="center" gap={6} style={{ whiteSpace: 'nowra
 export default function DonHang() {
   const base = useBase();   // '/admin' hoặc '/employee'
   const navigate = useNavigate();
-  const { message } = App.useApp();
+  const { message, modal } = App.useApp();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -82,7 +82,7 @@ export default function DonHang() {
   const setParam = (key, value) => setParams(p => { p.set(key, value); return p; }, { replace: true });
 
   const load = () => api.get('/api/orders')
-    .then(setOrders)
+    .then(list => { setOrders(list); setError(''); })
     .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
@@ -114,12 +114,19 @@ export default function DonHang() {
   const openDetail = (o) => navigate(`${base}/don-hang/${o.id}`);
   const emptyText = keyword ? `Không có kết quả cho “${keyword}”.` : 'Không có đơn nào ở mục này.';
 
+  // Đổi trạng thái là việc không quay lại được: hỏi lại trước
+  const askStatus = (o, to) => modal.confirm({
+    title: `Chuyển ${orderCode(o.id)} sang "${ORDER_STATUS[to].label}"?`,
+    content: o.customerName || o.receiverName, okText: 'Đồng ý', cancelText: 'Hủy',
+    onOk: () => changeStatus(o, to)
+  });
+
   // Nút việc tiếp theo; size 'large' cho dạng thẻ (bấm bằng tay trên điện thoại)
   const actionButton = (o, size = 'small') => {
     const a = nextAction(o);
     if (!a) return null;
     if (a.wait) return <Typography.Text type="secondary">{a.label}</Typography.Text>;
-    const run = (e) => { e.stopPropagation(); a.to ? changeStatus(o, a.to) : a.go ? navigate(`${base}/${a.go}/${o.id}`) : openDetail(o); };
+    const run = (e) => { e.stopPropagation(); a.to ? askStatus(o, a.to) : a.go ? navigate(`${base}/${a.go}/${o.id}`) : openDetail(o); };
     const busy = !!busyIds[o.id];
     return <Button size={size} type={size === 'large' ? 'primary' : 'default'} block={size !== 'large'} loading={busy} disabled={busy} onClick={run}>{a.label}</Button>;
   };

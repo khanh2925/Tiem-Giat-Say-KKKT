@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Stepper, Loading, Empty, ErrorBox } from '../../components/common/ui';
-import { orderCode, vnd, unit, QTY, chuanSoLuong } from '../../utils/format';
+import { orderCode, vnd, unit, qtyText, QTY, chuanSoLuong } from '../../utils/format';
 import { readPhoto } from '../../utils/image';
 import './NhanVien.css';
 
@@ -33,6 +33,16 @@ export default function NVKiemDo() {
 
   if (error) return <div className="page"><ErrorBox text={error} /></div>;
   if (!order) return <div className="page"><Loading /></div>;
+  // Chỉ kiểm đồ khi đồ đã về tiệm và chưa chốt. Đơn còn chờ tiếp nhận mà khách mang đồ tới: bấm nhận đồ rồi kiểm luôn
+  const receive = () => { setBusy(true); api.put(`/api/orders/${id}/status?status=PENDING_PAYMENT`).then(setOrder).catch((e) => setError(e.message)).finally(() => setBusy(false)); };
+  if (order.status !== 'PENDING_PAYMENT') return (
+    <div className="page"><Alert type="info" showIcon message={order.status === 'PENDING' ? 'Đơn chưa nhận đồ. Khách đã mang đồ tới thì nhận đồ để kiểm.' : 'Đơn này đã kiểm đồ xong.'}
+      action={<Flex gap={8} wrap>
+        {order.status === 'PENDING' && <Button type="primary" loading={busy} onClick={receive}>{order.isPickup ? 'Khách tự mang tới, kiểm luôn' : 'Đã nhận đồ, kiểm luôn'}</Button>}
+        <Button onClick={() => navigate(`${base}/don-hang/${id}`)}>Về chi tiết đơn</Button>
+      </Flex>} /></div>
+  );
+  const intake = order.images.filter((im) => im.stage !== 'PACKED');
 
   // Giá trị đang hiển thị của 1 món = bản đã sửa (nếu có) hoặc bản gốc
   const valueOf = (it) => ({ quantity: it.quantity, itemCondition: it.itemCondition || '', ...edits[it.detailId] });
@@ -103,7 +113,7 @@ export default function NVKiemDo() {
             return (
               <Card key={it.detailId} title={it.serviceName} extra={<b>{vnd(Number(v.quantity || 0) * it.unitPrice)}</b>}>
                 <Flex vertical gap={12}>
-                  <Typography.Text type="secondary">Khách khai {it.quantity.toLocaleString('vi-VN')} {unit(it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
+                  <Typography.Text type="secondary">Khách khai {qtyText(it.quantity, it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
                   <Flex vertical gap={4}>
                     <span className="lbl">{isKg ? 'Cân thực tế' : 'Số lượng thực tế'}</span>
                     <Stepper size="large" showStep={isKg} typing="blur" step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)} rawUnit={it.unit}
@@ -124,14 +134,14 @@ export default function NVKiemDo() {
           })}
 
           {/* Ảnh tiếp nhận của cả đơn: chụp xong mở hộp ghi chú */}
-          <Card title={`Ảnh tiếp nhận · ${order.images.length}`}
+          <Card title={`Ảnh tiếp nhận · ${intake.length}`}
             extra={<Upload accept="image/*" capture="environment" showUploadList={false} beforeUpload={pickPhoto}>
               <Button type="primary" size="large" icon={<Icon name="camera" size={18} />}>Chụp ảnh</Button>
             </Upload>}>
-            {order.images.length === 0 ? <Empty text="Chưa có ảnh nào." /> : (
+            {intake.length === 0 ? <Empty text="Chưa có ảnh nào." /> : (
               <Image.PreviewGroup>
                 <Flex gap={12} wrap>
-                  {order.images.map((im) => (
+                  {intake.map((im) => (
                     <Flex key={im.id} vertical gap={4} style={{ width: 130 }}>
                       <Image src={im.imgUrl} alt="Ảnh tiếp nhận" width={130} height={96} style={{ objectFit: 'cover', borderRadius: 8 }} />
                       <Flex gap={4} align="center">

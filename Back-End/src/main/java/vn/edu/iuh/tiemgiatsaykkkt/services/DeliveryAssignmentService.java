@@ -120,9 +120,11 @@ public class DeliveryAssignmentService {
         Order order = a.getOrder();
         Payment payment = paymentRepository.findByOrderId(order.getId());
         boolean paidBefore = order.isPaidInFull(payment);
+        String warning = null;   // khách trả 2 lần (PayOS và cổng khác): báo luôn cho shipper
         if (order.getDeliveryPayosUrl() != null) {
             if (paidBefore) {
-                payOSService.deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+                DeliveryCheckout cancelled = payOSService.deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+                warning = cancelled != null ? cancelled.warning() : null;
             } else {
                 throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
             }
@@ -146,7 +148,7 @@ public class DeliveryAssignmentService {
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
         deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
-        return done(a, "Xác nhận giao hàng thành công");
+        return done(a, warning != null ? "Xác nhận giao hàng thành công. " + warning : "Xác nhận giao hàng thành công");
     }
 
     @Transactional
@@ -333,7 +335,7 @@ public class DeliveryAssignmentService {
             orderRepository.findByIdForUpdate(order.getId());
             orderLog.log(order.getId(), "UNASSIGN",
                     "Hủy phân công shipper" + shipperName(a) + (isReturn(a) ? " giao đồ" : " lấy đồ"),
-                    java.util.Map.of("type", a.getAssignmentType() != null ? a.getAssignmentType() : ""));
+                    java.util.Map.of("type", a.getAssignmentType() != null ? a.getAssignmentType() : "", "assignmentId", a.getId()));
         }
         deliveryAssignmentRepository.delete(a);
     }

@@ -81,7 +81,7 @@ export default function KhachHang() {
           { key: 'LOCKED', label: 'Đã khóa', count: customers.length - activeCount }
         ]} />} style={{ flex: '1 1 560px', minWidth: 0, height: '100%', overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-            scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có khách nào khớp.' }}
+            scroll={{ x: 'max-content', y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có khách nào khớp.' }}
             rowClassName={(c) => (c.id === openId ? 'ant-table-row-selected' : '')}
             onRow={(c) => ({ onClick: () => toggleDetail(c), style: { cursor: 'pointer' } })} />
         </Card>

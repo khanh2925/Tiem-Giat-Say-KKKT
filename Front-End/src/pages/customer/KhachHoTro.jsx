@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Alert, App, Button, Card, Flex, Form, Input, Modal, Radio, Select, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Form, Input, Modal, Radio, Select, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { SUPPORT_STATUS, ORDER_STATUS } from '../../constants/status';
-import { orderCode, dateTime } from '../../utils/format';
+import { orderCode, dateTime, reqCode, parseSupportChat } from '../../utils/format';
 import { BackButton, PickList } from './KhachChung';
 
 const { Text, Title } = Typography;
@@ -20,6 +20,7 @@ const Chip = ({ status }) => <StatusChip type="support" status={status} label={S
 export default function KhachHoTro() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { token } = theme.useToken();
   const initialOrderId = useLocation().state?.orderId ?? null;
   const [requests, setRequests] = useState(null);
   const [orders, setOrders] = useState([]);
@@ -67,7 +68,7 @@ export default function KhachHoTro() {
           render={r => (
             <Flex vertical gap={2}>
               <Flex align="center" justify="space-between" gap={8}>
-                <span className="mono">YC-{r.id}{r.orderId ? ' · ' + orderCode(r.orderId) : ''}</span>
+                <span className="mono">{reqCode(r.id)}{r.orderId ? ' · ' + orderCode(r.orderId) : ''}</span>
                 <Chip status={r.status} />
               </Flex>
               <Text strong ellipsis>{r.title}</Text>
@@ -79,22 +80,33 @@ export default function KhachHoTro() {
       {/* Chi tiết yêu cầu + phản hồi của tiệm */}
       {current ? (
         <Card className="kh-pane kh-detail"
-          title={<Flex align="center" gap={8}><BackButton onClick={() => setSelId(null)} /><span className="mono">YC-{current.id}</span><Chip status={current.status} /></Flex>}
+          title={<Flex align="center" gap={8}><BackButton onClick={() => setSelId(null)} /><span className="mono">{reqCode(current.id)}</span><Chip status={current.status} /></Flex>}
           extra={current.orderId && <Button size="small" onClick={() => navigate('/don-cua-toi', { state: { orderId: current.orderId } })}>Xem đơn {orderCode(current.orderId)}</Button>}>
           <Flex vertical gap={12}>
             <Title level={5} style={{ margin: 0 }}>{current.title}</Title>
-            <Card size="small" title="Bạn" extra={<Text type="secondary" style={{ fontSize: 12 }}>{dateTime(current.createdAt)}</Text>}>
-              <div style={{ whiteSpace: 'pre-line' }}>{current.content}</div>
-            </Card>
-            {current.response
-              ? <Card size="small" style={{ background: '#EEF4FC' }} title={'Tiệm KKKT' + (current.handledByName ? ' – ' + current.handledByName : '')}
-                  extra={current.resolvedAt && <Text type="secondary" style={{ fontSize: 12 }}>{dateTime(current.resolvedAt)}</Text>}>
-                  <div style={{ whiteSpace: 'pre-line' }}>{current.response}</div>
-                </Card>
-              : <Text type="secondary" role="status">Tiệm chưa trả lời. Thường trong 30 phút giờ làm việc.</Text>}
-            {current.customerReply && (
-              <Card size="small" title="Bạn nhắn thêm"><div style={{ whiteSpace: 'pre-line' }}>{current.customerReply}</div></Card>
-            )}
+            {/* Đoạn hội thoại chat 2 bên sắp xếp theo thứ tự thời gian */}
+            <Flex vertical gap={10}>
+              {parseSupportChat(current).map(m => {
+                const mine = m.from === 'CUSTOMER';
+                return (
+                  <div key={m.key} style={{
+                    maxWidth: '84%', padding: '10px 14px', borderRadius: 14,
+                    alignSelf: mine ? 'flex-end' : 'flex-start',
+                    background: mine ? token.colorPrimary : '#EEF4FC',
+                    color: mine ? '#fff' : undefined, lineHeight: 1.5, whiteSpace: 'pre-line'
+                  }}>
+                    <div style={{ fontSize: 12, opacity: mine ? 0.85 : 0.7, marginBottom: 2 }}>
+                      <b>{mine ? 'Bạn' : 'Tiệm KKKT' + (current.handledByName ? ' – ' + current.handledByName : '')}</b>
+                      {m.time ? ' · ' + m.time : ''}
+                    </div>
+                    {m.text}
+                  </div>
+                );
+              })}
+              {!current.response && (
+                <Text type="secondary" role="status">Tiệm chưa trả lời. Thường trong 30 phút giờ làm việc.</Text>
+              )}
+            </Flex>
             {DONE.includes(current.status) && <Alert type="success" showIcon message="Tiệm đã xử lý xong. Vẫn cần hỗ trợ thì nhắn thêm bên dưới." />}
             {/* Nhắn thêm: yêu cầu đã xong cũng mở lại được, chuyển về tab Đang mở */}
             <ReplyBox key={current.id} requestId={current.id} onSent={async () => { await load(); setTab('open'); setSelId(current.id); }} />

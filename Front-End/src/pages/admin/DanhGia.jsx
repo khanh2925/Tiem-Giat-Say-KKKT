@@ -34,7 +34,6 @@ export default function DanhGia() {
     .catch(e => message.error(e.message));
 
   const toggleServiceFilter = (name) => setServiceName(prev => (prev === name ? null : name));
-
   // Danh sách dịch vụ xuất hiện trong các đánh giá để lọc
   const serviceOptions = [...new Set(reviews.flatMap(r => (r.serviceSummary ? r.serviceSummary.split(', ') : [])))]
     .sort((a, b) => a.localeCompare(b, 'vi'))
