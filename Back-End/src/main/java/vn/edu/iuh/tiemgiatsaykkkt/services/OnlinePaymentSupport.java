@@ -122,6 +122,16 @@ public class OnlinePaymentSupport {
         order.setPayment(deliveryPayment);
     }
 
+    public void logDuplicatePaymentWarning(Order order, String methodName, String transactionId) {
+        try {
+            orderLog.log(order.getId(), "PAYMENT_WARNING",
+                    "Khách trả 2 lần, cần hoàn tiền (" + methodName + ", mã GD: " + transactionId + ")",
+                    Map.of("method", methodName, "transactionId", transactionId != null ? transactionId : ""));
+        } catch (RuntimeException ex) {
+            log.warn("Không ghi được cảnh báo thanh toán trùng cho đơn {}: {}", order.getId(), ex.getMessage());
+        }
+    }
+
     private void recordPayment(Order order, Payment payment, Long fixedMethodId, String methodName, String methodDescription, String transactionId) {
         // T9: Tìm phương thức theo mã cố định trước để đổi tên ở màn Admin không tạo thêm dòng trùng
         PaymentMethod method = findGatewayMethod(fixedMethodId, methodName)

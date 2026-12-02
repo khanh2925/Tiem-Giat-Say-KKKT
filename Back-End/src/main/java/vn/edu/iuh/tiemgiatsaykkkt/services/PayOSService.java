@@ -40,7 +40,7 @@ public class PayOSService {
 
     public enum DeliveryAction { CREATE, CHECK, CANCEL }
 
-    public record DeliveryCheckout(boolean paid, boolean pending, String paymentUrl, String qrCode) {
+    public record DeliveryCheckout(boolean paid, boolean pending, String paymentUrl, String qrCode, String warning) {
     }
 
     public PayOSService(
@@ -79,8 +79,9 @@ public class PayOSService {
     // DeliveryAssignmentService keeps the order locked while creating, checking or canceling the link.
     DeliveryCheckout deliveryCheckout(Order order, Payment payment, DeliveryAction action) {
         boolean alreadyPaid = order.isPaidInFull(order.getPayment()) || order.isPaidInFull(payment);
+        String warning = null;
         if (order.getDeliveryPayosUrl() != null) {
-            syncDeliveryCheckout(order, payment, action == DeliveryAction.CANCEL || alreadyPaid);
+            warning = syncDeliveryCheckout(order, payment, action == DeliveryAction.CANCEL || alreadyPaid);
         }
         boolean paid = order.isPaidInFull(order.getPayment()) || order.isPaidInFull(payment);
         if (!paid && order.getDeliveryPayosUrl() == null && action == DeliveryAction.CREATE) {
@@ -101,10 +102,10 @@ public class PayOSService {
             order.setDeliveryPayosQr(link.getQrCode());
         }
         return new DeliveryCheckout(paid, order.getDeliveryPayosUrl() != null,
-                paid ? null : order.getDeliveryPayosUrl(), paid ? null : order.getDeliveryPayosQr());
+                paid ? null : order.getDeliveryPayosUrl(), paid ? null : order.getDeliveryPayosQr(), warning);
     }
 
-    private void syncDeliveryCheckout(Order order, Payment payment, boolean cancel) {
+    private String syncDeliveryCheckout(Order order, Payment payment, boolean cancel) {
         Long code = order.getDeliveryPayosCode();
         PaymentLink link = getDeliveryLink(code);
         if (cancel && link.getStatus() == PaymentLinkStatus.PENDING && Objects.equals(link.getAmountPaid(), 0L)) {
@@ -115,13 +116,18 @@ public class PayOSService {
             }
             requireMatchingLink(code, link);
         }
+        String warning = null;
         if (link.getStatus() == PaymentLinkStatus.PAID) {
             if (order.getTotalPrice() == null || !Objects.equals(link.getAmountPaid(), Math.round(order.getTotalPrice()))) {
                 throw new IllegalStateException("Số tiền PayOS đã nhận không khớp với đơn hàng");
             }
-            if (!order.isPaidInFull(payment)) {
-                support.recordDeliveryPayosPayment(order, payment, METHOD_NAME, METHOD_DESC,
-                        isBlank(link.getId()) ? String.valueOf(code) : link.getId());
+            String txnId = isBlank(link.getId()) ? String.valueOf(code) : link.getId();
+            Payment existing = order.getPayment() != null ? order.getPayment() : payment;
+            if (!order.isPaidInFull(existing)) {
+                support.recordDeliveryPayosPayment(order, existing, METHOD_NAME, METHOD_DESC, txnId);
+            } else if (!Objects.equals(txnId, existing.getTransactionId())) {
+                support.logDuplicatePaymentWarning(order, METHOD_NAME, txnId);
+                warning = "Khách trả 2 lần, báo tiệm kiểm tra hoàn tiền cho khách";
             }
             order.setDeliveryPayosUrl(null);
             order.setDeliveryPayosQr(null);
@@ -133,6 +139,7 @@ public class PayOSService {
         } else if (cancel) {
             throw new IllegalArgumentException("Giao dịch PayOS đang xử lý hoặc đã nhận một phần tiền. Hãy kiểm tra lại trước khi thu tiền mặt.");
         }
+        return warning;
     }
 
     private PaymentLink getDeliveryLink(Long code) {

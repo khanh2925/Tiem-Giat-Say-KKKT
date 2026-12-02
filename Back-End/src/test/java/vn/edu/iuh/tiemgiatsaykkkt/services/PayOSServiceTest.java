@@ -324,6 +324,32 @@ class PayOSServiceTest {
         verify(paymentRequests).cancel(code);
     }
 
+    @Test
+    void deliveryPayosLogsWarningAndAlertsShipperOnDuplicatePaid() {
+        long code = 10_000_789L;
+        Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
+        order.setDeliveryPayosCode(code);
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/dup");
+        Payment existing = new Payment();
+        existing.setAmount(30_000.0);
+        existing.setStatus(PaymentStatus.SUCCESS);
+        existing.setTransactionId("old-online-txn");
+
+        PaymentLink paidLink = deliveryLink(code, PaymentLinkStatus.PAID);
+        paidLink.setId("shipper-payos-txn");
+        paidLink.setAmountPaid(30_000L);
+        when(paymentRequests.get(code)).thenReturn(paidLink);
+
+        var checkout = service.deliveryCheckout(order, existing, PayOSService.DeliveryAction.CHECK);
+
+        assertTrue(checkout.paid());
+        assertFalse(checkout.pending());
+        assertNotNull(checkout.warning());
+        assertTrue(checkout.warning().contains("hoàn tiền"));
+        verify(orderLog).log(eq(10L), eq("PAYMENT_WARNING"), contains("Khách trả 2 lần, cần hoàn tiền"), anyMap());
+        verify(paymentRepository, never()).save(any());
+    }
+
     private PaymentLink deliveryLink(long code, PaymentLinkStatus status) {
         PaymentLink link = new PaymentLink();
         link.setId("payos-link");
