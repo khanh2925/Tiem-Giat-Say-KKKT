@@ -7,7 +7,7 @@ import OrderTimeline from '../../components/common/OrderTimeline';
 import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong, qtyText } from '../../utils/format';
 import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
@@ -57,6 +57,7 @@ export default function ChiTietDon() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { message, modal } = App.useApp();
   const [order, setOrder] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [gatewayLoading, setGatewayLoading] = useState(false);
   const [payment, setPayment] = useState(null);
   const [services, setServices] = useState([]);
@@ -68,9 +69,9 @@ export default function ChiTietDon() {
 
   // Tải đơn + thanh toán (chưa thanh toán thì backend trả 404 → coi như null)
   const load = () => Promise.all([
-    api.get(`/api/orders/${id}`).then(setOrder).catch(e => setLoadError(e.message)),
+    api.get(`/api/orders/${id}`).then(setOrder),
     api.get(`/api/payments/order/${id}`).then(setPayment).catch(() => setPayment(null))
-  ]);
+  ]).catch(e => { setLoadError(e.message); return false; });
   useEffect(() => {
     load();
     api.get('/api/services').then(setServices).catch(() => { });
@@ -93,6 +94,8 @@ export default function ChiTietDon() {
 
   // Gọi 1 API thay đổi đơn, xong thì tải lại; lỗi nghiệp vụ hiện thông báo
   const run = async (call, okText) => {
+    if (busy) return false;
+    setBusy(true);
     try {
       await call();
       load();
@@ -101,6 +104,8 @@ export default function ChiTietDon() {
     } catch (e) {
       message.error(e.message);
       return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -122,9 +127,9 @@ export default function ChiTietDon() {
   };
 
   const shipHome = order.isDelivery && order.receiverStreet;
-  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
+  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED' || order.status === 'FAILED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
-  const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
+  const atCounter = shipHome && (order.status === 'READY_FOR_PICKUP' || order.status === 'FAILED');
   // T21: Đơn hẹn giao tận nhà mà khách tới quầy lấy thì chỉ thu Tiền mặt tại quầy để trừ phí chiều giao và đóng lượt shipper
   const payMethods = atCounter ? methods.filter(m => !isPayOSMethod(m) && !isVNPayMethod(m)) : methods;
   const chosenMethod = payMethods.find(m => m.id === pay.methodId);
@@ -160,7 +165,7 @@ export default function ChiTietDon() {
   // Nút sang bước kế (bước cần hỏi lại thì bọc Popconfirm)
   // Bước kiểm đồ dùng chung một màn Kiểm đồ (như khi bấm "Kiểm đồ ngay" lúc tạo đơn)
   const nextBtn = (next?.to || next?.go) && (
-    <Button type={next.soft ? 'default' : 'primary'} icon={<Icon name="next" size={16} />} iconPosition="end"
+    <Button type={next.soft ? 'default' : 'primary'} loading={busy} icon={<Icon name="next" size={16} />} iconPosition="end"
       onClick={next.ask ? undefined : next.go ? () => navigate(`${base}/${next.go}/${id}`) : () => goTo(next.to)}>{next.label}</Button>
   );
 
@@ -197,7 +202,7 @@ export default function ChiTietDon() {
               extra={editable ? <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Thêm dịch vụ</Button> : <Tag>Đã khóa sửa</Tag>}>
               <List dataSource={order.items} rowKey="detailId" renderItem={item => (
                 <List.Item actions={[
-                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{item.quantity} {unit(item.unit)}</b>,
+                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{qtyText(item.quantity, item.unit)}</b>,
                   <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>,
                   editable && (
                     <Popconfirm key="x" title={`Xóa "${item.serviceName}" khỏi đơn?`} description="Đã gọi xác nhận với khách." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
@@ -209,7 +214,7 @@ export default function ChiTietDon() {
                   <List.Item.Meta avatar={<Avatar shape="square" size={44} src={services.find(s => s.id === item.serviceId)?.imageUrl} icon={<Icon name="shirt" />} />}
                     title={item.serviceName}
                     description={editable
-                      ? <Input size="small" variant="underlined" defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
+                      ? <Input size="small" variant="underlined" maxLength={255} showCount defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
                         aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
                       : item.itemCondition || 'Không ghi chú tình trạng'} />
                 </List.Item>
@@ -269,7 +274,7 @@ export default function ChiTietDon() {
                   <Flex vertical gap={10}>
                     <Radio.Group optionType="button" buttonStyle="solid" value={pay.methodId} aria-label="Phương thức thanh toán"
                       options={payMethods.map(m => ({ value: m.id, label: m.name }))} onChange={e => setPay({ ...pay, methodId: e.target.value })} />
-                    <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
+                    <Button type="primary" size="large" block className="btn-action" loading={busy || gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
                         ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
                         : isVNPay
@@ -313,7 +318,7 @@ function AddItemModal({ order, services, run, onClose }) {
             <InputNumber min={min} max={max} step={stepOf(u)} precision={u === 'KG' ? 1 : 0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="itemCondition" label="Tình trạng" style={{ flex: 2 }}>
-            <Input placeholder="Nếu có" />
+            <Input maxLength={255} showCount placeholder="Nếu có" />
           </Form.Item>
         </Flex>
       </Form>

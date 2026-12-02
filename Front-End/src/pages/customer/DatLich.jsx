@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit, stepOf } from '../../utils/format';
+import { vnd, unit, stepOf, qtyText } from '../../utils/format';
 import { AddressModal, OrderLines, SumRow } from './KhachChung';
 
 const { Text } = Typography;
@@ -132,7 +132,7 @@ export default function DatLich() {
   const addr = atHome ? addresses.find(a => a.id === addrId) : null;
   const area = areas.find(a => a.id === addr?.deliveryAreaId);
   const fee = area ? area.feePerTurn * turns : 0;
-  const kg = items.filter(l => l.unit === 'KG').reduce((s, l) => s + l.quantity, 0);
+  const kg = Math.round(items.filter(l => l.unit === 'KG').reduce((s, l) => s + l.quantity, 0) * 10) / 10;
   const promo = promos.find(p => p.id === promoId);
   const promoOk = promo && kg >= promo.kg;
   const discount = promoOk ? Math.round(cart.total * promo.discount / 100) : 0;
@@ -148,6 +148,7 @@ export default function DatLich() {
   const placeText = atHome ? (addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : 'Chưa chọn địa chỉ') : 'Tại tiệm, 45 Lê Đức Thọ';
   const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
   const blockReason = items.length === 0 ? 'Giỏ dịch vụ đang trống'
+    : items.some(l => l.isActive === false) ? 'Có dịch vụ tạm ngưng, hãy bỏ ra để đặt'
     : atHome && !area ? 'Chưa có địa chỉ thuộc phường phục vụ'
     : sessions.length === 0 ? 'Hiện không còn buổi giao nhận nào'
     : !fromSes || passed(fromSes, from.day) ? 'Chưa chọn buổi gửi đồ hợp lệ'
@@ -290,7 +291,10 @@ export default function DatLich() {
             {/* Sửa số lượng ngay tại đây, không phải quay lại giỏ (giảm về 0 = bỏ món) */}
             {items.map(l => (
               <Flex key={l.id} align="center" gap={8} wrap>
-                <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
+                <Flex align="center" gap={6} wrap style={{ flex: '1 1 120px', minWidth: 0 }}>
+                  <Text>{l.serviceName}</Text>
+                  {l.isActive === false && <Tag color="warning">Tạm ngưng, bỏ ra để đặt</Tag>}
+                </Flex>
                 <Stepper typing="blur" min={0} step={stepOf(l.unit)} value={l.quantity} unit={unit(l.unit)} rawUnit={l.unit} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
               </Flex>
@@ -302,7 +306,7 @@ export default function DatLich() {
           <Select allowClear placeholder="Không dùng mã khuyến mãi" aria-label="Mã khuyến mãi" value={promoId} onChange={setPromoId}
             options={promos.map(p => ({ value: p.id, label: p.name }))} />
         )}
-        {promo && !promoOk && <Alert type="warning" showIcon message={`Cần từ ${promo.kg} kg (giỏ đang có ${kg} kg). Tiệm sẽ xét lại khi cân đồ thực tế.`} />}
+        {promo && !promoOk && <Alert type="warning" showIcon message={`Cần từ ${promo.kg} kg (giỏ đang có ${qtyText(kg, 'KG')}). Tiệm sẽ xét lại khi cân đồ thực tế.`} />}
         {promoOk && <SumRow label={`Ưu đãi −${promo.discount}%`}><Text type="success" strong>−{vnd(discount)}</Text></SumRow>}
 
         {/* Tổng + nút đặt luôn nằm sát đáy khung */}

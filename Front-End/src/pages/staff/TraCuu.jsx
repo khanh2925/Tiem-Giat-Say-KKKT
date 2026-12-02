@@ -35,7 +35,7 @@ export default function TraCuu() {
     // Nhân viên quầy xem khuyến mãi đang chạy (để báo khách tại quầy); danh sách đầy đủ chỉ quản lý xem
     : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services'), api.get('/api/promotions/active')])
         .then(([orders, customers, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions })))
-    .catch(e => setError(e.message));
+    .catch(e => { setError(e.message); return false; });
   useEffect(() => { load(); }, []);
 
   const q = norm(keyword);

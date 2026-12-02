@@ -4,7 +4,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Empty, TotalRow } from '../../components/common/ui';
 import { api } from '../../services/api';
-import { vnd, orderCode, dateTime, unit } from '../../utils/format';
+import { vnd, orderCode, dateTime, qtyText } from '../../utils/format';
 import './KhachTrang.css';
 
 // Mảnh giao diện dùng chung cho các màn khách, để các màn cùng một kiểu.
@@ -89,7 +89,7 @@ export function OrderLines({ order, paid }) {
             {i.serviceName}
             {i.itemCondition && <Text type="secondary" style={{ display: 'block', fontSize: 12 }}>Kiểm đồ: {i.itemCondition}</Text>}
           </span>
-          <Text type="secondary">× {i.quantity} {unit(i.unit)}</Text>
+          <Text type="secondary">× {qtyText(i.quantity, i.unit)}</Text>
           {!order.masked && <b style={{ minWidth: 88, textAlign: 'right' }}>{vnd(i.subtotal)}</b>}
         </Flex>
       ))}

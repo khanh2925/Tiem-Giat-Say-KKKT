@@ -63,6 +63,12 @@ export const unit = (u) => UNIT[u] || u;
 export const stepOf = (u) => (u === 'KG' ? 0.5 : 1);
 
 export const QTY = { KG: { min: 0.1, max: 100 }, ITEM: { min: 1, max: 100 } };
+// Định dạng số lượng kèm đơn vị, làm tròn 1 chữ số lẻ và dùng dấu phẩy ("3,4 kg", "3 món")
+export function qtyText(q, u) {
+  const n = Math.round((Number(q) || 0) * 10) / 10;
+  const num = Number.isInteger(n) ? String(n) : String(n).replace('.', ',');
+  return u ? `${num} ${unit(u)}` : num;
+}
 // Đưa số gõ tay về đúng luật: kg 1 chữ số lẻ, món số nguyên, kẹp trong [min, max]
 export function chuanSoLuong(u, v) {
   const { min, max } = QTY[u === 'KG' ? 'KG' : 'ITEM'];

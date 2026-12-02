@@ -20,7 +20,7 @@ export default function DichVu() {
   // Tải dịch vụ (cả cái đang tạm ngưng) và danh mục
   const load = () => Promise.all([api.get('/api/services?all=true'), api.get('/api/service-categories')])
     .then(([svcs, cats]) => { setServices(svcs); setCategories(cats); })
-    .catch(e => message.error(e.message))
+    .catch(e => { message.error(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
@@ -39,7 +39,7 @@ export default function DichVu() {
     { align: 'right', width: 190, render: (s) => (
       <Space>
         <Button size="small" onClick={() => setEditing(s)}>Sửa</Button>
-        <Popconfirm title={s.isActive ? `Tạm ngưng "${s.name}"?` : `Dùng lại "${s.name}"?`} description={s.isActive && 'Dịch vụ sẽ ẩn khỏi app khách và quầy.'} onConfirm={() => toggle(s)}>
+        <Popconfirm title={s.isActive ? `Tạm ngưng "${s.name}"?` : `Dùng lại "${s.name}"?`} description={s.isActive && 'Dịch vụ sẽ ẩn khỏi danh sách chọn ở app khách và quầy; khách có trong giỏ cần bỏ ra.'} onConfirm={() => toggle(s)}>
           <Button size="small">{s.isActive ? 'Tạm ngưng' : 'Dùng lại'}</Button>
         </Popconfirm>
       </Space>
@@ -67,7 +67,7 @@ export default function DichVu() {
 
         <Card style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-            scroll={{ y: TABLE_Y }} locale={{ emptyText: 'Không có dịch vụ nào khớp.' }}
+            scroll={{ x: 'max-content', y: TABLE_Y }} locale={{ emptyText: 'Không có dịch vụ nào khớp.' }}
             onRow={(s) => ({ style: { opacity: s.isActive ? 1 : 0.55 } })} />
         </Card>
       </Flex>
@@ -82,41 +82,45 @@ export default function DichVu() {
 function ServiceModal({ service, categories, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const imageUrl = Form.useWatch('imageUrl', form);
   const isNew = !service.id;
 
   const save = async (values) => {
+    if (saving) return;
+    setSaving(true);
     try {
       const body = { ...values, name: values.name.trim() };
       await (isNew ? api.post('/api/services', body) : api.put(`/api/services/${service.id}`, body));
       message.success(isNew ? `Đã thêm ${body.name}` : 'Đã lưu');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   // Chọn ảnh từ máy: thu nhỏ còn 480px rồi lưu dạng dataURL; trả false để Upload không tự gửi lên server
   const pick = (file) => { readPhoto(file, 480).then(url => form.setFieldValue('imageUrl', url)).catch(() => message.error('Không đọc được ảnh này.')); return false; };
 
   return (
-    <Modal open title={isNew ? 'Thêm dịch vụ' : 'Sửa dịch vụ'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm dịch vụ' : 'Sửa dịch vụ'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false}
         initialValues={{ unit: 'KG', isActive: true, imageUrl: '', ...service }}>
         <Form.Item name="name" label="Tên dịch vụ" rules={[{ required: true, whitespace: true, message: 'Nhập tên dịch vụ' }]}>
-          <Input placeholder="VD: Giặt ủi áo sơ mi" />
+          <Input maxLength={255} placeholder="VD: Giặt ủi áo sơ mi" />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="categoryId" label="Danh mục" rules={[{ required: true, message: 'Chọn danh mục' }]} style={{ flex: 1 }}>
             <Select options={categories.map(c => ({ value: c.id, label: c.name }))} />
           </Form.Item>
-          <Form.Item name="price" label="Giá" rules={[{ required: true, type: 'number', min: 1, message: 'Giá phải lớn hơn 0' }]} style={{ flex: 1 }}>
-            <MoneyInput />
+          <Form.Item name="price" label="Giá" rules={[{ required: true, type: 'number', min: 1000, max: 10000000, message: 'Giá từ 1.000 đến 10.000.000 đ' }]} style={{ flex: 1 }}>
+            <MoneyInput min={1000} max={10000000} precision={0} />
           </Form.Item>
         </Flex>
         <Form.Item name="unit" label="Đơn vị">
           <Radio.Group options={[{ value: 'KG', label: 'Theo kg' }, { value: 'ITEM', label: 'Theo món' }]} />
         </Form.Item>
         <Form.Item name="description" label="Mô tả">
-          <Input.TextArea rows={2} />
+          <Input.TextArea maxLength={255} rows={2} />
         </Form.Item>
         <Form.Item label="Ảnh">
           <Flex gap={12} align="center">
@@ -161,7 +165,7 @@ function CategoryModal({ categories, countOf, onClose, onChanged }) {
         </List.Item>
       )} />
       <Space.Compact style={{ width: '100%', marginTop: 12 }}>
-        <Input placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} onPressEnter={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))} />
+        <Input maxLength={255} placeholder="Tên danh mục mới" value={newName} onChange={e => setNewName(e.target.value)} onPressEnter={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))} />
         <Button type="primary" onClick={() => newName.trim() && run(api.post('/api/service-categories', { name: newName.trim() }), 'Đã thêm').then(() => setNewName(''))}>Thêm</Button>
       </Space.Compact>
     </Modal>
