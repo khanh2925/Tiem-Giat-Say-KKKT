@@ -315,4 +315,66 @@ class DeliveryAssignmentServiceTest {
         var res = service.startTrip(22L, 4L);
         assertEquals(DeliveryStatus.DELIVERING, res.getDeliveryStatus());
     }
+
+    @Test
+    void updateAssignmentAllowsCustomValidReturnSlotAndRejectsTooSoonReturnSlot() {
+        DeliverySession afternoon = new DeliverySession();
+        afternoon.setId(2L);
+        afternoon.setName("Chiều");
+        afternoon.setStartTime(LocalTime.of(14, 0));
+        afternoon.setEndTime(LocalTime.of(17, 0));
+        afternoon.setIsActive(true);
+
+        DeliverySession evening = new DeliverySession();
+        evening.setId(3L);
+        evening.setName("Tối");
+        evening.setStartTime(LocalTime.of(18, 0));
+        evening.setEndTime(LocalTime.of(21, 0));
+        evening.setIsActive(true);
+
+        when(deliverySessionRepository.findById(2L)).thenReturn(Optional.of(afternoon));
+        when(deliverySessionRepository.findById(3L)).thenReturn(Optional.of(evening));
+        when(deliverySessionRepository.findAll()).thenReturn(java.util.List.of(session, afternoon, evening));
+
+        LocalDate today = LocalDate.now();
+        LocalDate dayAfterTomorrow = today.plusDays(2);
+        order.setIsDelivery(true);
+        order.setPickupDate(today);
+        order.setPickupSession(evening);
+        order.setReturnDate(tomorrow);
+        order.setReturnSession(afternoon);
+
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setId(23L);
+        a.setOrder(order);
+        a.setAssignmentType("PICKUP");
+        a.setDeliveryStatus(DeliveryStatus.ASSIGNED);
+        a.setDeliveryStaff(shipper);
+        a.setExpectedDeliveryDate(today);
+        a.setDeliverySession(evening);
+        when(deliveryAssignmentRepository.findByIdForUpdate(23L)).thenReturn(Optional.of(a));
+
+        // Chọn buổi giao quá gần (Chiều ngày mai, chỉ cách Sáng ngày mai 1 buổi) -> chặn
+        vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest bad = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest();
+        bad.setDeliveryStaffId(4L);
+        bad.setDeliverySessionId(1L);
+        bad.setExpectedDeliveryDate(tomorrow);
+        bad.setNewReturnDate(tomorrow);
+        bad.setNewReturnSessionId(2L);
+        bad.setConfirmedWithCustomer(true);
+        assertThrows(IllegalArgumentException.class, () -> service.updateAssignment(23L, bad));
+
+        // Chọn buổi giao Sáng ngày mốt (cách >= 2 buổi) -> lưu đúng lịch khách hẹn
+        vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest ok = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.UpdateAssignmentRequest();
+        ok.setDeliveryStaffId(4L);
+        ok.setDeliverySessionId(1L);
+        ok.setExpectedDeliveryDate(tomorrow);
+        ok.setNewReturnDate(dayAfterTomorrow);
+        ok.setNewReturnSessionId(1L);
+        ok.setConfirmedWithCustomer(true);
+        service.updateAssignment(23L, ok);
+
+        assertEquals(dayAfterTomorrow, order.getReturnDate());
+        assertEquals(session, order.getReturnSession());
+    }
 }
