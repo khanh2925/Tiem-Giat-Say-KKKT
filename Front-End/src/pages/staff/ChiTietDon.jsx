@@ -121,15 +121,15 @@ export default function ChiTietDon() {
     run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity: item.quantity, itemCondition: text }), 'Đã lưu tình trạng');
   };
 
-  // ----- Thanh toán: chỉ hiển thị phương thức đang bật trong DB (T9: VNPay tạm ngưng sẽ tự ẩn) -----
-  const payMethods = methods;
-  const chosenMethod = payMethods.find(m => m.id === pay.methodId);
-  const isPayOS = isPayOSMethod(chosenMethod);
-  const isVNPay = isVNPayMethod(chosenMethod);
   const shipHome = order.isDelivery && order.receiverStreet;
   const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
   const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
+  // T21: Đơn hẹn giao tận nhà mà khách tới quầy lấy thì chỉ thu Tiền mặt tại quầy để trừ phí chiều giao và đóng lượt shipper
+  const payMethods = atCounter ? methods.filter(m => !isPayOSMethod(m) && !isVNPayMethod(m)) : methods;
+  const chosenMethod = payMethods.find(m => m.id === pay.methodId);
+  const isPayOS = isPayOSMethod(chosenMethod);
+  const isVNPay = isVNPayMethod(chosenMethod);
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: null }), 'Đã thu tiền, đơn hoàn tất');
   const payWithGateway = async (endpoint) => {

@@ -77,10 +77,14 @@ export default function DatLich() {
   // Đếm cả buổi đang tắt: tắt buổi chiều thì lấy sáng vẫn giao được tối cùng ngày
   const slot = (day, sessionId, all = allSes) => day * all.length + all.findIndex(s => s.id === sessionId);
   const tooSoon = (day, s, f = from) => slot(day, s.id) - slot(f.day, f.sessionId) < MIN_GAP;
-  // Buổi giao sớm nhất hợp lệ sau buổi lấy f
+  // Buổi giao sớm nhất hợp lệ sau buổi lấy f (T22: tối đa hôm nay + 3)
+  const hasValidBack = (day, sessionId, list = sessions, all = allSes) => {
+    for (let d = day; d <= 3; d++) for (const s of list) if (slot(d, s.id, all) - slot(day, sessionId, all) >= MIN_GAP) return true;
+    return false;
+  };
   const firstBack = (f, list = sessions, all = allSes) => {
-    for (let d = f.day; d < f.day + 4; d++) for (const s of list) if (slot(d, s.id, all) - slot(f.day, f.sessionId, all) >= MIN_GAP) return { day: d, sessionId: s.id };
-    return { day: f.day + 1, sessionId: list[0]?.id };
+    for (let d = f.day; d <= 3; d++) for (const s of list) if (slot(d, s.id, all) - slot(f.day, f.sessionId, all) >= MIN_GAP) return { day: d, sessionId: s.id };
+    return { day: 3, sessionId: null };
   };
 
   // Tải giỏ, địa chỉ, khu vực, buổi, khuyến mãi; chọn sẵn địa chỉ mặc định và buổi gần nhất còn đặt được
@@ -135,7 +139,7 @@ export default function DatLich() {
   const grand = cart.total + fee - discount;
 
   const days = [0, 1, 2, 3].map(dayAt);
-  const backDays = [0, 1, 2, 3].map(k => dayAt(from.day + k));
+  const backDays = days;
   const fromSes = sessions.find(s => s.id === from.sessionId);
   const backSes = sessions.find(s => s.id === back.sessionId);
   const text = (d, s) => s ? `${s.name} ${dayAt(d).date} (${hm(s)})` : '';
@@ -246,7 +250,8 @@ export default function DatLich() {
         <div className="dl-times">
           <Card size="small" title="Gửi đồ" styles={col}>
             <WayPicker label="Cách gửi đồ" value={pickup} onChange={setPickup} home="Shipper tới lấy" self="Tự mang tới" />
-            <SlotSelect label={pickup ? 'Giờ shipper tới lấy' : 'Giờ mang đồ tới tiệm'} days={days} sessions={sessions} value={from} onChange={pickFrom} disabled={passed} />
+            <SlotSelect label={pickup ? 'Giờ shipper tới lấy' : 'Giờ mang đồ tới tiệm'} days={days} sessions={sessions} value={from} onChange={pickFrom}
+              disabled={(d, s) => passed(s, d) || (delivery && !hasValidBack(d, s.id))} />
           </Card>
           <Card size="small" title="Nhận lại" styles={col}>
             <WayPicker label="Cách nhận lại" value={delivery} onChange={setDelivery} home="Shipper giao về" self="Tự tới lấy" />
@@ -307,7 +312,7 @@ export default function DatLich() {
           <Button type="primary" size="large" block className="btn-action" icon={<Icon name="clock" size={18} />} disabled={!canSubmit} loading={saving} onClick={submit}>
             {saving ? 'Đang đặt lịch…' : blockReason || 'Xác nhận đặt lịch'}
           </Button>
-          <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>{delivery ? 'Trả tiền khi nhận đồ, chuyển khoản cho shipper.' : 'Trả tiền khi nhận đồ tại quầy.'}</Text>
+          <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>Trả khi nhận đồ: tiền mặt, hoặc quét mã PayOS (tại quầy, của shipper, hoặc tự trả ở Đơn của tôi khi đồ đã xong).</Text>
         </Flex>
       </Card>
 
