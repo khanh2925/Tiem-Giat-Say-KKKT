@@ -8,9 +8,6 @@
 .chat-msg p + p { margin-top: 4px; }
 .chat-msg.me { align-self: flex-end; border-radius: 14px 14px 4px 14px; background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .chat-msg.bad { background: var(--bad-bg); border-color: var(--bad-bg); color: var(--bad-ink); }
-/* Thẻ đơn nháp bot soạn, có nút "Đặt đơn này" */
-.chat-don { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--paper-2); border: 1px solid var(--rule); }
-.chat-don .ant-btn, .chat-don a { margin-top: 6px; }
 .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
 .chat-form { padding: 12px 14px 14px; }
 
