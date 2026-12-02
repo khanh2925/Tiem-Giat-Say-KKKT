@@ -97,4 +97,11 @@ class GlobalExceptionHandlerTest {
         assertEquals(HttpStatus.CONFLICT, res.getStatusCode());
         assertEquals("Đơn đang được xử lý, tải lại trang", res.getBody().get("message"));
     }
+
+    @Test
+    void mapsInvalidRequestParamToBadRequest() {
+        ResponseEntity<Map<String, String>> res = handler.invalidParam();
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals("Tham số không hợp lệ", res.getBody().get("message"));
+    }
 }

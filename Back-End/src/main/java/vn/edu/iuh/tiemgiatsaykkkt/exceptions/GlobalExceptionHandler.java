@@ -8,8 +8,10 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +38,11 @@ public class GlobalExceptionHandler {
     public ResponseEntity<Map<String, String>> unreadableRequest() {
         return ResponseEntity.badRequest().body(Map.of("message",
                 "Nội dung yêu cầu bị thiếu hoặc dữ liệu JSON không đúng định dạng hoặc kiểu"));
+    }
+
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    public ResponseEntity<Map<String, String>> invalidParam() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Tham số không hợp lệ"));
     }
 
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400
