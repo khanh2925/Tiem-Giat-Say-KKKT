@@ -59,8 +59,12 @@ public class PaymentService {
         if (!method.getIsActive()) {
             throw new IllegalArgumentException("Phương thức " + method.getName() + " đang tạm ngưng");
         }
-        if (!"Tiền mặt".equalsIgnoreCase(method.getName())
-                && (request.getTransactionId() == null || request.getTransactionId().isBlank())) {
+        String methodName = method.getName() != null ? method.getName().trim() : "";
+        if ("PayOS".equalsIgnoreCase(methodName) || "VNPay".equalsIgnoreCase(methodName)) {
+            throw new IllegalArgumentException("Thanh toán " + method.getName() + " chỉ được ghi nhận qua cổng thanh toán");
+        }
+        String txId = request.getTransactionId() != null ? request.getTransactionId().trim() : null;
+        if (!"Tiền mặt".equalsIgnoreCase(methodName) && (txId == null || txId.isEmpty())) {
             throw new IllegalArgumentException("Nhập mã giao dịch");
         }
 
@@ -76,7 +80,7 @@ public class PaymentService {
         payment.setOrder(order);
         payment.setPaymentMethod(method);
         payment.setAmount(order.getTotalPrice());   // thanh toán đúng tổng tiền đơn
-        payment.setTransactionId(request.getTransactionId());
+        payment.setTransactionId(txId != null && !txId.isEmpty() ? txId : null);
         payment.setPaymentDate(LocalDateTime.now());
         payment.setStatus(PaymentStatus.SUCCESS);
         payment = paymentRepository.save(payment);
