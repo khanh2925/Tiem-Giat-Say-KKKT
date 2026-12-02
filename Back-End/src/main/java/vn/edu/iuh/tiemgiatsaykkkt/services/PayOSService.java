@@ -239,7 +239,7 @@ public class PayOSService {
     }
 
     private GatewayReturnResult handleDeliveryReturn(Order order, boolean cancelled) {
-        String redirect = support.resolveRedirectBase(frontendReturnUrl, "/shipper");
+        String redirect = support.resolveRedirectBase(frontendReturnUrl, "/ket-qua-thanh-toan");
         String code = order.getDeliveryPayosCode().toString();
         if (order.getStatus() == OrderStatus.DELIVERING && !cancelled) {
             DeliveryCheckout checkout = deliveryCheckout(order, order.getPayment(), DeliveryAction.CHECK);

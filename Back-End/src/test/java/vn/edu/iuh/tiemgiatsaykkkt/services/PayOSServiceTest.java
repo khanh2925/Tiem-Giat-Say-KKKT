@@ -350,6 +350,25 @@ class PayOSServiceTest {
         verify(paymentRepository, never()).save(any());
     }
 
+    @Test
+    void deliveryPayosReturnRedirectsToPublicResultPage() {
+        long code = 10_000_999L;
+        Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
+        order.setDeliveryPayosCode(code);
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/ship");
+        when(orderRepository.findByDeliveryPayosCodeForUpdate(10L, code)).thenReturn(Optional.of(order));
+
+        PaymentLink paidLink = deliveryLink(code, PaymentLinkStatus.PAID);
+        paidLink.setAmountPaid(30_000L);
+        when(paymentRequests.get(code)).thenReturn(paidLink);
+        when(paymentMethodRepository.save(any())).thenAnswer(i -> i.getArgument(0));
+
+        var result = service.handleReturn(code, false);
+
+        assertTrue(result.success());
+        assertEquals("http://localhost:5173/ket-qua-thanh-toan", result.redirectBaseUrl());
+    }
+
     private PaymentLink deliveryLink(long code, PaymentLinkStatus status) {
         PaymentLink link = new PaymentLink();
         link.setId("payos-link");
