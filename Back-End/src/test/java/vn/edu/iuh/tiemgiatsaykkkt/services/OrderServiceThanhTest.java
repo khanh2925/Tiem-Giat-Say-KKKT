@@ -225,4 +225,29 @@ class OrderServiceThanhTest {
         assertEquals(1, res.getItems().size());
         assertEquals(3.0, res.getItems().get(0).getQuantity());
     }
+
+    @Test
+    void t10_onlineHomeOrderRequiresAddressId() {
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("Nguyễn Văn An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+        stubCartWithItem(cus, sampleService(), 2.0);
+
+        OrderRequest req = new OrderRequest();
+        req.setCustomerId(1L);
+        req.setIsPickup(true);
+        req.setIsDelivery(false);
+        req.setPickupDate(LocalDate.now().plusDays(1));
+        req.setPickupSessionId(1L);
+        req.setReceiverStreet("123 Đường tự gõ");
+        req.setDeliveryAreaId(1L);
+        req.setAddressId(null);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> orderService.createOnlineOrder(req));
+        assertTrue(ex.getMessage().contains("sổ địa chỉ"));
+    }
 }
