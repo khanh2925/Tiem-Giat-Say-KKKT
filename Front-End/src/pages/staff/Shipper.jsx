@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, Segmented, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, QRCode, Radio, Segmented, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
@@ -17,6 +17,7 @@ const TABS = [
 const RESULTS = [{ value: 'ALL', label: 'Tất cả' }, { value: 'DELIVERED', label: 'Xong' }, { value: 'FAILED', label: 'Thất bại' }];
 const FAIL_REASONS = ['Không gặp khách', 'Khách hẹn lại', 'Sai địa chỉ', 'Không liên lạc được'];
 const FORM_TITLE = { pickup: 'Xác nhận đã lấy đồ', deliver: 'Xác nhận đã giao đồ', fail: 'Báo không lấy/giao được' };
+const DELIVERY_PAYMENT_METHODS = [{ value: 'CASH', label: 'Tiền mặt' }, { value: 'PAYOS', label: 'PayOS' }];
 
 // Việc còn phải làm = chưa xong và chưa thất bại
 const isActive = (t) => t.deliveryStatus === 'ASSIGNED' || t.deliveryStatus === 'DELIVERING';
@@ -26,6 +27,7 @@ const keepKey = (uid) => 'kkkt_ship_active_' + uid;
 const readKept = (uid) => { try { return JSON.parse(localStorage.getItem(keepKey(uid))) || []; } catch { return []; } };
 const writeKept = (uid, list) => { try { localStorage.setItem(keepKey(uid), JSON.stringify(list)); } catch { /* bỏ qua */ } };
 const REFRESH_MS = 30000;
+const PAYOS_CHECK_MS = 5000;
 
 export default function Shipper() {
   const { user } = useAuth();
@@ -166,38 +168,154 @@ export default function Shipper() {
         </div>
       )}
 
-      {confirm && <ConfirmModal {...confirm} onClose={() => setConfirm(null)} onSubmit={act} />}
+      {confirm && (
+        <ConfirmModal key={confirm.task.id} {...confirm}
+          task={tasks.find((task) => task.id === confirm.task.id) ?? confirm.task}
+          onClose={() => { setConfirm(null); load(); }} onSubmit={act} />
+      )}
     </div>
   );
 }
 
-// Hộp xác nhận lấy thành công (số túi) / giao thành công (đã chuyển khoản) / không gặp (lý do), kèm ghi chú
 function ConfirmModal({ task, kind, onClose, onSubmit }) {
+  const { message } = App.useApp();
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
+  const [payosAction, setPayosAction] = useState(null);
+  const [checkout, setCheckout] = useState(null);
+  const method = Form.useWatch('paymentMethod', form);
+  const cashReceived = Form.useWatch('cashReceived', form);
+  const paid = checkout?.paid ?? task.paymentReceived;
+  const payosPending = checkout?.pending ?? task.payosPending;
+  const canDeliver = !payosPending && (paid || (method === 'CASH' && cashReceived));
+  const zeroTotal = task.totalPrice != null && Math.round(task.totalPrice) === 0;
+  const payosUrl = `/api/delivery-assignments/${task.id}/payos`;
 
-  const send = async ({ bagCount, paid, reason, note = '' }) => {
+  useEffect(() => {
+    if (kind !== 'deliver' || !payosPending || payosAction) return;
+
+    let stopped = false;
+    let timer;
+    const schedule = () => { timer = window.setTimeout(check, PAYOS_CHECK_MS); };
+
+    async function check() {
+      if (document.visibilityState !== 'visible') {
+        schedule();
+        return;
+      }
+      try {
+        const result = await api.put(`${payosUrl}?action=CHECK`);
+        if (stopped) return;
+        setCheckout(result);
+        if (!result.pending) {
+          if (result.paid) message.success('PayOS đã xác nhận nhận đủ tiền');
+          else message.info('Mã PayOS đã đóng');
+          return;
+        }
+      } catch {
+        // Tự thử lại khi mạng hoặc PayOS tạm thời gián đoạn.
+      }
+      if (!stopped) schedule();
+    }
+
+    schedule();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [kind, message, payosAction, payosPending, payosUrl]);
+
+  async function managePayos(action) {
+    setPayosAction(action);
+    try {
+      const result = await api.put(`${payosUrl}?action=${action}`);
+      setCheckout(result);
+      if (result.paid) message.success('Đã nhận đủ tiền');
+      else if (action === 'CHECK') message.info(result.pending ? 'PayOS chưa xác nhận đủ tiền' : 'Mã PayOS đã đóng');
+      else if (action === 'CANCEL') message.success('Đã hủy mã PayOS');
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setPayosAction(null);
+    }
+  }
+
+  const send = async ({ bagCount, reason, note = '' }) => {
+    if (busy || payosAction || (kind === 'deliver' && !canDeliver)) return;
     setBusy(true);
-    if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: Number(bagCount) || null, note });
-    if (kind === 'deliver') await onSubmit(task, 'deliver-success', { isPaymentConfirmed: !!paid, note });
-    if (kind === 'fail') await onSubmit(task, 'failed', { reason, note });
-    setBusy(false);
+    try {
+      if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: Number(bagCount) || null, note });
+      if (kind === 'deliver') await onSubmit(task, 'deliver-success', paid ? { note } :
+        { paymentMethod: 'CASH', isPaymentConfirmed: cashReceived, note });
+      if (kind === 'fail') await onSubmit(task, 'failed', { reason, note });
+    } finally {
+      setBusy(false);
+    }
   };
 
+  const working = busy || !!payosAction;
   return (
-    <Modal open title={FORM_TITLE[kind]} okText="Xác nhận" cancelText="Hủy" okButtonProps={{ danger: kind === 'fail', size: 'large' }} cancelButtonProps={{ size: 'large' }}
+    <Modal open title={FORM_TITLE[kind]} okText={kind === 'deliver' ? 'Xác nhận giao' : 'Xác nhận'} cancelText="Hủy"
+      okButtonProps={{ danger: kind === 'fail', size: 'large', disabled: working || (kind === 'deliver' && !canDeliver) }}
+      cancelButtonProps={{ size: 'large', disabled: working }} closable={!working} maskClosable={!working} keyboard={!working}
       confirmLoading={busy} onOk={() => form.submit()} onCancel={onClose} destroyOnHidden>
       <Typography.Text type="secondary">{orderCode(task.orderId)} · {task.receiverName || task.customerName}</Typography.Text>
-      <Form form={form} layout="vertical" requiredMark={false} onFinish={send} initialValues={{ bagCount: 1, paid: false, reason: FAIL_REASONS[0], note: '' }} style={{ marginTop: 12 }}>
+      <Form form={form} layout="vertical" requiredMark={false} onFinish={send}
+        initialValues={{ bagCount: 1, paymentMethod: 'CASH', cashReceived: false, reason: FAIL_REASONS[0], note: '' }} style={{ marginTop: 12 }}>
         {kind === 'pickup' && (
           <Form.Item name="bagCount" label="Số túi đồ đã nhận">
             <InputNumber size="large" min={1} inputMode="numeric" style={{ width: 140 }} />
           </Form.Item>
         )}
         {kind === 'deliver' && (
-          <Form.Item name="paid" valuePropName="checked">
-            <Checkbox>Khách đã chuyển khoản đủ {vnd(task.totalPrice)}</Checkbox>
-          </Form.Item>
+          <>
+            <Form.Item>
+              <Typography.Text strong>{paid ? 'Đã thanh toán' : 'Số tiền cần thu'} · {vnd(task.totalPrice)}</Typography.Text>
+            </Form.Item>
+            {!paid && !payosPending && (
+              <Form.Item name="paymentMethod" label="Phương thức thanh toán">
+                <Radio.Group options={DELIVERY_PAYMENT_METHODS}
+                  disabled={working} onChange={() => form.setFieldValue('cashReceived', false)} />
+              </Form.Item>
+            )}
+            {!paid && !payosPending && method === 'CASH' && (
+              <Form.Item name="cashReceived" valuePropName="checked" preserve={false}>
+                <Checkbox disabled={working || task.totalPrice == null}>
+                  {zeroTotal ? 'Xác nhận đơn không còn tiền phải thu' : 'Đã nhận đủ tiền mặt từ khách'}
+                </Checkbox>
+              </Form.Item>
+            )}
+            {((!paid && method === 'PAYOS') || payosPending) && (
+              <Form.Item>
+                <Flex vertical align="start" gap={12}>
+                  {checkout?.qrCode && <QRCode value={checkout.qrCode} size={180} />}
+                  {checkout?.qrCode && <Typography.Text>Khách quét mã bằng ứng dụng ngân hàng.</Typography.Text>}
+                  {payosPending && (
+                    <Typography.Text type="secondary" role="status">Đang chờ PayOS xác nhận thanh toán…</Typography.Text>
+                  )}
+                  <Flex wrap gap={8}>
+                    {!checkout?.paymentUrl && (
+                      <Button htmlType="button" disabled={working || zeroTotal || task.totalPrice == null}
+                        loading={payosAction === 'CREATE'} onClick={() => managePayos('CREATE')}>
+                        {payosPending ? 'Hiện mã PayOS' : 'Tạo mã PayOS'}
+                      </Button>
+                    )}
+                    {checkout?.paymentUrl && <Button href={checkout.paymentUrl} target="_blank" rel="noopener noreferrer">Mở PayOS</Button>}
+                    {payosPending && (
+                      <>
+                        <Button htmlType="button" disabled={working} loading={payosAction === 'CHECK'} onClick={() => managePayos('CHECK')}>
+                          Kiểm tra ngay
+                        </Button>
+                        <Button htmlType="button" disabled={working} loading={payosAction === 'CANCEL'} onClick={() => managePayos('CANCEL')}>
+                          Hủy mã PayOS
+                        </Button>
+                      </>
+                    )}
+                  </Flex>
+                </Flex>
+              </Form.Item>
+            )}
+          </>
         )}
         {kind === 'fail' && (
           <Form.Item name="reason" label="Lý do" trigger="onSelect" getValueProps={(v) => ({ selected: v })}>

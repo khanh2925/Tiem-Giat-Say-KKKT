@@ -6,7 +6,7 @@ headers:
 body:
   type: json
   content: |-
-    {"isPaymentConfirmed":true,"note":"Kiểm thử A4"}
+    {"paymentMethod":"CASH","isPaymentConfirmed":true,"note":"Kiểm thử A4"}
 scripts:
   - type: afterResponse
     code: |-

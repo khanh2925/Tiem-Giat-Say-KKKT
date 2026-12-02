@@ -38,7 +38,7 @@ public class PaymentService {
     }
 
     // Thu tiền tại quầy, một lần khi khách nhận lại đồ (R9): lúc Chờ trả (khách tới lấy) hoặc Đã giao mà chưa thu.
-    // Đang giao thì đồ ở chỗ shipper: shipper xác nhận chuyển khoản (DeliveryAssignmentService), không thu ở đây.
+    // Đang giao thì shipper thu tiền khi trả đồ.
     @Transactional
     public PaymentResponse pay(PaymentRequest request) {
         Order order = orderRepository.findById(request.getOrderId())
@@ -49,7 +49,7 @@ public class PaymentService {
         }
         if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
             throw new IllegalArgumentException(order.getStatus() == OrderStatus.DELIVERING
-                    ? "Đơn đang được shipper giao, shipper sẽ xác nhận khách chuyển khoản"
+                    ? "Đơn đang được shipper giao, shipper sẽ thu tiền khi trả đồ"
                     : "Chỉ thu tiền khi khách nhận lại đồ (đơn đã giặt xong hoặc đã giao)");
         }
 
