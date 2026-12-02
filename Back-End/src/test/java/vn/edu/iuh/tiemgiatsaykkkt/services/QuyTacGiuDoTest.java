@@ -107,12 +107,18 @@ class QuyTacGiuDoTest {
         return a;
     }
 
+    private vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest lyDo() {
+        var req = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest();
+        req.setReason("Không gặp khách");
+        return req;
+    }
+
     @Test
     void layHutLanMotThiVanChoLay() {
         Order o = don(OrderStatus.PENDING);
         luotLay(o);
         when(deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(60L, "PICKUP", DeliveryStatus.FAILED)).thenReturn(0L);
-        deliveryService.reportFailure(9L, 5L, null);
+        deliveryService.reportFailure(9L, 5L, lyDo());
         assertEquals(OrderStatus.PENDING, o.getStatus());
     }
 
@@ -121,7 +127,7 @@ class QuyTacGiuDoTest {
         Order o = don(OrderStatus.PENDING);
         DeliveryAssignment a = luotLay(o);
         when(deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(60L, "PICKUP", DeliveryStatus.FAILED)).thenReturn(1L);
-        deliveryService.reportFailure(9L, 5L, null);
+        deliveryService.reportFailure(9L, 5L, lyDo());
         assertEquals(OrderStatus.CANCELLED, o.getStatus());
         assertEquals(DeliveryStatus.FAILED, a.getDeliveryStatus());
     }
