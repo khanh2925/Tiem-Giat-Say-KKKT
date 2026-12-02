@@ -139,17 +139,20 @@ export function Stepper({ value, unit: u, rawUnit, step = 1, min = step, onChang
   };
   const [blurs, setBlurs] = useState(0);   // typing="blur": đổi key sau mỗi lần gõ để ô hiện lại đúng số đã lưu (vd gõ rỗng hoặc sai bị bỏ qua)
   return (
+    <Flex align="center" gap={8}>
     <Space.Compact>
       <Button size={size} aria-label="Giảm" disabled={value <= min} onClick={() => onChange(Math.max(min, round(value - step)))}>−{stepText}</Button>
       {typing
-        ? <InputNumber size={size} step={step} controls={false} aria-label={label} style={{ width: u ? 96 : 64, textAlign: 'center' }} suffix={u}
-            parser={(val) => (val ? String(val).replace(',', '.') : '')}
+        ? <InputNumber size={size} step={step} controls={false} aria-label={label} style={{ width: 64 }} className="stepper-num"
+            key={typing === 'blur' ? `${value}-${blurs}` : undefined} parser={(val) => (val ? String(val).replace(',', '.') : '')}
             {...(typing === 'blur'
-              ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
+              ? { defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
               : { value, onChange: set })} />
-        : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{qtyText(value)}{u ? ' ' + u : ''}</Button>}
+        : <Button size={size} tabIndex={-1} style={{ minWidth: 56, pointerEvents: 'none', fontWeight: 600 }}>{qtyText(value)}</Button>}
       <Button size={size} aria-label="Tăng" disabled={value >= ruleMax} onClick={() => onChange(Math.min(ruleMax, round(value + step)))}>+{stepText}</Button>
     </Space.Compact>
+    {u && <Typography.Text type="secondary">{u}</Typography.Text>}
+    </Flex>
   );
 }
 

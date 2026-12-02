@@ -33,6 +33,12 @@ export default function NVKiemDo() {
 
   if (error) return <div className="page"><ErrorBox text={error} /></div>;
   if (!order) return <div className="page"><Loading /></div>;
+  // Chỉ kiểm đồ khi đồ đã về tiệm và chưa chốt
+  if (order.status !== 'PENDING_PAYMENT') return (
+    <div className="page"><Alert type="info" showIcon message={order.status === 'PENDING' ? 'Tiệm chưa nhận đồ của đơn này, nhận đồ rồi mới kiểm.' : 'Đơn này đã kiểm đồ xong.'}
+      action={<Button onClick={() => navigate(`${base}/don-hang/${id}`)}>Về chi tiết đơn</Button>} /></div>
+  );
+  const intake = order.images.filter((im) => im.stage !== 'PACKED');
 
   // Giá trị đang hiển thị của 1 món = bản đã sửa (nếu có) hoặc bản gốc
   const valueOf = (it) => ({ quantity: it.quantity, itemCondition: it.itemCondition || '', ...edits[it.detailId] });
@@ -124,14 +130,14 @@ export default function NVKiemDo() {
           })}
 
           {/* Ảnh tiếp nhận của cả đơn: chụp xong mở hộp ghi chú */}
-          <Card title={`Ảnh tiếp nhận · ${order.images.length}`}
+          <Card title={`Ảnh tiếp nhận · ${intake.length}`}
             extra={<Upload accept="image/*" capture="environment" showUploadList={false} beforeUpload={pickPhoto}>
               <Button type="primary" size="large" icon={<Icon name="camera" size={18} />}>Chụp ảnh</Button>
             </Upload>}>
-            {order.images.length === 0 ? <Empty text="Chưa có ảnh nào." /> : (
+            {intake.length === 0 ? <Empty text="Chưa có ảnh nào." /> : (
               <Image.PreviewGroup>
                 <Flex gap={12} wrap>
-                  {order.images.map((im) => (
+                  {intake.map((im) => (
                     <Flex key={im.id} vertical gap={4} style={{ width: 130 }}>
                       <Image src={im.imgUrl} alt="Ảnh tiếp nhận" width={130} height={96} style={{ objectFit: 'cover', borderRadius: 8 }} />
                       <Flex gap={4} align="center">

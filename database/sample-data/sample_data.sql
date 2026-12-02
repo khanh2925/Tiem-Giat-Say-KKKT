@@ -189,11 +189,19 @@ INSERT INTO payment_method (id, name, description, is_active) VALUES
 (2, 'PayOS',    'Quét mã VietQR qua cổng PayOS',         1),
 (3, 'VNPay',    'Cổng thanh toán trực tuyến VNPay',      0);
 
--- 1: đang chạy; 2: đã tắt; 3: đã hết hạn (đơn tháng đầu có dùng).
+-- 1, 4-7: đang chạy; 2: đã tắt; 3: đã hết hạn (đơn tháng đầu có dùng); 8-11: sắp chạy (khách xem trước ở trang Khuyến mãi).
 INSERT INTO promotion (id, name, start_date, end_date, kg, discount, active) VALUES
 (1, 'Giặt từ 10 kg giảm 10%', DATE_ADD(@d0, INTERVAL -62 DAY), DATE_ADD(@d0, INTERVAL 29 DAY), 10, 10, 1),
 (2, 'Khuyến mãi đầu năm', '2026-01-01', '2026-02-28', 5, 5, 0),
-(3, 'Khai trương giảm 15% đơn từ 8 kg', DATE_ADD(@d0, INTERVAL -92 DAY), DATE_ADD(@d0, INTERVAL -63 DAY), 8, 15, 1);
+(3, 'Khai trương giảm 15% đơn từ 8 kg', DATE_ADD(@d0, INTERVAL -92 DAY), DATE_ADD(@d0, INTERVAL -63 DAY), 8, 15, 1),
+(4, 'Giặt từ 5 kg giảm 5%', DATE_ADD(@d0, INTERVAL -20 DAY), DATE_ADD(@d0, INTERVAL 40 DAY), 5, 5, 1),
+(5, 'Tri ân khách quen giảm 8% đơn từ 7 kg', DATE_ADD(@d0, INTERVAL -10 DAY), DATE_ADD(@d0, INTERVAL 20 DAY), 7, 8, 1),
+(6, 'Đơn lớn từ 20 kg giảm 15%', DATE_ADD(@d0, INTERVAL -5 DAY), DATE_ADD(@d0, INTERVAL 55 DAY), 20, 15, 1),
+(7, 'Giặt chăn mền cuối mùa giảm 12% đơn từ 12 kg', DATE_ADD(@d0, INTERVAL -3 DAY), DATE_ADD(@d0, INTERVAL 5 DAY), 12, 12, 1),
+(8, 'Mùa mưa giặt sấy giảm 10% đơn từ 6 kg', DATE_ADD(@d0, INTERVAL 7 DAY), DATE_ADD(@d0, INTERVAL 45 DAY), 6, 10, 1),
+(9, 'Chào năm mới giảm 20% đơn từ 15 kg', DATE_ADD(@d0, INTERVAL 30 DAY), DATE_ADD(@d0, INTERVAL 60 DAY), 15, 20, 1),
+(10, 'Tết sum vầy giảm 18% đơn từ 10 kg', DATE_ADD(@d0, INTERVAL 50 DAY), DATE_ADD(@d0, INTERVAL 80 DAY), 10, 18, 1),
+(11, 'Sinh nhật tiệm giảm 25% đơn từ 25 kg', DATE_ADD(@d0, INTERVAL 90 DAY), DATE_ADD(@d0, INTERVAL 97 DAY), 25, 25, 1);
 
 -- =========================================================
 -- 3. ĐỊA CHỈ VÀ GIỎ DỊCH VỤ
@@ -935,7 +943,7 @@ ALTER TABLE service AUTO_INCREMENT = 151;
 ALTER TABLE delivery_area AUTO_INCREMENT = 7;
 ALTER TABLE delivery_session AUTO_INCREMENT = 4;
 ALTER TABLE payment_method AUTO_INCREMENT = 4;
-ALTER TABLE promotion AUTO_INCREMENT = 4;
+ALTER TABLE promotion AUTO_INCREMENT = 12;
 ALTER TABLE address AUTO_INCREMENT = 21;
 ALTER TABLE cart AUTO_INCREMENT = 19;
 ALTER TABLE cart_detail AUTO_INCREMENT = 9;

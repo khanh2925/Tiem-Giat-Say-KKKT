@@ -32,6 +32,11 @@ public class PromotionService {
         return toResponseList(repository.findValidPromotions(today));
     }
 
+    // Trang Khuyến mãi của khách: đang chạy + sắp chạy
+    public List<PromotionResponse> findCurrentAndUpcoming() {
+        return toResponseList(repository.findNotEnded(LocalDate.now()));
+    }
+
     // Lấy các khuyến mãi hợp lệ vào ngày hôm nay thỏa mãn số kg
     public List<PromotionResponse> findValidPromotionsForKg(Integer kg) {
         LocalDate today = LocalDate.now();

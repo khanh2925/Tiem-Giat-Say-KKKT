@@ -11,4 +11,5 @@ public class OrderImageResponse {
     private String imgUrl;
     private String note;
     private LocalDateTime createdAt;
+    private String stage;   // INTAKE (kiểm đồ) hoặc PACKED (đóng gói)
 }

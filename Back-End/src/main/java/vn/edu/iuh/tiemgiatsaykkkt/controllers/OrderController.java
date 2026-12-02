@@ -72,7 +72,7 @@ public class OrderController {
     // PUT /api/orders/1/status?status=PROCESSING : đổi trạng thái đơn
     @PutMapping("/{id}/status")
     public ResponseEntity<OrderResponse> updateStatus(@PathVariable Long id, @RequestParam OrderStatus status) {
-        return ResponseEntity.of(Optional.ofNullable(orderService.updateStatus(id, status)));
+        return ResponseEntity.of(Optional.ofNullable(orderService.updateStatus(id, status, me.isStaff() ? me.id() : null)));
     }
 
     // ===== TIẾP NHẬN ĐỒ: thêm / sửa / bỏ dịch vụ (chỉ làm sau khi đã gọi xác nhận với khách) =====

@@ -15,6 +15,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Cart;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.CartDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryAssignment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
@@ -24,6 +25,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.ImageStage;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
@@ -108,7 +110,7 @@ public class OrderService {
         r.setMasked(true);
         r.setCustomerName(maskName(r.getCustomerName()));
         r.setReceiverName(null); r.setCustomerPhone(null); r.setReceiverPhone(null); r.setReceiverStreet(null);
-        r.setCustomerId(null); r.setReceivingStaffName(null); r.setNote(null); r.setImages(List.of());
+        r.setCustomerId(null); r.setReceivingStaffName(null); r.setPickupShipper(null); r.setReturnShipper(null); r.setNote(null); r.setImages(List.of());
         r.setTotalPrice(0); r.setShippingFee(0); r.setDiscountAmount(0); r.setPromotionId(null); r.setPromotionName(null);
         if (r.getItems() != null) r.getItems().forEach(i -> { i.setUnitPrice(0); i.setSubtotal(0); i.setItemCondition(null); });
         return r;
@@ -201,8 +203,13 @@ public class OrderService {
     // R15: đồ giặt xong tiệm giữ tối đa 30 ngày; quá hạn thì nhân viên gọi khách tới lấy
     public static final int HOLD_DAYS = 30;
 
-    @Transactional
     public OrderResponse updateStatus(Long id, OrderStatus status) {
+        return updateStatus(id, status, null);
+    }
+
+    // staffId: nhân viên quầy đang bấm. Đơn online chưa có người tiếp nhận thì ghi người nhận đồ / kiểm đồ
+    @Transactional
+    public OrderResponse updateStatus(Long id, OrderStatus status, Long staffId) {
         Order order = orderRepository.findById(id).orElse(null);
         if (order == null) {
             return null;
@@ -241,6 +248,9 @@ public class OrderService {
                 Map.of("from", from.name(), "to", status.name()));
         if ((status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) && order.getReceivedDate() == null) {
             order.setReceivedDate(LocalDateTime.now());
+        }
+        if ((status == OrderStatus.PENDING_PAYMENT || status == OrderStatus.PROCESSING) && order.getReceivingStaff() == null && staffId != null) {
+            employeeRepository.findById(staffId).ifPresent(order::setReceivingStaff);
         }
         if (status == OrderStatus.COMPLETED && order.getReturnedDate() == null) {
             order.setReturnedDate(LocalDateTime.now());
@@ -356,8 +366,9 @@ public class OrderService {
         if (order == null) {
             return null;
         }
-        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể thêm ảnh");
+        ImageStage stage = photoStage(order);
+        if (stage == null) {
+            throw new IllegalArgumentException("Chỉ chụp ảnh lúc kiểm đồ hoặc lúc đóng gói sau khi giặt xong");
         }
         if (request.getImgUrl() == null || request.getImgUrl().isBlank()) {
             throw new IllegalArgumentException("Ảnh phải có imgUrl");
@@ -367,8 +378,9 @@ public class OrderService {
         image.setImgUrl(request.getImgUrl());
         image.setNote(request.getNote());
         image.setCreatedAt(LocalDateTime.now());
+        image.setStage(stage);
         orderImageRepository.save(image);
-        orderLog.log(order.getId(), "IMAGE", "Chụp ảnh đồ" + (request.getNote() == null || request.getNote().isBlank() ? "" : ": " + request.getNote().trim()));
+        orderLog.log(order.getId(), "IMAGE", (stage == ImageStage.PACKED ? "Chụp ảnh đóng gói" : "Chụp ảnh đồ") + (request.getNote() == null || request.getNote().isBlank() ? "" : ": " + request.getNote().trim()));
         return toResponse(order);
     }
 
@@ -380,28 +392,37 @@ public class OrderService {
             return null;
         }
         Order order = image.getOrder();
-        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
-            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể xóa ảnh");
+        if (photoStage(order) != stageOf(image)) {
+            throw new IllegalArgumentException("Ảnh này đã chốt theo đơn, không xóa được");
         }
         orderImageRepository.delete(image);
-        orderLog.log(order.getId(), "IMAGE", "Xóa ảnh tiếp nhận" + (image.getNote() == null || image.getNote().isBlank() ? "" : ": " + image.getNote().trim()));
+        orderLog.log(order.getId(), "IMAGE", (stageOf(image) == ImageStage.PACKED ? "Xóa ảnh đóng gói" : "Xóa ảnh tiếp nhận") + (image.getNote() == null || image.getNote().isBlank() ? "" : ": " + image.getNote().trim()));
         return toResponse(order);
     }
 
     // ===================== HÀM PHỤ =====================
 
-    // Chỉ sửa dịch vụ khi đơn đang tiếp nhận và chưa thanh toán
+    // Chỉ sửa dịch vụ lúc kiểm đồ (đồ đã về tiệm, chưa chốt) và chưa thanh toán
     private void checkEditable(Order order) {
-        boolean dangTiepNhan = order.getStatus() == OrderStatus.PENDING
-                || order.getStatus() == OrderStatus.PENDING_PAYMENT;
-        if (!dangTiepNhan) {
+        if (order.getStatus() != OrderStatus.PENDING_PAYMENT) {
             String label = OrderLogService.STATUS_LABEL.getOrDefault(order.getStatus(), "không hợp lệ");
             throw new IllegalArgumentException("Đơn đang ở trạng thái \"" + label
-                    + "\", chỉ sửa dịch vụ được khi đơn đang chờ tiếp nhận hoặc chờ kiểm");
+                    + "\", chỉ sửa dịch vụ được lúc kiểm đồ");
         }
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn đã thanh toán, không sửa dịch vụ được");
         }
+    }
+
+    // Loại ảnh được chụp ở trạng thái hiện tại: kiểm đồ -> ảnh tiếp nhận, giặt xong chờ trả -> ảnh đóng gói
+    private ImageStage photoStage(Order order) {
+        if (order.getStatus() == OrderStatus.PENDING_PAYMENT) return ImageStage.INTAKE;
+        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP) return ImageStage.PACKED;
+        return null;
+    }
+
+    private ImageStage stageOf(OrderImage image) {
+        return image.getStage() == null ? ImageStage.INTAKE : image.getStage();
     }
 
     // Tìm dòng chi tiết và kiểm tra nó thuộc đúng đơn
@@ -717,21 +738,40 @@ public class OrderService {
         for (var row : deliveryAssignmentRepository.countByOrdersAndTypeAndStatus(orderIds, "RETURN", DeliveryStatus.FAILED)) {
             failedByOrder.put(row.getOrderId(), row.getCount());
         }
+        Map<Long, List<DeliveryAssignment>> tripsByOrder = new HashMap<>();
+        for (DeliveryAssignment a : deliveryAssignmentRepository.findByOrderIdsWithStaff(orderIds)) {
+            tripsByOrder.computeIfAbsent(a.getOrder().getId(), k -> new ArrayList<>()).add(a);
+        }
         List<OrderResponse> result = new ArrayList<>();
         for (Order o : orders) {
-            result.add(toResponse(o, failedByOrder.getOrDefault(o.getId(), 0)));
+            result.add(toResponse(o, failedByOrder.getOrDefault(o.getId(), 0), tripsByOrder.getOrDefault(o.getId(), List.of())));
         }
         return result;
     }
 
     // Chuyển entity -> DTO trả về Front-End
     private OrderResponse toResponse(Order order) {
-        int failedReturns = (int) deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(
-                order.getId(), "RETURN", DeliveryStatus.FAILED);
-        return toResponse(order, failedReturns);
+        List<DeliveryAssignment> trips = deliveryAssignmentRepository.findByOrderId(order.getId());
+        int failedReturns = (int) trips.stream()
+                .filter(a -> "RETURN".equals(a.getAssignmentType()) && a.getDeliveryStatus() == DeliveryStatus.FAILED).count();
+        return toResponse(order, failedReturns, trips);
     }
 
-    private OrderResponse toResponse(Order order, int failedReturns) {
+    // Lượt tiêu biểu của 1 chiều: đã xong > đang mở (đã phân / đang đi) > hụt gần nhất
+    private static DeliveryAssignment tripOf(List<DeliveryAssignment> trips, String type) {
+        DeliveryAssignment best = null;
+        for (DeliveryAssignment a : trips) {
+            if (!type.equals(a.getAssignmentType()) || a.getDeliveryStatus() == null) continue;
+            if (best == null || rank(a) > rank(best) || (rank(a) == rank(best) && a.getId() > best.getId())) best = a;
+        }
+        return best;
+    }
+
+    private static int rank(DeliveryAssignment a) {
+        return switch (a.getDeliveryStatus()) { case DELIVERED -> 3; case DELIVERING, ASSIGNED -> 2; case FAILED -> 1; };
+    }
+
+    private OrderResponse toResponse(Order order, int failedReturns, List<DeliveryAssignment> trips) {
         OrderResponse r = new OrderResponse();
         r.setId(order.getId());
         r.setStatus(order.getStatus());
@@ -775,6 +815,15 @@ public class OrderService {
         if (order.getReceivingStaff() != null) {
             r.setReceivingStaffName(order.getReceivingStaff().getName());
         }
+        DeliveryAssignment pickup = tripOf(trips, "PICKUP"), ret = tripOf(trips, "RETURN");
+        if (pickup != null) {
+            r.setPickupTrip(pickup.getDeliveryStatus().name());
+            if (pickup.getDeliveryStaff() != null) r.setPickupShipper(pickup.getDeliveryStaff().getName());
+        }
+        if (ret != null) {
+            r.setReturnTrip(ret.getDeliveryStatus().name());
+            if (ret.getDeliveryStaff() != null) r.setReturnShipper(ret.getDeliveryStaff().getName());
+        }
         r.setDiscountAmount(order.getDiscountAmount() != null ? order.getDiscountAmount() : 0);
         if (order.getPromotion() != null) {
             r.setPromotionId(order.getPromotion().getId());
@@ -806,6 +855,7 @@ public class OrderService {
             ir.setImgUrl(img.getImgUrl());
             ir.setNote(img.getNote());
             ir.setCreatedAt(img.getCreatedAt());
+            ir.setStage(stageOf(img).name());
             images.add(ir);
         }
         r.setImages(images);

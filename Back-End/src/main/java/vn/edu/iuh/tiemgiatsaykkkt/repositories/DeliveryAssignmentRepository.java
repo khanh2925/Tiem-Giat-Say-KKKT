@@ -27,6 +27,10 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
 
     List<DeliveryAssignment> findByOrderId(Long orderId);
 
+    // Mọi lượt lấy/giao của nhiều đơn một lần (kèm shipper), dùng cho danh sách đơn
+    @Query("SELECT da FROM DeliveryAssignment da LEFT JOIN FETCH da.deliveryStaff WHERE da.order.id IN :orderIds")
+    List<DeliveryAssignment> findByOrderIdsWithStaff(@Param("orderIds") Collection<Long> orderIds);
+
     boolean existsByOrderIdAndDeliveryStaffId(Long orderId, Long deliveryStaffId);
 
     // Đóng các lượt còn mở của đơn (type = null: mọi loại) khi tiệm xử lý thay shipper hoặc hủy đơn,

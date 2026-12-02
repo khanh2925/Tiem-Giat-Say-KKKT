@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Alert, App, Avatar, Button, Card, Descriptions, Flex, Form, Image, Input, InputNumber, List, Modal, Popconfirm, Radio, Select, Space, Steps, Tag, Typography, Upload } from 'antd';
+import { Alert, App, Avatar, Button, Card, Descriptions, Flex, Image, Input, List, Modal, Popconfirm, Radio, Steps, Tag, Typography, Upload } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
-import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../components/common/ui';
+import { PageHeader, Loading, ErrorBox, TotalRow, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong, qtyText } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, qtyText } from '../../utils/format';
 import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
+import { inHoaDon } from '../../utils/hoaDon';
 import { useBase } from '../../context/AuthContext';
 
 // Các bước tiến trình, mỗi bước gồm các trạng thái thuộc về nó (đơn gửi tại quầy không có bước Giao hàng)
@@ -63,8 +64,7 @@ export default function ChiTietDon() {
   const [services, setServices] = useState([]);
   const [methods, setMethods] = useState([]);
   const [loadError, setLoadError] = useState('');
-  const [adding, setAdding] = useState(false);     // hộp thêm dịch vụ
-  const [addingPhoto, setAddingPhoto] = useState(false);
+  const [photo, setPhoto] = useState(null);         // ảnh đóng gói vừa chụp, chưa lưu: { src, note }
   const [pay, setPay] = useState({ methodId: null, transactionId: '' });
 
   // Tải đơn + thanh toán (chưa thanh toán thì backend trả 404 → coi như null)
@@ -113,18 +113,15 @@ export default function ChiTietDon() {
   if (!order) return <div className="page"><Loading /></div>;
 
   const editable = ['PENDING', 'PENDING_PAYMENT'].includes(order.status) && !payment;
+  const canPack = order.status === 'READY_FOR_PICKUP';   // giặt xong, chờ trả: chụp ảnh đóng gói
   const steps = STEPS.filter(s => order.isDelivery || !s.ship);
   const stepIndex = steps.findIndex(s => s.statuses.includes(order.status));
   const next = nextStep(order, !!payment);
   const goTo = (status) => run(() => api.put(`/api/orders/${id}/status?status=${status}`), `Đã chuyển: ${ORDER_STATUS[status].label}`);
   const itemsTotal = order.items.reduce((sum, i) => sum + i.subtotal, 0);
 
-  // ----- Món trong đơn -----
-  const changeQty = (item, quantity) => run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity, itemCondition: item.itemCondition }));
-  const saveCondition = (item, text) => {
-    if (text === (item.itemCondition || '')) return;
-    run(() => api.put(`/api/orders/${id}/details/${item.detailId}`, { quantity: item.quantity, itemCondition: text }), 'Đã lưu tình trạng');
-  };
+  // Chụp/chọn ảnh đóng gói -> hộp xem trước + ghi chú. Trả false để Upload không tự gửi
+  const pickPacked = (file) => { readPhoto(file).then(src => setPhoto({ src, note: '' })).catch(() => message.error('Không đọc được ảnh này.')); return false; };
 
   const shipHome = order.isDelivery && order.receiverStreet;
   const canPay = ['READY_FOR_PICKUP', 'SHIPPED', 'FAILED'].includes(order.status) && !payment;
@@ -219,40 +216,34 @@ export default function ChiTietDon() {
         <Flex gap={14} wrap style={{ flex: 1, minHeight: 0 }}>
           {/* Trái: đồ trong đơn (cuộn), ảnh tiếp nhận, nhật ký */}
           <Flex vertical gap={14} style={{ flex: '3 1 480px', minWidth: 0, height: '100%' }}>
-            <Card size="small" title="Đồ trong đơn" {...fill}
-              extra={editable ? <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Thêm dịch vụ</Button> : <Tag>Đã khóa sửa</Tag>}>
+            {/* Chi tiết đơn chỉ để xem: cân, ghi tình trạng, chụp ảnh, thêm dịch vụ đều làm ở màn Kiểm đồ */}
+            <Card size="small" title="Đồ trong đơn" {...fill}>
               <List dataSource={order.items} rowKey="detailId" renderItem={item => (
                 <List.Item actions={[
-                  editable ? <Stepper key="q" typing="blur" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{qtyText(item.quantity, item.unit)}</b>,
-                  <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>,
-                  editable && (
-                    <Popconfirm key="x" title={`Xóa "${item.serviceName}" khỏi đơn?`} description="Đã gọi xác nhận với khách." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
-                      onConfirm={() => run(() => api.del(`/api/orders/${id}/details/${item.detailId}`), 'Đã xóa dịch vụ')}>
-                      <Button type="text" danger icon={<Icon name="trash" size={15} />} aria-label={`Xóa ${item.serviceName}`} />
-                    </Popconfirm>
-                  )
-                ].filter(Boolean)}>
+                  <b key="q">{qtyText(item.quantity, item.unit)}</b>,
+                  <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>
+                ]}>
                   <List.Item.Meta avatar={<Avatar shape="square" size={44} src={services.find(s => s.id === item.serviceId)?.imageUrl} icon={<Icon name="shirt" />} />}
-                    title={item.serviceName}
-                    description={editable
-                      ? <Input size="small" variant="underlined" maxLength={255} showCount defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
-                        aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
-                      : item.itemCondition || 'Không ghi chú tình trạng'} />
+                    title={item.serviceName} description={item.itemCondition} />
                 </List.Item>
               )} />
             </Card>
 
-            <Card size="small" title={`Ảnh tiếp nhận (${order.images.length})`} style={{ flex: 'none' }}
-              extra={order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && (
-                <Button size="small" icon={<Icon name="camera" size={14} />} onClick={() => setAddingPhoto(true)}>Thêm ảnh</Button>
-              )}>
+            {/* Ảnh: tiếp nhận (chụp lúc kiểm đồ, đã chốt) + đóng gói (chụp khi giặt xong, chờ trả) */}
+            {(order.images.length > 0 || canPack) && <Card size="small" title={`Ảnh (${order.images.length})`} style={{ flex: 'none' }}
+              extra={canPack && <Upload accept="image/*" capture="environment" showUploadList={false} beforeUpload={pickPacked}>
+                <Button size="small" icon={<Icon name="camera" size={14} />}>Chụp ảnh đóng gói</Button>
+              </Upload>}>
               {order.images.length === 0 ? <Typography.Text type="secondary">Chưa có ảnh nào.</Typography.Text> : (
                 <Flex gap={10} style={{ overflowX: 'auto' }}>
                   {order.images.map(img => (
                     <Flex key={img.id} align="center" gap={8} style={{ flex: 'none', width: 230, padding: 6, border: '1px solid #E2E7EE', borderRadius: 8 }}>
-                      <Image src={img.imgUrl} alt={img.note || 'Ảnh tiếp nhận'} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 6 }} />
-                      <Typography.Text type="secondary" ellipsis style={{ flex: 1, fontSize: 12.5 }}>{img.note || 'Không ghi chú'}</Typography.Text>
-                      {order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && (
+                      <Image src={img.imgUrl} alt={img.note || 'Ảnh đơn'} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 6 }} />
+                      <Flex vertical style={{ flex: 1, minWidth: 0 }}>
+                        <Typography.Text style={{ fontSize: 12.5 }}>{img.stage === 'PACKED' ? 'Đóng gói' : 'Tiếp nhận'}</Typography.Text>
+                        <Typography.Text type="secondary" ellipsis style={{ fontSize: 12.5 }}>{img.note || 'Không ghi chú'}</Typography.Text>
+                      </Flex>
+                      {canPack && img.stage === 'PACKED' && (
                         <Popconfirm title="Xóa ảnh này?" okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => run(() => api.del(`/api/orders/${id}/images/${img.id}`), 'Đã xóa ảnh')}>
                           <Button size="small" type="text" danger icon={<Icon name="x" size={14} />} aria-label="Xóa ảnh" />
                         </Popconfirm>
@@ -261,7 +252,7 @@ export default function ChiTietDon() {
                   ))}
                 </Flex>
               )}
-            </Card>
+            </Card>}
 
             {/* Nhật ký đơn: đọc từ MongoDB, mỗi lần đơn tải lại thì tải lại; cuộn trong khung */}
             <Card size="small" title="Nhật ký đơn" style={{ flex: 'none' }} styles={{ body: { maxHeight: 150, overflowY: 'auto', paddingBlock: 4 } }}>
@@ -276,12 +267,13 @@ export default function ChiTietDon() {
               <Descriptions size="small" column={1} items={[
                 order.receiverPhone && order.receiverPhone !== order.customerPhone && { key: 'r', label: 'Người nhận', children: `${order.receiverName || ''} ${order.receiverPhone}` },
                 { key: 'a', label: 'Địa chỉ', children: order.receiverStreet ? `${order.receiverStreet}, ${order.deliveryAreaName || ''}` : 'Gửi và nhận đồ tại quầy' },
-                order.receivingStaffName && { key: 's', label: 'NV nhận', children: order.receivingStaffName },
+                order.receivingStaffName && { key: 's', label: 'NV tiếp nhận', children: order.receivingStaffName },
                 order.note && { key: 'n', label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> }
               ].filter(Boolean)} />
             </Card>
 
-            <Card size="small" title="Tiền" {...fill}>
+            <Card size="small" title="Tiền" {...fill}
+              extra={payment && <Button size="small" icon={<Icon name="printer" size={14} />} onClick={() => inHoaDon(order, payment)}>In hóa đơn</Button>}>
               <Flex vertical gap={10}>
                 <Flex justify="space-between"><Typography.Text type="secondary">Dịch vụ</Typography.Text>{vnd(itemsTotal)}</Flex>
                 <Flex justify="space-between"><Typography.Text type="secondary">Phí giao nhận</Typography.Text>{vnd(order.shippingFee)}</Flex>
@@ -314,76 +306,13 @@ export default function ChiTietDon() {
         </Flex>
       </Flex>
 
-      {adding && <AddItemModal order={order} services={services} run={run} onClose={() => setAdding(false)} />}
-      {addingPhoto && <PhotoModal orderId={id} run={run} onClose={() => setAddingPhoto(false)} />}
+      <Modal open={!!photo} title="Lưu ảnh đóng gói" okText="Lưu ảnh" cancelText="Hủy" confirmLoading={busy} destroyOnHidden onCancel={() => setPhoto(null)}
+        onOk={async () => { if (await run(() => api.post(`/api/orders/${id}/images`, { imgUrl: photo.src, note: photo.note }), 'Đã lưu ảnh')) setPhoto(null); }}>
+        {photo && <Flex vertical gap={12}>
+          <img src={photo.src} alt="Ảnh vừa chụp" style={{ maxHeight: 280, objectFit: 'contain', borderRadius: 8, background: '#EEF4FC' }} />
+          <Input maxLength={255} showCount value={photo.note} onChange={e => setPhoto({ ...photo, note: e.target.value })} placeholder="Ghi chú: số túi, gấp/treo…" />
+        </Flex>}
+      </Modal>
     </div>
-  );
-}
-
-// Hộp thêm dịch vụ vào đơn (chỉ sau khi đã gọi khách)
-function AddItemModal({ order, services, run, onClose }) {
-  const [form] = Form.useForm();
-  // T13: Bỏ các dịch vụ đã có trong đơn để nhân viên không thêm trùng
-  const existingIds = new Set((order.items || []).map(i => i.serviceId));
-  const availableServices = services.filter(s => !existingIds.has(s.id));
-  const serviceId = Form.useWatch('serviceId', form);
-  const svc = availableServices.find(s => s.id === serviceId);
-  const u = svc?.unit === 'KG' ? 'KG' : 'ITEM';
-  const { min, max } = QTY[u];
-  const save = async (values) => {
-    const qty = chuanSoLuong(u, values.quantity);
-    if (await run(() => api.post(`/api/orders/${order.id}/details`, { ...values, quantity: qty, itemCondition: values.itemCondition || '' }), 'Đã thêm dịch vụ')) onClose();
-  };
-  return (
-    <Modal open title="Thêm dịch vụ" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
-      <Alert type="warning" showIcon style={{ marginBottom: 14 }} message={`Đã gọi xác nhận với khách ${order.customerPhone} chưa? Chỉ thêm khi khách đồng ý.`} />
-      <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ quantity: 1 }}>
-        <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ cần thêm' }]}>
-          <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…"
-            notFoundContent="Tất cả dịch vụ đều đã có trong đơn"
-            options={availableServices.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
-        </Form.Item>
-        <Flex gap={12}>
-          <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: 'number', min, max, message: u === 'KG' ? 'Từ 0,1 đến 100 kg' : 'Số nguyên từ 1 đến 100' }]} style={{ flex: 1 }}>
-            <InputNumber min={min} max={max} step={stepOf(u)} precision={u === 'KG' ? 1 : 0} style={{ width: '100%' }} />
-          </Form.Item>
-          <Form.Item name="itemCondition" label="Tình trạng" style={{ flex: 2 }}>
-            <Input maxLength={255} showCount placeholder="Nếu có" />
-          </Form.Item>
-        </Flex>
-      </Form>
-    </Modal>
-  );
-}
-
-// Hộp thêm ảnh tiếp nhận: chọn ảnh từ máy (dataURL) hoặc dán đường dẫn
-function PhotoModal({ orderId, run, onClose }) {
-  const { message } = App.useApp();
-  const [form] = Form.useForm();
-  const imgUrl = Form.useWatch('imgUrl', form);
-  const save = async (values) => {
-    if (!values.imgUrl.trim()) return message.error('Chọn ảnh hoặc dán đường dẫn ảnh');
-    if (await run(() => api.post(`/api/orders/${orderId}/images`, { imgUrl: values.imgUrl.trim(), note: values.note || '' }), 'Đã thêm ảnh')) onClose();
-  };
-  // Trả false để Upload không tự gửi file lên server
-  const pick = (file) => { readPhoto(file).then(url => form.setFieldValue('imgUrl', url)).catch(() => message.error('Không đọc được ảnh này.')); return false; };
-
-  return (
-    <Modal open title="Thêm ảnh tiếp nhận" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
-      <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ imgUrl: '', note: '' }}>
-        <Form.Item label="Ảnh">
-          <Space direction="vertical" style={{ width: '100%' }}>
-            <Upload accept="image/*" showUploadList={false} beforeUpload={pick}><Button icon={<Icon name="camera" size={14} />}>Chọn ảnh từ máy</Button></Upload>
-            {/* Ảnh chọn từ máy là chuỗi dataURL rất dài: không hiện trong ô link */}
-            <Input placeholder="Hoặc dán đường dẫn ảnh https://…" value={imgUrl?.startsWith('data:') ? '' : imgUrl} onChange={e => form.setFieldValue('imgUrl', e.target.value)} />
-            {imgUrl && <Image src={imgUrl} alt="Ảnh sắp lưu" style={{ maxHeight: 240, objectFit: 'contain', borderRadius: 8 }} />}
-          </Space>
-        </Form.Item>
-        <Form.Item name="imgUrl" hidden><Input /></Form.Item>
-        <Form.Item name="note" label="Ghi chú" style={{ marginBottom: 0 }}>
-          <Input placeholder="Vết bẩn, rách… (nếu có)" maxLength={255} showCount />
-        </Form.Item>
-      </Form>
-    </Modal>
   );
 }

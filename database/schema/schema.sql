@@ -167,6 +167,7 @@ CREATE TABLE `order_image` (
   `img_url` longtext DEFAULT NULL,
   `note` varchar(255) DEFAULT NULL,
   `order_id` bigint(20) DEFAULT NULL,
+  `stage` enum('INTAKE','PACKED') DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `FKfseu0k81xdau8b32ewb9r4jyf` (`order_id`),
   CONSTRAINT `FKfseu0k81xdau8b32ewb9r4jyf` FOREIGN KEY (`order_id`) REFERENCES `orders` (`id`)

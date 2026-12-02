@@ -22,6 +22,10 @@ public interface PromotionRepository extends JpaRepository<Promotion, Long> {
     @Query("SELECT p FROM Promotion p WHERE p.active = true AND p.startDate <= :date AND p.endDate >= :date")
     List<Promotion> findValidPromotions(@Param("date") LocalDate date);
 
+    // Khuyến mãi đang chạy và sắp chạy (chưa hết hạn), xếp theo ngày bắt đầu: cho khách xem trước
+    @Query("SELECT p FROM Promotion p WHERE p.active = true AND p.endDate >= :date ORDER BY p.startDate, p.id")
+    List<Promotion> findNotEnded(@Param("date") LocalDate date);
+
     // Tìm các khuyến mãi hợp lệ vào ngày chỉ định và thoả điều kiện số kg
     @Query("SELECT p FROM Promotion p WHERE p.active = true AND p.startDate <= :date AND p.endDate >= :date AND (p.kg IS NULL OR p.kg <= :kg)")
     List<Promotion> findValidPromotionsForKg(@Param("date") LocalDate date, @Param("kg") Integer kg);

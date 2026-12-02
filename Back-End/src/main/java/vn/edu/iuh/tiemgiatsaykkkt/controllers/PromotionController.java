@@ -32,6 +32,12 @@ public class PromotionController {
         return service.findValidPromotionsForKg(kg);
     }
 
+    // GET /api/promotions/public : khuyến mãi đang chạy và sắp chạy (trang Khuyến mãi của khách, không cần đăng nhập)
+    @GetMapping("/public")
+    public List<PromotionResponse> getPublic() {
+        return service.findCurrentAndUpcoming();
+    }
+
     // GET /api/promotions/1 : xem chi tiết 1 khuyến mãi
     @GetMapping("/{id}")
     public ResponseEntity<PromotionResponse> getById(@PathVariable Long id) {

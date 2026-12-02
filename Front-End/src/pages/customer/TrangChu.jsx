@@ -104,8 +104,6 @@ export default function TrangChu() {
   let shown = [], tags = {};
   if (results) {
     results.forEach(r => { if (byId[r.serviceId]) { shown.push(byId[r.serviceId]); tags[r.serviceId] = matchLabel(r.score); } });
-  } else if (cat === 'PROMO') {
-    shown = [];   // tab Khuyến mãi hiện thẻ khuyến mãi, không hiện dịch vụ
   } else if (cat === 'REC') {
     shown = (rec?.trending || []).map(t => byId[t.serviceId]).filter(Boolean);
   } else if (cat === 'ALL') {
@@ -115,10 +113,9 @@ export default function TrangChu() {
   }
   const items = cart?.items || [];
   const qtyOf = (id) => items.find(l => l.serviceId === id)?.quantity || 0;
-  // Tab danh mục (bỏ danh mục chưa có dịch vụ) + "Khuyến mãi" đứng đầu cho dễ thấy + "Hay dùng"
+  // Tab danh mục (bỏ danh mục chưa có dịch vụ) + "Hay dùng"; khuyến mãi có trang riêng /khuyen-mai
   const catTabs = [
     { key: 'ALL', label: 'Tất cả', count: services.length },
-    ...(promos.length ? [{ key: 'PROMO', label: 'Khuyến mãi', count: promos.length }] : []),
     ...cats.map(c => ({ key: c.id, label: c.name, count: services.filter(s => s.categoryId === c.id).length })).filter(c => c.count),
     { key: 'REC', label: 'Hay dùng' }
   ];
@@ -131,6 +128,7 @@ export default function TrangChu() {
           value={q} onChange={e => setQ(e.target.value)} onSearch={search} aria-label="Tìm dịch vụ" />
         {/* Khách chưa đăng nhập mới cần tra đơn bằng SĐT; đã đăng nhập thì có "Đơn của tôi" */}
         {!me && <Button icon={<Icon name="search" size={16} />} onClick={() => navigate('/tra-cuu-don')}>Tra cứu đơn</Button>}
+        {promos.length > 0 && <Button className="tc-book" icon={<Icon name="tag" size={16} />} onClick={() => navigate('/khuyen-mai')}>Khuyến mãi</Button>}
         {/* Máy tính đã có "Đặt lịch lấy đồ" trên menu, nút này chỉ hiện trên điện thoại */}
         <Button type="primary" className="tc-book" icon={<Icon name="clock" size={16} />} onClick={() => navigate('/dat-lich')}>Đặt lịch lấy đồ</Button>
       </Flex>
@@ -147,22 +145,7 @@ export default function TrangChu() {
 
       {/* Tab "Hay dùng" chờ số liệu thì hiện đang tải, đừng báo "chưa có dịch vụ" */}
       {!results && cat === 'REC' && !rec && <Loading />}
-      {/* Tab Khuyến mãi: các chương trình đang chạy, điều kiện số kg, hạn dùng */}
-      {!results && cat === 'PROMO' && (
-        <div className="tc-grid">
-          {promos.map(p => (
-            <Card key={p.id} size="small">
-              <Flex vertical gap={6}>
-                <Tag color="green" bordered={false} style={{ alignSelf: 'flex-start', fontSize: 14, padding: '2px 10px' }}>Giảm {p.discount}%</Tag>
-                <Text strong>{p.name}</Text>
-                <Text type="secondary">{p.kg ? `Cho đơn từ ${p.kg} kg` : 'Áp dụng mọi đơn'} · đến hết {new Date(p.endDate).toLocaleDateString('vi-VN')}</Text>
-                <Button type="primary" onClick={() => navigate('/dat-lich')} style={{ alignSelf: 'flex-start' }}>Đặt lịch lấy đồ</Button>
-              </Flex>
-            </Card>
-          ))}
-        </div>
-      )}
-      {shown.length === 0 && !searching && cat !== 'PROMO' && (results || cat !== 'REC' || rec) && (
+      {shown.length === 0 && !searching && (results || cat !== 'REC' || rec) && (
         <Card><Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} /></Card>
       )}
 

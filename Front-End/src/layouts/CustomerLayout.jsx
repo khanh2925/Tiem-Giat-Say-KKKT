@@ -11,6 +11,7 @@ import './CustomerLayout.css';
 // Cùng một trang, chỉ khác cách hiển thị (CSS @media trong CustomerLayout.css).
 const NAV = [
   { to: '/', icon: 'home', label: 'Dịch vụ & bảng giá', short: 'Trang chủ', end: true },
+  { to: '/khuyen-mai', icon: 'tag', label: 'Khuyến mãi', desktopOnly: true },
   { to: '/gio-hang', icon: 'bag', label: 'Giỏ', short: 'Giỏ', mobileOnly: true },
   { to: '/dat-lich', icon: 'clock', label: 'Đặt lịch lấy đồ', desktopOnly: true },
   { to: '/don-cua-toi', icon: 'orders', label: 'Đơn của tôi', short: 'Đơn hàng' },
