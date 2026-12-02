@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { App, Avatar, Badge, Button, Card, Col, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Row, Select, Statistic, Table, Tag, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
-import { PageHeader, SearchBox, ErrorBox } from '../../components/common/ui';
+import { PageHeader, SearchBox, ErrorBox, FULL_H } from '../../components/common/ui';
 import { orderCode, date } from '../../utils/format';
 
 // Đánh giá của khách: top 5 dịch vụ tốt nhất / cần cải thiện ở trên; điểm TB + lọc sao bên trái, danh sách bên phải; ẩn đánh giá vi phạm (UC18)
@@ -64,8 +64,9 @@ export default function DanhGia() {
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, dịch vụ, nội dung" />
       </PageHeader>
 
-      {/* 2 bảng xếp hạng song song: Dịch vụ tốt nhất & Dịch vụ cần cải thiện */}
-      <Row gutter={[16, 16]}>
+      {/* Cả trang vừa 1 màn: 2 bảng xếp hạng ở trên, phần dưới chiếm chỗ còn lại, danh sách cuộn trong khung */}
+      <Flex vertical gap={16} style={{ height: FULL_H }}>
+      <Row gutter={[16, 16]} style={{ flex: 'none' }}>
         <Col xs={24} lg={12}>
           <ServiceRankCard
             title="Dịch vụ đánh giá tốt nhất"
@@ -92,7 +93,7 @@ export default function DanhGia() {
         </Col>
       </Row>
 
-      <Flex gap={20} style={{ minHeight: 460 }}>
+      <Flex gap={20} className="fill-row" style={{ flex: 1, minHeight: 0 }}>
         {/* Điểm trung bình + phân bố sao (bấm 1 dòng để lọc, bấm lại để bỏ lọc) */}
         <Card title={serviceName ? `Điểm trung bình · ${serviceName}` : 'Điểm trung bình'} size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
           styles={{ body: { flex: 1, overflowY: 'auto' } }}>
@@ -138,6 +139,7 @@ export default function DanhGia() {
             )} />
         </Card>
       </Flex>
+      </Flex>
     </div>
   );
 }
@@ -178,6 +180,7 @@ function ServiceRankCard({ title, badgeText, hint, items, selectedService, onSel
       dataIndex: 'lowReviews',
       width: 112,
       align: 'right',
+      responsive: ['sm'],   // màn điện thoại bỏ cột này để còn chỗ cho tên dịch vụ
       render: (n) => n > 0
         ? <Tag color="error" style={{ margin: 0, fontWeight: 600 }}>{n} lượt 1–2★</Tag>
         : <Typography.Text type="secondary">—</Typography.Text>

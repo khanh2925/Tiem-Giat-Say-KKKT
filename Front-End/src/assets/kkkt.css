@@ -701,6 +701,8 @@ textarea.in {
   .page .ant-flex[style*="100dvh"] > * { flex: none !important; width: 100% !important; max-width: 100% !important; }
   .page .ant-card-body[style*="overflow"] { max-height: 70vh; }
   .page .ant-table-body { max-height: 60vh !important; }
+  .page .fill-row { flex-direction: column; }   /* hàng con trong khung kéo tới đáy (vd trang Đánh giá) cũng xếp dọc */
+  .page .fill-row > * { width: 100% !important; }
 }
 
 /* Tab lọc (Segmented) cuộn ngang khi màn hẹp */
