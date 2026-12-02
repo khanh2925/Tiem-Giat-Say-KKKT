@@ -62,6 +62,9 @@ const UNIT = { KG: 'kg', ITEM: 'món' };
 export const unit = (u) => UNIT[u] || u;
 export const stepOf = (u) => (u === 'KG' ? 0.5 : 1);
 
+// Mã yêu cầu hỗ trợ, dùng chung cho màn khách và màn nhân viên: 3 -> "YC-003"
+export const reqCode = (id) => 'YC-' + String(id).padStart(3, '0');
+
 export const QTY = { KG: { min: 0.1, max: 100 }, ITEM: { min: 1, max: 100 } };
 // Định dạng số lượng kèm đơn vị, làm tròn 1 chữ số lẻ và dùng dấu phẩy ("3,4 kg", "3 món")
 export function qtyText(q, u) {

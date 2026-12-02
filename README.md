@@ -1,150 +1,186 @@
 # Tiệm giặt sấy KKKT
 
-Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nhóm 15, môn Lập trình WWW (Java).
+Website quản lý tiệm giặt sấy có giao nhận tận nhà: khách đặt lịch online, quầy tạo đơn và kiểm đồ, shipper lấy và giao đồ, quản lý xem báo cáo. Đồ án nhóm 15, môn Lập trình WWW (Java).
 
-- Front-End: React 18 + JavaScript + Vite (thư mục `Front-End`)
-- Back-End: Java 21, Spring Boot 3.5.7, Spring Data JPA + Spring Data MongoDB, REST API (thư mục `Back-End`)
-- Database: **MariaDB** (CSDL quan hệ) + **MongoDB** (NoSQL), xem mục [Hai cơ sở dữ liệu](#hai-cơ-sở-dữ-liệu)
+| Phần | Công nghệ |
+|---|---|
+| Back-End | Java 21, Spring Boot 3.5.7, Spring Data JPA, Spring Data MongoDB, Spring Security (đăng nhập theo phiên), Spring AI (Gemini), springdoc OpenAPI |
+| Front-End | React 18, Vite, Ant Design |
+| CSDL | MariaDB 11.7+ (nghiệp vụ, vector AI) và MongoDB 7+ (nhật ký đơn, hành vi khách) |
+| Thanh toán | Tiền mặt, PayOS (VietQR) |
 
-## Chạy Back-End
+## 1. Cài đặt
 
-1. Cài JDK 21, MariaDB (11.7 trở lên) và MongoDB. MongoDB trên macOS:
-   ```bash
-   brew tap mongodb/brew && brew trust mongodb/brew
-   brew install mongodb-community
-   brew services start mongodb-community
-   ```
-   Windows: cài MongoDB Community Server (chọn "Install as a Service"). Xem dữ liệu bằng **MongoDB Compass**, kết nối `mongodb://localhost:27017`.
-2. Dùng HeidiSQL mở và chạy lần lượt `database/schema/schema.sql`, rồi `database/sample-data/sample_data.sql`. Có thể chạy bằng MariaDB client:
-   ```bash
-   mariadb -u root -p < database/schema/schema.sql
-   mariadb -u root -p < database/sample-data/sample_data.sql
-   ```
-   Schema tạo database `tiemgiatsaykkkt` và xóa/tạo lại các bảng, vì vậy chỉ chạy trên database mới hoặc khi chấp nhận xóa dữ liệu hiện có.
-3. IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, đợi Maven tải thư viện.
-4. Mở `Back-End/src/main/resources/application.properties`, sửa `username` / `password` cho đúng MariaDB trên máy. Schema đã tạo database và các bảng; Hibernate giữ `ddl-auto=update` để đồng bộ entity khi khởi động.
-5. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với các key bí mật:
+Cần cài sẵn:
+
+- JDK 21 và Maven 3.9+ (hoặc IntelliJ IDEA, đã kèm Maven)
+- Node.js 18+
+- MariaDB 11.7 trở lên (bản cũ hơn không có kiểu VECTOR cho khung chat AI)
+- MongoDB Community 7+ và `mongosh`
+
+MongoDB trên macOS:
+
+```bash
+brew tap mongodb/brew && brew install mongodb-community mongosh
+```
+
+```bash
+brew services start mongodb-community
+```
+
+Trên Windows: cài MongoDB Community Server (chọn "Install as a Service"), kèm MongoDB Shell và MongoDB Compass.
+
+## 2. Tạo cơ sở dữ liệu và dữ liệu mẫu
+
+Chạy ở thư mục gốc dự án, theo đúng thứ tự:
+
+```bash
+mariadb -u root -p < database/schema/schema.sql
+```
+
+```bash
+mariadb -u root -p < database/sample-data/sample_data.sql
+```
+
+```bash
+mongosh tiemgiatsaykkkt database/sample-data/mongo_seed.js
+```
+
+- `schema.sql` tạo database `tiemgiatsaykkkt` và **xóa rồi tạo lại** 22 bảng. Chỉ chạy trên máy chưa có dữ liệu cần giữ.
+- `sample_data.sql` nạp dữ liệu nghiệp vụ. Ngày giờ tính theo **ngày chạy file**, nên lúc nào nạp thì shipper cũng có việc hôm nay và báo cáo có doanh thu gần đây.
+- `mongo_seed.js` nạp nhật ký đơn và hành vi khách khớp với từng đơn bên MariaDB. **Chạy cùng ngày** với `sample_data.sql`. Muốn làm mới dữ liệu thì chạy lại cả hai file.
+- Dùng HeidiSQL hoặc DBeaver thì mở và chạy lần lượt hai file `.sql`. Dùng Compass thì mở tab `mongosh` và gõ `load("đường-dẫn/mongo_seed.js")` trong database `tiemgiatsaykkkt`.
+
+## 3. Chạy Back-End
+
+1. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không đẩy lên GitHub):
    ```properties
    GEMINI_API_KEY=key-của-bạn
-   PAYOS_CLIENT_ID=client-id-payos
-   PAYOS_API_KEY=api-key-payos
-   PAYOS_CHECKSUM_KEY=checksum-key-payos
+   PAYOS_CLIENT_ID=client-id
+   PAYOS_API_KEY=api-key
+   PAYOS_CHECKSUM_KEY=checksum-key
    ```
-   (`GEMINI_API_KEY` lấy miễn phí ở https://aistudio.google.com cho khung chat AI; `PAYOS_*` lấy ở https://my.payos.vn cho thanh toán VietQR. Không ghi key vào `application.properties`.)
-6. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
-7. Kiểm tra API tại `http://localhost:8080/api` và Swagger UI tại `http://localhost:8080/swagger-ui.html`.
+   - `GEMINI_API_KEY` (miễn phí ở https://aistudio.google.com): bắt buộc, dùng cho khung chat AI.
+   - `PAYOS_*` (https://my.payos.vn): thiếu thì app vẫn chạy, chỉ không tạo được mã VietQR.
+2. Sửa `spring.datasource.username` / `password` trong `Back-End/src/main/resources/application.properties` cho đúng MariaDB trên máy (mặc định `root` / `sapassword`).
+3. Chạy app:
+   ```bash
+   cd Back-End && mvn spring-boot:run
+   ```
+   Hoặc trong IntelliJ: **File → Open → `Back-End/pom.xml` → Open as Project**, rồi chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
 
-Chạy test Back-End trong terminal:
+Back-End chạy ở `http://localhost:8080`. Tài liệu API (Swagger UI): `http://localhost:8080/swagger-ui.html`.
 
-```bash
-cd Back-End
-mvn test
-```
+## 4. Chạy Front-End
 
-## Hai cơ sở dữ liệu
-
-| CSDL | Lưu gì | Vì sao chọn |
-|---|---|---|
-| **MariaDB** (`tiemgiatsaykkkt`) | Nghiệp vụ: đơn, khách, dịch vụ, thanh toán, giao nhận… + bảng `vector_store` cho tìm kiếm AI | Dữ liệu có quan hệ chặt, cần khóa ngoại và giao dịch; MariaDB 11.7 lưu được vector ngay trong bảng |
-| **MongoDB** (`tiemgiatsaykkkt`) | `user_events`: hành vi khách (xem dịch vụ, thêm giỏ, đặt) cho gợi ý "Hay dùng"<br>`order_logs`: nhật ký đơn (đổi trạng thái, cân lại, thu tiền, shipper lấy/giao/hụt…) | Rất nhiều bản ghi nhỏ, chỉ ghi thêm, mỗi loại sự kiện có trường riêng; đọc theo dòng thời gian hoặc đếm bằng aggregation |
-
-- Code MongoDB nằm ở `tracking/` (UserEvent) và `orderlog/` (OrderLog): `@Document` + `MongoRepository`, viết giống JPA.
-- Hai CSDL không chung giao dịch: nhật ký đơn chỉ ghi sang MongoDB **sau khi** MariaDB lưu đơn thành công (`OrderLogService`). MongoDB tắt thì đơn vẫn chạy, chỉ thiếu nhật ký.
-- MongoDB không cần dữ liệu mẫu: dùng web một lúc là có tracking và nhật ký.
-
-## Chạy Front-End
-
-Chạy Back-End trước (cổng 8080), rồi:
+Chạy Back-End trước, rồi:
 
 ```bash
-cd Front-End
-npm install        # lần đầu, hoặc khi package.json đổi
-npm run dev
+cd Front-End && npm install && npm run dev
 ```
 
-Mở `http://localhost:5173`. Vite tự chuyển mọi lời gọi `/api/...` sang `localhost:8080` nên không vướng CORS.
+Mở `http://localhost:5173`. Vite chuyển mọi lời gọi `/api/...` sang cổng 8080 nên không vướng CORS. Thử trên điện thoại cùng Wi-Fi: `npm run dev -- --host` rồi mở địa chỉ `Network:` mà Vite in ra.
 
-- Khách: vào thẳng trang chủ. Quản lý / nhân viên / shipper: vào `http://localhost:5173/dang-nhap`, bấm nút tài khoản mẫu để điền sẵn (mật khẩu `123456`, cần đã chạy `sample_data.sql`).
-- Thử trên điện thoại cùng Wi-Fi: `npm run dev -- --host`, mở địa chỉ `Network:` mà Vite in ra.
-- Quy tắc giao diện (nút, màu, chữ, bố cục điện thoại): xem `Front-End/CHUAN_GIAO_DIEN.md` trước khi sửa màn nào.
+## 5. Tài khoản mẫu
 
-## Sau khi `git pull`
+Mật khẩu mọi tài khoản: `123456`.
 
-- `package.json` đổi → chạy lại `npm install` trong `Front-End`.
-- `entities/` đổi → chỉ cần chạy lại Back-End, Hibernate tự thêm cột (`ddl-auto=update`). Đổi tên hay xóa cột thì xóa database `tiemgiatsaykkkt` rồi chạy lại từ bước 5.
-- Cột **đổi kiểu** thì Hibernate không tự sửa, phải chạy lệnh SQL. Hiện có: ảnh dịch vụ chọn từ máy cần `ALTER TABLE service MODIFY image_url LONGTEXT;`
-- `database/sample-data/sample_data.sql` đổi → xóa database, chạy lại Back-End rồi chạy lại file SQL.
-
-## Cấu trúc Back-End
-
-```
-vn.edu.iuh.tiemgiatsaykkkt
-├── entities       class @Entity (bảng trong database)
-├── enums          trạng thái, ca làm...
-├── repositories   interface extends JpaRepository
-├── services       nghiệp vụ: kiểm tra dữ liệu, tính tiền, đổi trạng thái
-├── controllers    @RestController, trả JSON
-└── dtos           request (dữ liệu gửi lên) / response (dữ liệu trả về)
-```
-
-Mẫu để làm theo: `ServiceCategory` (CRUD đơn giản) và `Order` (có DTO, nghiệp vụ, transaction).
-
-Viết code Back-End gọn, giống nhau:
-- DTO / entity: chỉ khai báo field, thêm `@Getter @Setter` (Lombok), không viết getter/setter tay.
-- Controller / service: field `private final`, thêm `@RequiredArgsConstructor`, không viết constructor gán tay.
-- Lỗi: service `throw new IllegalArgumentException("câu tiếng Việt")` → 400; `ResourceNotFoundException` → 404. Mọi lỗi do `exceptions/GlobalExceptionHandler` xử lý, controller không `try/catch`.
-- Tìm theo id, không có thì 404: `return ResponseEntity.of(Optional.ofNullable(service.findById(id)));`
-
-Đăng nhập & phân quyền (gói `security`):
-- Đăng nhập theo phiên: `POST /api/auth/login` lưu người dùng vào session (cookie `JSESSIONID`), `POST /api/auth/logout` xoá phiên. Chưa đăng nhập gọi API riêng tư → 401, sai vai trò → 403.
-- Quyền theo đường dẫn khai báo một chỗ trong `security/SecurityConfig.java`. Thêm API mới thì thêm luật ở đó.
-- Dữ liệu của khách (giỏ, đơn, địa chỉ, đánh giá, hỗ trợ, hồ sơ): controller gọi `me.checkCustomer(customerId)` / `me.checkSelf(id)` (`CurrentUser`). Không tin id trình duyệt gửi lên.
-- Mật khẩu lưu dạng BCrypt (`User` tự băm khi lưu). DB cũ còn mật khẩu chữ thường thì bật app một lần là `PasswordMigration` băm lại.
-- Test bằng Postman: chạy request đăng nhập trước (bộ của Khánh có sẵn `KH-00`), các request sau tự dùng cookie phiên.
-
-## Tài khoản mẫu
-
-Có sau khi chạy `sample_data.sql`, mật khẩu đều là `123456`. Trang đăng nhập nhân viên có nút điền sẵn.
-
-| Vai trò | Đăng nhập | Vào trang |
+| Vai trò | Tài khoản | Đăng nhập ở |
 |---|---|---|
-| Quản lý | `admin@kkkt.vn` | `/dang-nhap` → `/admin` |
-| Nhân viên quầy | `quay@kkkt.vn` | `/dang-nhap` → `/employee` |
-| Shipper | `ship@kkkt.vn` | `/dang-nhap` → `/shipper` |
-| Khách hàng | `an@gmail.com`, `binh@gmail.com`, `chi@gmail.com` | `/khach/dang-nhap` |
+| Quản lý | `admin@kkkt.vn` | `/dang-nhap` |
+| Nhân viên quầy | `quay@kkkt.vn` (ca sáng), `quay2@kkkt.vn` (ca chiều) | `/dang-nhap` |
+| Shipper | `ship@kkkt.vn`, `ship2@kkkt.vn`, `ship3@kkkt.vn` (thử việc) | `/dang-nhap` |
+| Khách hàng | `an@gmail.com`, `binh@gmail.com`, `chi@gmail.com` và 14 khách khác | `/khach/dang-nhap` |
 
-## Tài liệu cần đọc
+`hung.shipper@kkkt.vn` (đã nghỉ việc) và `han.chau@gmail.com` (bị khóa) không đăng nhập được, dùng để thử chặn tài khoản.
+
+Dữ liệu mẫu có sẵn để demo:
+
+| Nội dung | Số lượng |
+|---|---|
+| Dịch vụ | 56 dịch vụ, 10 loại (1 dịch vụ tạm ngưng) |
+| Khách hàng | 18 khách, 20 địa chỉ ở 6 khu vực giao nhận (1 khu vực tạm ngưng) |
+| Đơn hàng | 94 đơn trong 78 ngày gần nhất: 72 hoàn tất, 4 hủy, còn lại đang chạy ở đủ các bước |
+| Giao nhận | 95 lượt lấy / giao, có lượt hụt, lượt hôm nay và ngày mai |
+| Thanh toán | 72 lần thu (Tiền mặt và PayOS), khoảng 15,6 triệu đồng |
+| Khác | 34 đánh giá (1 bị ẩn), 8 yêu cầu hỗ trợ đủ trạng thái, 3 khuyến mãi |
+| MongoDB | 666 dòng nhật ký đơn, khoảng 620 hành vi khách |
+
+Một vài tình huống đã dựng sẵn: shipper `ship@kkkt.vn` có lượt lấy và giao hôm nay; 1 đơn đang giao; 1 đơn giao hụt chờ hẹn lại; 1 đơn giao hụt 2 lần chuyển về quầy; 1 đơn để quá 30 ngày chưa lấy; 1 đơn lấy hụt 2 lần bị hủy.
+
+## 6. Kiểm thử
+
+Test Back-End (JUnit 5 + Mockito, gồm test service và controller, có cả trường hợp lỗi):
+
+```bash
+cd Back-End && mvn test
+```
+
+Kết quả gần nhất: 191 test, không lỗi. Test không cần MariaDB hay MongoDB đang chạy.
+
+Test API bằng Postman: các bộ request nằm trong `postman/collections/`, mỗi thành viên một bộ (`KH-` Khánh, `KA-` Kha, `TH-` Thanh, `KO-` Khôi). Mở thư mục dự án bằng Postman Desktop (Local workspace), chạy request đăng nhập đầu bộ trước, các request sau tự dùng cookie phiên.
+
+## 7. Hai cơ sở dữ liệu
+
+| CSDL | Lưu gì | Vì sao |
+|---|---|---|
+| MariaDB `tiemgiatsaykkkt` | Đơn, khách, dịch vụ, thanh toán, giao nhận, khuyến mãi, hỗ trợ, đánh giá; bảng `vector_store` cho tìm kiếm AI | Dữ liệu có quan hệ chặt, cần khóa ngoại và giao dịch |
+| MongoDB `tiemgiatsaykkkt` | `order_logs`: nhật ký từng đơn (đổi trạng thái, cân lại, phân công, lấy / giao / hụt, thu tiền)<br>`user_events`: hành vi khách (xem, thêm giỏ, đặt) cho mục gợi ý "Hay dùng" | Nhiều bản ghi nhỏ, chỉ ghi thêm, mỗi loại sự kiện có trường riêng |
+
+Hai CSDL không chung giao dịch: nhật ký chỉ ghi sang MongoDB sau khi MariaDB lưu thành công (`OrderLogService`). MongoDB tắt thì đơn vẫn chạy, chỉ thiếu nhật ký.
+
+## 8. Quy trình đơn hàng
+
+`PENDING` (chờ tiếp nhận) → `PENDING_PAYMENT` (đã nhận, chờ kiểm) → `PROCESSING` (đang giặt sấy) → `READY_FOR_PICKUP` (đã xong, chờ nhận) → `COMPLETED`.
+
+- Khách chọn riêng cách gửi đồ (shipper tới lấy hoặc tự mang tới) và cách nhận lại (shipper giao về hoặc tự tới quầy). Phí ship = phí khu vực × số chiều tận nhà.
+- Giao tận nhà: `READY_FOR_PICKUP` → `DELIVERING` → `COMPLETED` khi shipper thu tiền mặt hoặc khách quét PayOS. Giao hụt lần 1 → `FAILED`, hẹn giao lại; hụt lần 2 → bỏ chiều giao, khách tự tới quầy.
+- Lấy đồ hụt 2 lần thì tiệm hủy đơn.
+- Thu tiền một lần, lúc khách nhận lại đồ; thu xong đơn tự hoàn tất. Đơn đã giặt hoặc đã thu tiền không hủy được.
+- Back-End chặn mọi bước đi tắt, lỗi nghiệp vụ trả 400 kèm câu tiếng Việt.
+
+## 9. Cấu trúc mã nguồn
+
+```
+Back-End/src/main/java/vn/edu/iuh/tiemgiatsaykkkt
+├── controllers    @RestController, trả JSON qua DTO
+├── services       nghiệp vụ: kiểm tra, tính tiền, đổi trạng thái
+├── repositories   Spring Data JPA
+├── entities       bảng MariaDB
+├── dtos           request / response
+├── security       đăng nhập theo phiên, phân quyền (SecurityConfig, CurrentUser)
+├── orderlog       nhật ký đơn (MongoDB)
+├── tracking       hành vi khách, gợi ý dịch vụ (MongoDB)
+├── ai             khung chat AI (Spring AI + Gemini)
+├── configurations cấu hình PayOS, web
+└── exceptions     GlobalExceptionHandler: 400 / 401 / 403 / 404
+
+Front-End/src
+├── pages          customer, staff (quầy, shipper), admin, auth
+├── components     phần dùng chung
+├── services       gọi API (api.js)
+└── utils          định dạng tiền, số lượng, ngày
+database           schema.sql, sample_data.sql, mongo_seed.js
+postman            bộ request test API
+documents          nghiệp vụ, thiết kế CSDL, UML, báo cáo, nhật ký AI
+```
+
+Phân quyền: chưa đăng nhập gọi API riêng tư trả 401, sai vai trò trả 403. Luật theo đường dẫn khai báo một chỗ trong `security/SecurityConfig.java`; dữ liệu của khách luôn kiểm qua `CurrentUser`, không tin id trình duyệt gửi lên. Mật khẩu lưu dạng BCrypt.
+
+## 10. Tài liệu
 
 | File | Nội dung |
 |---|---|
-| `documents/requirements/NghiepVu_ChucNang.md` | Nghiệp vụ: 31 use case, quy tắc R1–R14, quy trình trạng thái đơn |
-| `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện: khung trang, màu, nút, chữ, bản điện thoại |
-| `documents/api-documentation/` | Tài liệu API theo người |
+| `documents/requirements/NghiepVu_ChucNang.md` | Nghiệp vụ, use case, quy tắc R1–R17 |
+| `documents/reports/BaoCao_Nhom15_KKKT.pdf` | Báo cáo đồ án |
+| `documents/ai/HuongDan_SpringAI.md` | Khung chat AI: cấu hình, cách hoạt động |
+| `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện |
 
-## Quy trình đơn hàng (backend đã chặn, không đi tắt được)
+## 11. Thành viên
 
-`PENDING` (chờ tiếp nhận) → `PENDING_PAYMENT` (đang kiểm đồ, chốt giá) → `PROCESSING` (đang giặt) → `READY_FOR_PICKUP` (chờ trả) → `COMPLETED`.
-Khách chọn riêng **cách gửi** (`isPickup`: shipper tới lấy / tự mang tới) và **cách nhận lại** (`isDelivery`: shipper giao về / tự tới lấy), kèm ngày + buổi lấy và ngày + buổi giao (cách nhau ≥ 2 buổi). Phí ship = phí phường × số chiều tận nhà.
-Giao tận nhà: `READY_FOR_PICKUP` → `DELIVERING` (shipper bắt đầu giao) → `COMPLETED` (shipper xác nhận chuyển khoản) hoặc `SHIPPED` (đã giao, chưa thu) → thu tiền → `COMPLETED`. Giao hụt lần 1 → `FAILED` → hẹn giao lại; hụt lần 2 → khách tự tới quầy.
-
-- **Thu tiền một lần, khi khách nhận lại đồ** (R9). Thu xong đơn tự hoàn tất; chưa thu thì không hoàn tất được.
-- Đơn đã thu tiền không hủy được. `PUT /api/orders/{id}/status` chỉ cho đi tới bước kế, sai thì trả 400 kèm câu báo.
-- Lỗi nghiệp vụ: trong service `throw new IllegalArgumentException("câu tiếng Việt")`, `GlobalExceptionHandler` tự trả 400 cho giao diện, không cần try/catch ở controller.
-
-## Quy tắc làm việc nhóm
-
-- Mỗi người cập nhật `main` mới nhất, tạo nhánh riêng cho công việc và tạo Pull Request về `main` sau khi hoàn tất.
-- Trước khi tạo PR: chạy test Back-End, `npm run build` trong `Front-End`, rồi tự bấm thử luồng mình sửa.
-- `entities/` dùng chung: cần thêm hay đổi thuộc tính thì bàn trong nhóm trước rồi mới sửa.
-- Repository dùng chung (`ServiceRepository`, `CustomerRepository`, `EmployeeRepository`, `DeliveryAreaRepository`) đã có sẵn, dùng lại, không tạo trùng.
-- API trả về đơn/đối tượng có quan hệ 2 chiều thì dùng DTO, không trả thẳng entity (tránh JSON lặp vô hạn).
-- Test xong ghi kết quả vào file test API của nhóm (Google Sheets, tab của mình).
-
-## Phân công (theo use case)
-
-| Thành viên | Use case phụ trách |
+| Thành viên | Phụ trách |
 |---|---|
-| Phạm Quốc Khánh | Tạo đơn tại quầy, Đặt hàng, Quản lý đơn hàng, Quản lý phương thức thanh toán, Tra cứu đơn hàng, Tra cứu (chung); ghép code |
-| Lê Thanh Kha | Quản lý giao nhận, Lấy hàng, Giao hàng, Tra cứu lịch sử giao hàng, Quản lý chương trình khuyến mãi, Tra cứu khuyến mãi |
-| Huỳnh Hoài Thanh | Đăng ký tài khoản, Quản lý thông tin cá nhân, Quản lý khách hàng, Tra cứu khách hàng, Quản lý nhân viên, Tra cứu nhân viên, Quản lý giỏ dịch vụ, Báo cáo và thống kê |
-| Chu Anh Khôi | Quản lý loại dịch vụ, Quản lý dịch vụ, Tra cứu dịch vụ, Đánh giá, Quản lý đánh giá, Tra cứu đánh giá, Tạo yêu cầu hỗ trợ, Xử lý yêu cầu hỗ trợ, Tra cứu yêu cầu hỗ trợ |
+| Phạm Quốc Khánh (nhóm trưởng) | Tạo đơn tại quầy, đặt hàng, quản lý đơn, phương thức thanh toán, tra cứu đơn; ghép code |
+| Lê Thanh Kha | Giao nhận (phân công, lấy, giao, lịch sử), khuyến mãi |
+| Huỳnh Hoài Thanh | Tài khoản, khách hàng, nhân viên, giỏ dịch vụ, báo cáo thống kê, theo dõi hành vi khách |
+| Chu Anh Khôi | Loại dịch vụ, dịch vụ, đánh giá, yêu cầu hỗ trợ |

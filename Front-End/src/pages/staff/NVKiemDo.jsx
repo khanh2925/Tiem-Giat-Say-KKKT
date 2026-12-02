@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Stepper, Loading, Empty, ErrorBox } from '../../components/common/ui';
-import { orderCode, vnd, unit, QTY, chuanSoLuong } from '../../utils/format';
+import { orderCode, vnd, unit, qtyText, QTY, chuanSoLuong } from '../../utils/format';
 import { readPhoto } from '../../utils/image';
 import './NhanVien.css';
 
@@ -103,7 +103,7 @@ export default function NVKiemDo() {
             return (
               <Card key={it.detailId} title={it.serviceName} extra={<b>{vnd(Number(v.quantity || 0) * it.unitPrice)}</b>}>
                 <Flex vertical gap={12}>
-                  <Typography.Text type="secondary">Khách khai {it.quantity.toLocaleString('vi-VN')} {unit(it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
+                  <Typography.Text type="secondary">Khách khai {qtyText(it.quantity, it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
                   <Flex vertical gap={4}>
                     <span className="lbl">{isKg ? 'Cân thực tế' : 'Số lượng thực tế'}</span>
                     <Stepper size="large" showStep={isKg} typing="blur" step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)} rawUnit={it.unit}

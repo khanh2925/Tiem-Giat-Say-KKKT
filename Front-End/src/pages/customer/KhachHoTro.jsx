@@ -7,7 +7,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import { Tabs, Loading, Empty, ErrorBox } from '../../components/common/ui';
 import { SUPPORT_STATUS, ORDER_STATUS } from '../../constants/status';
-import { orderCode, dateTime } from '../../utils/format';
+import { orderCode, dateTime, reqCode } from '../../utils/format';
 import { BackButton, PickList } from './KhachChung';
 
 const { Text, Title } = Typography;
@@ -67,7 +67,7 @@ export default function KhachHoTro() {
           render={r => (
             <Flex vertical gap={2}>
               <Flex align="center" justify="space-between" gap={8}>
-                <span className="mono">YC-{r.id}{r.orderId ? ' · ' + orderCode(r.orderId) : ''}</span>
+                <span className="mono">{reqCode(r.id)}{r.orderId ? ' · ' + orderCode(r.orderId) : ''}</span>
                 <Chip status={r.status} />
               </Flex>
               <Text strong ellipsis>{r.title}</Text>
@@ -79,7 +79,7 @@ export default function KhachHoTro() {
       {/* Chi tiết yêu cầu + phản hồi của tiệm */}
       {current ? (
         <Card className="kh-pane kh-detail"
-          title={<Flex align="center" gap={8}><BackButton onClick={() => setSelId(null)} /><span className="mono">YC-{current.id}</span><Chip status={current.status} /></Flex>}
+          title={<Flex align="center" gap={8}><BackButton onClick={() => setSelId(null)} /><span className="mono">{reqCode(current.id)}</span><Chip status={current.status} /></Flex>}
           extra={current.orderId && <Button size="small" onClick={() => navigate('/don-cua-toi', { state: { orderId: current.orderId } })}>Xem đơn {orderCode(current.orderId)}</Button>}>
           <Flex vertical gap={12}>
             <Title level={5} style={{ margin: 0 }}>{current.title}</Title>

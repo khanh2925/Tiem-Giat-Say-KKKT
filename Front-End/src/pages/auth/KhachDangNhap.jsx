@@ -8,15 +8,7 @@ import { useAuth, homeOf } from '../../context/AuthContext';
 import SkyScene from '../../components/common/SkyScene';
 import './DangNhap.css';
 
-// Tài khoản dùng thử (mật khẩu 123456), dùng chung cho 2 trang đăng nhập: bấm 1 chạm để điền sẵn.
 // Đăng nhập xong tự vào đúng trang theo vai trò (homeOf), nên trang nào cũng đăng nhập được mọi vai.
-export const DEMO_ACCOUNTS = [
-  { title: 'Quản lý', email: 'admin@kkkt.vn', icon: 'shield' },
-  { title: 'Nhân viên quầy', email: 'quay@kkkt.vn', icon: 'store' },
-  { title: 'Shipper', email: 'ship@kkkt.vn', icon: 'truck' },
-  { title: 'Khách hàng', email: 'an@gmail.com', icon: 'user' }
-];
-
 // Khung chung 2 trang đăng nhập: cảnh dây phơi + dãy nhà làm nền, khung kính mờ ở giữa
 export function AuthShell({ title, children }) {
   return (
@@ -33,22 +25,6 @@ export function AuthShell({ title, children }) {
 // Ô nhập dạng viên thuốc: chỉ có chữ gợi ý + icon bên phải (nhãn ẩn cho trình đọc màn hình qua aria-label)
 export const pill = (placeholder, icon) => ({ placeholder, 'aria-label': placeholder, suffix: icon && <Icon name={icon} size={18} /> });
 
-// Nút điền nhanh tài khoản dùng thử: items = [{ title, email, icon }]. Điện thoại ẩn email, chỉ còn tên
-export function DemoPicker({ items, current, onPick }) {
-  return (
-    <div className="auth-demo">
-      <span className="auth-demo-head">Tài khoản dùng thử · mật khẩu 123456</span>
-      <div className="auth-demo-grid" style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}>
-        {items.map((a) => (
-          <Button key={a.email} className={current === a.email ? 'on' : ''} icon={<Icon name={a.icon} size={14} />} onClick={() => onPick(a.email)}>
-            <span className="auth-demo-txt"><strong>{a.title}</strong><small>{a.email}</small></span>
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // Kiểm tra ô đăng ký giống bản cũ (bỏ khoảng trắng trong SĐT)
 const phoneRule = { validator: (_, v) => (/^0\d{9}$/.test((v || '').replace(/\s/g, '')) ? Promise.resolve() : Promise.reject(new Error('Số điện thoại phải có 10 số, bắt đầu bằng 0.'))) };
 const emailRule = { validator: (_, v) => ((v || '').includes('@') ? Promise.resolve() : Promise.reject(new Error('Email chưa đúng định dạng.'))) };
@@ -60,7 +36,6 @@ export default function KhachDangNhap() {
   const location = useLocation();
   const from = location.state?.from;
   const [form] = Form.useForm();
-  const username = Form.useWatch('username', form);
   const [tab, setTab] = useState('login'); // 'login' | 'register'
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -126,8 +101,6 @@ export default function KhachDangNhap() {
         ]}>
           <Input.Password {...pill('Mật khẩu (ít nhất 6 ký tự)')} autoComplete={isLogin ? 'current-password' : 'new-password'} />
         </Form.Item>
-
-        {isLogin && <DemoPicker items={DEMO_ACCOUNTS} current={username} onPick={(email) => { form.setFieldsValue({ username: email, password: '123456' }); setError(''); }} />}
         <ErrorBox text={error} />
 
         <Button htmlType="submit" block loading={loading} className="btn-glass">

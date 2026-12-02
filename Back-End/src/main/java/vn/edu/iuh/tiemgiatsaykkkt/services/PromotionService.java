@@ -52,6 +52,9 @@ public class PromotionService {
     @Transactional
     public PromotionResponse create(PromotionRequest request) {
         validateRequest(request, null);
+        if (request.getEndDate() != null && request.getEndDate().isBefore(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày kết thúc không được trước hôm nay");
+        }
 
         Promotion promotion = new Promotion();
         promotion.setName(request.getName().trim());
@@ -72,6 +75,10 @@ public class PromotionService {
         }
 
         validateRequest(request, id);
+        if (request.getEndDate() != null && !request.getEndDate().equals(existing.getEndDate())
+                && request.getEndDate().isBefore(java.time.LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày kết thúc không được trước hôm nay");
+        }
 
         int existingKg = existing.getKg() != null ? existing.getKg() : 0;
         int requestedKg = request.getKg() != null ? request.getKg() : 0;

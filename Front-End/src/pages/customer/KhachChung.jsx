@@ -56,7 +56,7 @@ const HEADLINE = {
   DELIVERING: ['Shipper đang giao đồ cho bạn', 'Shipper sẽ gọi trước khi tới.'],
   SHIPPED: ['Đã giao đồ', 'Thanh toán bằng tiền mặt hoặc PayOS để hoàn tất đơn.'],
   COMPLETED: ['Đơn đã hoàn thành', 'Cảm ơn bạn đã dùng dịch vụ!'],
-  FAILED: ['Giao không thành công', 'Đồ đã mang về tiệm, tiệm sẽ gọi hẹn ca giao lại. Giao hụt lần 2 thì bạn tới quầy nhận.'],
+  FAILED: ['Giao không thành công', 'Đồ đã mang về tiệm, tiệm sẽ gọi hẹn giao lại. Giao hụt lần 2 thì bạn tới quầy nhận.'],
   CANCELLED: ['Đơn đã hủy', 'Đơn này không còn được xử lý.']
 };
 

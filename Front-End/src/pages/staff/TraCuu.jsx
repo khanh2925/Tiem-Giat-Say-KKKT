@@ -31,10 +31,10 @@ export default function TraCuu() {
 
   const load = () => (isAdmin
     ? Promise.all([api.get('/api/orders'), api.get('/api/employees'), api.get('/api/services'), api.get('/api/promotions')])
-        .then(([orders, employees, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }))
+        .then(([orders, employees, services, promotions]) => { setData({ orders: orders.sort((a, b) => b.id - a.id), customers: [], employees, services, promotions }); setError(''); })
     // Nhân viên quầy xem khuyến mãi đang chạy (để báo khách tại quầy); danh sách đầy đủ chỉ quản lý xem
     : Promise.all([api.get('/api/orders'), api.get('/api/customers'), api.get('/api/services'), api.get('/api/promotions/active')])
-        .then(([orders, customers, services, promotions]) => setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions })))
+        .then(([orders, customers, services, promotions]) => { setData({ orders: orders.sort((a, b) => b.id - a.id), customers, services, employees: [], promotions }); setError(''); }))
     .catch(e => { setError(e.message); return false; });
   useEffect(() => { load(); }, []);
 

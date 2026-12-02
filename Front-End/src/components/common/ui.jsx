@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { App, Alert, Avatar, Badge, Button, Card, Empty as AntEmpty, Flex, Input, InputNumber, Modal as AntModal, Segmented, Space, Spin, Statistic, Tag, Tooltip, Typography } from 'antd';
 import Icon from './Icon';
 import StatusChip from './StatusChip';
-import { vnd, orderCode, initials, QTY, chuanSoLuong } from '../../utils/format';
+import { vnd, orderCode, initials, QTY, chuanSoLuong, qtyText } from '../../utils/format';
 
 // Các mảnh giao diện dùng chung cho MỌI màn, dựng trên Ant Design để cả app cùng một kiểu.
 // Màn nào cũng dùng các mảnh này (hoặc component Ant Design trực tiếp), không tự vẽ nút / bảng / hộp thoại.
@@ -147,7 +147,7 @@ export function Stepper({ value, unit: u, rawUnit, step = 1, min = step, onChang
             {...(typing === 'blur'
               ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
               : { value, onChange: set })} />
-        : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{value}{u ? ' ' + u : ''}</Button>}
+        : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{qtyText(value)}{u ? ' ' + u : ''}</Button>}
       <Button size={size} aria-label="Tăng" disabled={value >= ruleMax} onClick={() => onChange(Math.min(ruleMax, round(value + step)))}>+{stepText}</Button>
     </Space.Compact>
   );

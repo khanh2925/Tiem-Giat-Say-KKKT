@@ -223,7 +223,7 @@ export default function ChiTietDon() {
               extra={editable ? <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Thêm dịch vụ</Button> : <Tag>Đã khóa sửa</Tag>}>
               <List dataSource={order.items} rowKey="detailId" renderItem={item => (
                 <List.Item actions={[
-                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{qtyText(item.quantity, item.unit)}</b>,
+                  editable ? <Stepper key="q" typing="blur" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{qtyText(item.quantity, item.unit)}</b>,
                   <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>,
                   editable && (
                     <Popconfirm key="x" title={`Xóa "${item.serviceName}" khỏi đơn?`} description="Đã gọi xác nhận với khách." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
@@ -381,7 +381,7 @@ function PhotoModal({ orderId, run, onClose }) {
         </Form.Item>
         <Form.Item name="imgUrl" hidden><Input /></Form.Item>
         <Form.Item name="note" label="Ghi chú" style={{ marginBottom: 0 }}>
-          <Input placeholder="Vết bẩn, rách… (nếu có)" />
+          <Input placeholder="Vết bẩn, rách… (nếu có)" maxLength={255} showCount />
         </Form.Item>
       </Form>
     </Modal>

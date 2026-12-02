@@ -326,7 +326,7 @@ CREATE TABLE `support_request` (
   `customer_reply` text DEFAULT NULL,
   `created_at` datetime(6) DEFAULT NULL,
   `resolved_at` datetime(6) DEFAULT NULL,
-  `response` varchar(255) DEFAULT NULL,
+  `response` text DEFAULT NULL,
   `status` enum('CLOSED','PENDING','PROCESSING','RESOLVED') DEFAULT NULL,
   `title` varchar(255) DEFAULT NULL,
   `customer_id` bigint(20) DEFAULT NULL,

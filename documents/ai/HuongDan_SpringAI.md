@@ -7,7 +7,7 @@
 1. `git pull` nhánh `main`, mở `Back-End/pom.xml` → Reload Maven (tải Spring AI 1.1.8, mất vài phút lần đầu).
 2. Kiểm tra MariaDB: HeidiSQL chạy `SELECT VERSION();`. Cần **11.7 trở lên** (vector lưu trong MariaDB). Thấp hơn thì xem mục 6.
 3. Mật khẩu DB: `application.properties` ghi sẵn `root` / `sapassword`. MariaDB máy bạn khác mật khẩu thì sửa dòng `spring.datasource.password` (đừng commit mật khẩu của mình lên).
-4. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key. **Mỗi người tự lấy 1 key**: dùng chung key thì quota cũng chung (gemini-3.5-flash chỉ 20 request/ngày/key, một câu có gọi tool tốn 2–3 request).
+4. Lấy API key Gemini (miễn phí, không cần thẻ): https://aistudio.google.com → Get API key. **Mỗi người tự lấy 1 key**: dùng chung key thì quota cũng chung (gemini-3.5-flash chỉ 20 request/ngày/key nên app dùng gemini-3.5-flash-lite, một câu có gọi tool tốn 2–3 request).
 5. Tạo file `Back-End/.env` (đã gitignore), ghi một dòng `GEMINI_API_KEY=key_cua_ban`. Key hết quota trong ngày thì thay bằng key khác rồi chạy lại app. **Không** dán key vào `application.properties` (file này lên GitHub).
 6. Run app **lần 1** để Hibernate tạo bảng. DB còn trống nên console báo nạp 0 dịch vụ, chưa phải lỗi.
 7. HeidiSQL chạy `database/sample-data/sample_data.sql` để có dữ liệu mẫu (file này xoá dữ liệu cũ trong các bảng nghiệp vụ rồi nạp lại).
@@ -27,7 +27,7 @@ Toàn bộ code AI nằm trong `ai/`: `search` (Khánh), `chat` (Khôi), `rag` (
 | Ở đâu | Có gì |
 |---|---|
 | `Back-End/pom.xml` | `spring-ai-bom` 1.1.8 + 4 dependency: `starter-model-google-genai` (chat), `starter-model-google-genai-embedding` (embedding), `starter-vector-store-mariadb` (vector DB), `spring-ai-advisors-vector-store` (RAG) |
-| `application.properties` | key `spring.ai.google.genai.api-key=${GEMINI_API_KEY}`, model chat `gemini-3.5-flash` (`thinking-budget=0`, `temperature=0.2`; gói miễn phí 20 request/ngày/key), model embedding `gemini-embedding-001` 768 chiều, `spring.ai.retry.max-attempts=1`, giới hạn chờ `kkkt.chat.timeout-seconds`, bảng `vector_store` tự tạo. Spring AI tự tạo `ChatModel` + `EmbeddingModel` từ các dòng này, không có class Java nào |
+| `application.properties` | key `spring.ai.google.genai.api-key=${GEMINI_API_KEY}`, model chat `gemini-3.5-flash-lite` (không đặt `thinking-budget` vì bản lite báo lỗi 400, `temperature=0.2`; bản flash thường chỉ 20 request/ngày/key nên đổi sang lite), model embedding `gemini-embedding-001` 768 chiều, `spring.ai.retry.max-attempts=1`, giới hạn chờ `kkkt.chat.timeout-seconds`, bảng `vector_store` tự tạo. Spring AI tự tạo `ChatModel` + `EmbeddingModel` từ các dòng này, không có class Java nào |
 | `ai/chat/AiConfig.java` | bean `ChatClient`: system prompt + 2 advisor + 3 nhóm tool |
 | `ai/rag/ChatMemoryConfig.java` | bean `ChatMemory` (nhớ 20 tin) và `QuestionAnswerAdvisor` (RAG, topK 4) |
 | `ai/search/ServiceVectorLoader.java`, `ai/rag/RuleVectorLoader.java` | nạp dịch vụ và quy tắc vào vector store lúc khởi động |

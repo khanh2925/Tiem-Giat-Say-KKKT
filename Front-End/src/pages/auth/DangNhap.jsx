@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Form, Input } from 'antd';
 import { ErrorBox } from '../../components/common/ui';
 import { useAuth, homeOf } from '../../context/AuthContext';
-import { AuthShell, DemoPicker, DEMO_ACCOUNTS, pill } from './KhachDangNhap';
+import { AuthShell, pill } from './KhachDangNhap';
 
 // Đăng nhập cho nhân viên quầy, quản lý, shipper
 export default function DangNhap() {
@@ -12,7 +12,6 @@ export default function DangNhap() {
   const location = useLocation();
   const from = location.state?.from;
   const [form] = Form.useForm();
-  const username = Form.useWatch('username', form);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -47,7 +46,6 @@ export default function DangNhap() {
         <Form.Item name="password" rules={[{ required: true, message: 'Nhập mật khẩu.' }]}>
           <Input.Password {...pill('Mật khẩu')} autoComplete="current-password" />
         </Form.Item>
-        <DemoPicker items={DEMO_ACCOUNTS} current={username} onPick={(email) => { form.setFieldsValue({ username: email, password: '123456' }); setError(''); }} />
         <ErrorBox text={error} />
         <Button htmlType="submit" block loading={loading} className="btn-glass">{loading ? 'Đang đăng nhập…' : 'Đăng nhập'}</Button>
       </Form>

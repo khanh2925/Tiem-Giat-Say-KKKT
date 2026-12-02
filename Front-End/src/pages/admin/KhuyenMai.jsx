@@ -107,12 +107,12 @@ function PromoModal({ promo, onClose, onSaved }) {
         <Form.Item name="range" label="Thời gian chạy" rules={[{
           validator: (_, v) => {
             if (!v?.[0] || !v?.[1]) return Promise.reject(new Error('Chọn đủ ngày bắt đầu và ngày kết thúc'));
-            if (isNew && v[1].isBefore(dayjs(TODAY), 'day')) return Promise.reject(new Error('Ngày kết thúc không được trước hôm nay'));
+            if ((isNew || !v[1].isSame(dayjs(promo.endDate), 'day')) && v[1].isBefore(dayjs(TODAY), 'day')) return Promise.reject(new Error('Ngày kết thúc không được trước hôm nay'));
             return Promise.resolve();
           }
         }]}>
           <DatePicker.RangePicker format="DD/MM/YYYY" style={{ width: '100%' }} placeholder={['Ngày bắt đầu', 'Ngày kết thúc']}
-            disabledDate={(d, info) => (isNew || info?.type === 'end') && d.isBefore(dayjs(TODAY), 'day')} />
+            disabledDate={(d, info) => (isNew || info?.from) && d.isBefore(dayjs(TODAY), 'day')} />
         </Form.Item>
         <Form.Item name="active" label="Cho chạy ngay" valuePropName="checked" style={{ marginBottom: 0 }}>
           <Switch />

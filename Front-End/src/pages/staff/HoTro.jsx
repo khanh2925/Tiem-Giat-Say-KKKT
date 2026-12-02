@@ -7,10 +7,9 @@ import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { SUPPORT_STATUS } from '../../constants/status';
-import { orderCode, dateTime } from '../../utils/format';
+import { orderCode, dateTime, reqCode } from '../../utils/format';
 
 const STATUS_TABS = [{ key: '', label: 'Tất cả' }, ...Object.entries(SUPPORT_STATUS).map(([key, s]) => ({ key, label: s.label }))];
-const reqCode = (id) => 'YC-' + String(id).padStart(3, '0');
 // Mã yêu cầu + mã đơn (nếu có)
 const codes = (r) => <Typography.Text type="secondary" className="mono" style={{ fontSize: 12.5 }}>{reqCode(r.id)}{r.orderId && ` · Đơn ${orderCode(r.orderId)}`}</Typography.Text>;
 // Khung cao bằng nhau, kéo tới đáy màn, thân cuộn bên trong

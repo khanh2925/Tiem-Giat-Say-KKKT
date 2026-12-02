@@ -140,7 +140,6 @@ export default function TrangChu() {
         <Flex align="center" gap={12} wrap>
           <Title level={4} style={{ margin: 0 }}>{searching ? 'Đang tìm…' : `Kết quả cho “${q.trim()}”`}</Title>
           {!searching && <Text type="secondary">{shown.length} dịch vụ</Text>}
-          <Button size="small" onClick={() => search('')}>Xóa tìm kiếm</Button>
         </Flex>
       ) : (
         <div className="tc-cats"><Tabs items={catTabs} value={cat} onChange={setCat} /></div>
