@@ -41,7 +41,7 @@ function nextStep(o, paid) {
         : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
     case 'DELIVERING': return { text: 'Shipper đang giao và sẽ xác nhận giao thành công sau khi đã thu đủ tiền.' };
     case 'SHIPPED': return paid ? { text: 'Đã giao và đã thu tiền.', label: 'Hoàn tất', to: 'COMPLETED' }
-      : { text: 'Đã giao nhưng chưa thu tiền. Khách chuyển khoản xong thì xác nhận ở khung Tiền, đơn tự hoàn tất.' };
+      : { text: 'Đã giao nhưng chưa thu tiền. Thu tiền mặt hoặc cho khách quét PayOS ở khung Tiền, đơn tự hoàn tất.' };
     case 'FAILED': return { text: 'Giao chưa được, hẹn khách buổi giao sau.', label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' };
     default: return null;
   }
