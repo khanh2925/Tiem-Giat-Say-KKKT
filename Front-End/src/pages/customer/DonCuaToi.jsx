@@ -37,7 +37,7 @@ export default function DonCuaToi() {
       .catch(() => {});
   }, [user.id]);
 
-  // Xử lý kết quả VNPay / PayOS chuyển hướng về
+  // Xử lý kết quả PayOS chuyển hướng về
   useEffect(() => {
     const res = parseGatewayReturn(searchParams);
     if (!res || !orders) return;
@@ -101,18 +101,18 @@ export default function DonCuaToi() {
 function OrderDetail({ order, payment, canReview, onBack }) {
   const navigate = useNavigate();
   const { message } = App.useApp();
-  const [paying, setPaying] = useState(null); // 'payos' | 'vnpay' | null
+  const [paying, setPaying] = useState(false);
 
   const canPayOnline = !payment && ['READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED'].includes(order.status) && Number(order.totalPrice) > 0;
-  const payOnline = async (gateway, endpoint) => {
+  const payWithPayOS = async () => {
     if (paying) return;
-    setPaying(gateway);
+    setPaying(true);
     try {
-      const res = await api.post(endpoint, { orderId: order.id, returnPath: '/don-cua-toi' });
+      const res = await api.post('/api/payment/payos/create', { orderId: order.id, returnPath: '/don-cua-toi' });
       window.location.href = res.paymentUrl;
     } catch (e) {
       message.error(e.message);
-      setPaying(null);
+      setPaying(false);
     }
   };
   // Thông tin giao nhận & thanh toán (dòng nào không có dữ liệu thì bỏ)
@@ -133,14 +133,9 @@ function OrderDetail({ order, payment, canReview, onBack }) {
     <Card className="kh-pane kh-detail" title={<OrderTitle order={order} onBack={onBack} />}
       extra={<Space>
         {canPayOnline && (
-          <>
-            <Button size="small" type="primary" loading={paying === 'payos'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('payos', '/api/payment/payos/create')}>
-              Thanh toán PayOS
-            </Button>
-            <Button size="small" loading={paying === 'vnpay'} disabled={!!paying} icon={<Icon name="card" size={15} />} onClick={() => payOnline('vnpay', '/api/payment/create')}>
-              Thanh toán VNPay
-            </Button>
-          </>
+          <Button size="small" type="primary" loading={paying} icon={<Icon name="card" size={15} />} onClick={payWithPayOS}>
+            Thanh toán PayOS
+          </Button>
         )}
         <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
         {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
