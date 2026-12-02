@@ -9,8 +9,8 @@ import { orderCode, vnd, date, dateTime } from '../../utils/format';
 import './NhanVien.css';
 
 const TABS = [
-  { key: 'PICKUP', label: 'Lấy hàng' },
-  { key: 'RETURN', label: 'Giao hàng' },
+  { key: 'PICKUP', label: 'Lấy đồ' },
+  { key: 'RETURN', label: 'Giao đồ' },
   { key: 'HISTORY', label: 'Lịch sử' }
 ];
 // Lọc lịch sử theo kết quả
@@ -146,7 +146,7 @@ export default function Shipper() {
                 <Flex gap={8} align="center" wrap>
                   <Icon name="clock" size={16} />
                   <Typography.Text type="secondary" style={{ flex: 1 }}>
-                    {tab === 'HISTORY' ? (t.deliveredAt ? dateTime(t.deliveredAt) : date(t.expectedDeliveryDate)) : `${t.sessionName ? 'Ca ' + t.sessionName.toLowerCase() + ' · ' : ''}${date(t.expectedDeliveryDate)}`}
+                    {tab === 'HISTORY' ? (t.deliveredAt ? dateTime(t.deliveredAt) : date(t.expectedDeliveryDate)) : `${t.sessionName ? 'Buổi ' + t.sessionName.toLowerCase() + ' · ' : ''}${date(t.expectedDeliveryDate)}`}
                   </Typography.Text>
                   {!isPickup && (t.paymentReceived
                     ? <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
