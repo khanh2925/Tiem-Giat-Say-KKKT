@@ -82,4 +82,33 @@ class OrderServiceImageAndErrorTest {
         verify(orderImageRepository).delete(img2);
         verify(orderLog).log(eq(3L), eq("IMAGE"), contains("Xóa ảnh tiếp nhận"));
     }
+
+    @Test
+    void addDetailUsesVietnameseStatusAndHandlesNullServiceId() {
+        Order completed = new Order();
+        completed.setId(4L);
+        completed.setStatus(OrderStatus.COMPLETED);
+        when(orderRepository.findById(4L)).thenReturn(Optional.of(completed));
+
+        vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest req = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest();
+        req.setServiceId(1L);
+        req.setQuantity(1.0);
+
+        IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class, () -> service.addDetail(4L, req));
+        assertTrue(ex1.getMessage().contains("Hoàn tất"));
+        assertFalse(ex1.getMessage().contains("COMPLETED"));
+        assertFalse(ex1.getMessage().contains("PENDING"));
+
+        Order pending = new Order();
+        pending.setId(5L);
+        pending.setStatus(OrderStatus.PENDING);
+        when(orderRepository.findById(5L)).thenReturn(Optional.of(pending));
+
+        vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest nullSvc = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest();
+        nullSvc.setServiceId(null);
+        nullSvc.setQuantity(1.0);
+
+        IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () -> service.addDetail(5L, nullSvc));
+        assertEquals("Chọn dịch vụ", ex2.getMessage());
+    }
 }
