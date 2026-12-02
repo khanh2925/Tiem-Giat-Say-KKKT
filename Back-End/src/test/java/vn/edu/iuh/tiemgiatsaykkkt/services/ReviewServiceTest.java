@@ -240,6 +240,8 @@ class ReviewServiceTest {
         assertEquals(1, result.size());
         assertEquals("Dịch vụ tuyệt vời", result.get(0).getComment());
         assertNull(result.get(0).getCustomerPhone());
+        assertNull(result.get(0).getCustomerId());
+        assertEquals("K**** VIP", result.get(0).getCustomerName());
     }
 
     private Review buildReview(Long id, int rating, String comment, Boolean hidden) {
