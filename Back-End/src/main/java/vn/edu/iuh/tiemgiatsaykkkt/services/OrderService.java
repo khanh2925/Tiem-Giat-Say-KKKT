@@ -379,7 +379,7 @@ public class OrderService {
         double subtotal = calculateTotal(details);
         double discount = calcDiscount(order, subtotal);
         order.setDiscountAmount(discount);
-        order.setTotalPrice(subtotal - discount + order.getShippingFee());
+        order.setTotalPrice((double) Math.round(subtotal - discount + order.getShippingFee()));
         return toResponse(orderRepository.save(order));
     }
 
@@ -537,7 +537,7 @@ public class OrderService {
         double subtotal = calculateTotal(details);
         double discount = calcDiscount(order, subtotal);
         order.setDiscountAmount(discount);
-        order.setTotalPrice(subtotal - discount + order.getShippingFee());
+        order.setTotalPrice((double) Math.round(subtotal - discount + order.getShippingFee()));
         return toResponse(orderRepository.save(order));
     }
 
@@ -567,9 +567,9 @@ public class OrderService {
     }
 
     private double calculateTotal(List<OrderDetail> details) {
-        double total = 0;
+        long total = 0;
         for (OrderDetail d : details) {
-            total += d.getQuantity() * d.getUnitPrice();
+            total += Math.round(d.getQuantity() * d.getUnitPrice());
         }
         return total;
     }
@@ -655,7 +655,7 @@ public class OrderService {
                 i.setUnit(d.getService().getUnit());
                 i.setQuantity(d.getQuantity());
                 i.setUnitPrice(d.getUnitPrice());
-                i.setSubtotal(d.getQuantity() * d.getUnitPrice());
+                i.setSubtotal(Math.round(d.getQuantity() * d.getUnitPrice()));
                 i.setItemCondition(d.getItemCondition());
                 items.add(i);
             }
