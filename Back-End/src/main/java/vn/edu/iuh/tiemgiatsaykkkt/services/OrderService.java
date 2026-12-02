@@ -270,6 +270,28 @@ public class OrderService {
 
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
         QuantityRule.check(service, item.getQuantity());
+        // T13: Nếu đơn đã có dòng cùng serviceId thì cộng dồn số lượng vào dòng cũ (vẫn kiểm qua QuantityRule)
+        OrderDetail existing = orderDetailRepository.findByOrderId(orderId).stream()
+                .filter(d -> d.getService() != null && service.getId().equals(d.getService().getId()))
+                .findFirst()
+                .orElse(null);
+        if (existing != null) {
+            double mergedQty = Math.round((existing.getQuantity() + item.getQuantity()) * 10.0) / 10.0;
+            QuantityRule.check(service, mergedQty);
+            existing.setQuantity(mergedQty);
+            if (item.getItemCondition() != null && !item.getItemCondition().isBlank()) {
+                String oldCond = existing.getItemCondition();
+                existing.setItemCondition(oldCond == null || oldCond.isBlank()
+                        ? item.getItemCondition().trim()
+                        : oldCond.trim() + "; " + item.getItemCondition().trim());
+            }
+            orderDetailRepository.save(existing);
+            orderLog.log(order.getId(), "DETAIL",
+                    "Cộng thêm dịch vụ " + service.getName() + " (tổng " + num(mergedQty) + ", đã xác nhận với khách)",
+                    Map.of("service", service.getName(), "added", item.getQuantity(), "quantity", mergedQty));
+            return recalculate(order);
+        }
+
         OrderDetail detail = new OrderDetail();
         detail.setOrder(order);
         detail.setService(service);

@@ -323,8 +323,11 @@ export default function ChiTietDon() {
 // Hộp thêm dịch vụ vào đơn (chỉ sau khi đã gọi khách)
 function AddItemModal({ order, services, run, onClose }) {
   const [form] = Form.useForm();
+  // T13: Bỏ các dịch vụ đã có trong đơn để nhân viên không thêm trùng
+  const existingIds = new Set((order.items || []).map(i => i.serviceId));
+  const availableServices = services.filter(s => !existingIds.has(s.id));
   const serviceId = Form.useWatch('serviceId', form);
-  const svc = services.find(s => s.id === serviceId);
+  const svc = availableServices.find(s => s.id === serviceId);
   const u = svc?.unit === 'KG' ? 'KG' : 'ITEM';
   const { min, max } = QTY[u];
   const save = async (values) => {
@@ -336,7 +339,9 @@ function AddItemModal({ order, services, run, onClose }) {
       <Alert type="warning" showIcon style={{ marginBottom: 14 }} message={`Đã gọi xác nhận với khách ${order.customerPhone} chưa? Chỉ thêm khi khách đồng ý.`} />
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ quantity: 1 }}>
         <Form.Item name="serviceId" label="Dịch vụ" rules={[{ required: true, message: 'Chọn dịch vụ cần thêm' }]}>
-          <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…" options={services.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
+          <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…"
+            notFoundContent="Tất cả dịch vụ đều đã có trong đơn"
+            options={availableServices.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: 'number', min, max, message: u === 'KG' ? 'Từ 0,1 đến 100 kg' : 'Số nguyên từ 1 đến 100' }]} style={{ flex: 1 }}>

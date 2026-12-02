@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.*;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
@@ -249,5 +250,38 @@ class OrderServiceThanhTest {
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
                 () -> orderService.createOnlineOrder(req));
         assertTrue(ex.getMessage().contains("sổ địa chỉ"));
+    }
+
+    @Test
+    void t13_addDetailMergesQuantityWhenServiceAlreadyInOrder() {
+        Order order = new Order();
+        order.setId(55L);
+        order.setStatus(OrderStatus.PENDING_PAYMENT);
+        order.setShippingFee(0.0);
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = sampleService();
+        OrderDetail existing = new OrderDetail();
+        existing.setId(10L);
+        existing.setOrder(order);
+        existing.setService(svc);
+        existing.setQuantity(2.5);
+        existing.setUnitPrice(15000.0);
+
+        when(orderRepository.findById(55L)).thenReturn(Optional.of(order));
+        when(serviceRepository.findById(1L)).thenReturn(Optional.of(svc));
+        when(orderDetailRepository.findByOrderId(55L)).thenReturn(List.of(existing));
+        when(orderDetailRepository.save(any(OrderDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(orderImageRepository.findByOrderId(55L)).thenReturn(List.of());
+
+        OrderItemRequest req = new OrderItemRequest();
+        req.setServiceId(1L);
+        req.setQuantity(1.5);
+        req.setItemCondition("Có vết bẩn");
+
+        var res = orderService.addDetail(55L, req);
+        assertEquals(1, res.getItems().size());
+        assertEquals(4.0, existing.getQuantity());
+        assertEquals("Có vết bẩn", existing.getItemCondition());
+        verify(orderDetailRepository, times(1)).save(existing);
     }
 }
