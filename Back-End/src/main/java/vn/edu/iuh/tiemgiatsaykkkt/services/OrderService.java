@@ -343,6 +343,9 @@ public class OrderService {
         if (order == null) {
             return null;
         }
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể thêm ảnh");
+        }
         if (request.getImgUrl() == null || request.getImgUrl().isBlank()) {
             throw new IllegalArgumentException("Ảnh phải có imgUrl");
         }
@@ -363,8 +366,13 @@ public class OrderService {
         if (image == null || !image.getOrder().getId().equals(orderId)) {
             return null;
         }
+        Order order = image.getOrder();
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể xóa ảnh");
+        }
         orderImageRepository.delete(image);
-        return toResponse(image.getOrder());
+        orderLog.log(order.getId(), "IMAGE", "Xóa ảnh tiếp nhận" + (image.getNote() == null || image.getNote().isBlank() ? "" : ": " + image.getNote().trim()));
+        return toResponse(order);
     }
 
     // ===================== HÀM PHỤ =====================
