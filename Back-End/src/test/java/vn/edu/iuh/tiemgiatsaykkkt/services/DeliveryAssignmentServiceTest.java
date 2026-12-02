@@ -164,4 +164,20 @@ class DeliveryAssignmentServiceTest {
         IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () -> service.createAssignment(afterReturn));
         assertTrue(ex2.getMessage().contains("ngày hẹn giao"));
     }
+
+    @Test
+    void startTripRejectsFutureExpectedDate() {
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setId(13L);
+        a.setOrder(order);
+        a.setAssignmentType("PICKUP");
+        a.setDeliveryStatus(DeliveryStatus.ASSIGNED);
+        a.setDeliveryStaff(shipper);
+        a.setExpectedDeliveryDate(LocalDate.now().plusDays(1));
+        when(deliveryAssignmentRepository.findByIdForUpdate(13L)).thenReturn(Optional.of(a));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> service.startTrip(13L, 4L));
+        assertTrue(ex.getMessage().contains("Chưa đến ngày hẹn"));
+        assertEquals(DeliveryStatus.ASSIGNED, a.getDeliveryStatus());
+    }
 }
