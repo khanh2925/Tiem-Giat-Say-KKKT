@@ -1,15 +1,16 @@
-import { Navigate, Outlet, Link, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth, homeOf } from '../context/AuthContext';
 import { ROLE_LABEL } from '../constants/status';
 
 // Chặn trang theo vai trò.
-// - Chưa đăng nhập: chuyển tới trang đăng nhập.
+// - Chưa đăng nhập: chuyển tới trang đăng nhập (nhớ trang cũ để đăng nhập xong quay lại).
 // - Đã đăng nhập nhưng sai vai trò (vd nhân viên mở trang đặt lịch của khách): báo rõ, không đá văng.
 export default function RequireRole({ roles, loginPath = '/dang-nhap' }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
-  if (!user) return <Navigate to={loginPath} replace />;
+  if (!user) return <Navigate to={loginPath} state={{ from: location.pathname + location.search }} replace />;
   if (roles.includes(user.roleName)) return <Outlet />;
 
   const forCustomer = roles.includes('CUSTOMER');

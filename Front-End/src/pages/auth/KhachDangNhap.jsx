@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Button, Form, Input } from 'antd';
 import Icon from '../../components/common/Icon';
 import { ErrorBox } from '../../components/common/ui';
@@ -57,12 +57,23 @@ const emailRule = { validator: (_, v) => ((v || '').includes('@') ? Promise.reso
 export default function KhachDangNhap() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const [form] = Form.useForm();
   const username = Form.useWatch('username', form);
   const [tab, setTab] = useState('login'); // 'login' | 'register'
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const isLogin = tab === 'login';
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('kkkt_expired')) {
+        sessionStorage.removeItem('kkkt_expired');
+        setError('Phiên đăng nhập đã hết, vui lòng đăng nhập lại.');
+      }
+    } catch { /* bỏ qua */ }
+  }, []);
 
   const submit = async (v) => {
     if (loading) return;
@@ -75,11 +86,12 @@ export default function KhachDangNhap() {
           email: v.email.trim(), password: v.password
         });
         await login(v.email.trim(), v.password);
-        navigate('/');
+        navigate(from || '/', { replace: true });
       } else {
         // Lỡ đăng nhập tài khoản nhân viên ở đây thì vẫn đưa về đúng trang làm việc
         const user = await login(v.username.trim(), v.password);
-        navigate(homeOf(user));
+        const dest = user.roleName === 'CUSTOMER' && from ? from : homeOf(user);
+        navigate(dest, { replace: true });
       }
     } catch (err) {
       setError(err.message);

@@ -9,7 +9,10 @@ async function request(method, url, body) {
   const res = await fetch(url, opts);   // cùng địa chỉ với trang nên trình duyệt tự gửi cookie phiên đăng nhập
   // Hết phiên (server khởi động lại, quá 12 giờ không dùng): xóa người dùng đã lưu, về trang đăng nhập đúng khu
   if (res.status === 401 && !url.startsWith('/api/auth/')) {
-    try { localStorage.removeItem('kkkt_user'); } catch { /* bỏ qua */ }
+    try {
+      localStorage.removeItem('kkkt_user');
+      sessionStorage.setItem('kkkt_expired', '1');
+    } catch { /* bỏ qua */ }
     const staffArea = /^\/(admin|employee|shipper)/.test(window.location.pathname);
     window.location.href = staffArea ? '/dang-nhap' : '/khach/dang-nhap';
     throw new Error('Phiên đăng nhập đã hết, vui lòng đăng nhập lại.');
