@@ -10,7 +10,9 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Role;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.EmployeeRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.RoleRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 import java.util.List;
@@ -21,6 +23,7 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final AccountService accountService;
     private final CurrentUser currentUser;
 
@@ -79,6 +82,7 @@ public class EmployeeService {
         }
         Role targetRole = request.getRoleId() != null ? role(request.getRoleId()) : employee.getRole();
         checkAdminProtection(employee, targetActive, targetRole);
+        checkShipperOpenTasks(employee, targetActive, targetRole);
 
         copy(request, employee);
         employee.setWorkStatus(targetStatus);
@@ -94,6 +98,7 @@ public class EmployeeService {
         if (employee == null)
             return false;
         checkAdminProtection(employee, false, employee.getRole());
+        checkShipperOpenTasks(employee, false, employee.getRole());
         employee.setActive(false);
         employee.setWorkStatus(WorkStatus.INACTIVE);
         employeeRepository.save(employee);
@@ -115,6 +120,20 @@ public class EmployeeService {
         if (wasActiveAdmin && (!targetActive || !willBeAdmin)
                 && employeeRepository.countByActiveTrueAndRole_Name("ADMIN") <= 1) {
             throw new IllegalArgumentException("Không thể khoá hoặc hạ quyền quản trị viên hoạt động cuối cùng");
+        }
+    }
+
+    // T14: Chặn khoá hoặc đổi vai trò shipper khi còn lượt ASSIGNED/DELIVERING chưa làm
+    private void checkShipperOpenTasks(Employee employee, boolean targetActive, Role targetRole) {
+        boolean wasShipper = employee.getRole() != null && "SHIPPER".equals(employee.getRole().getName());
+        boolean willBeShipper = targetRole != null && "SHIPPER".equals(targetRole.getName());
+        if (!wasShipper || (targetActive && willBeShipper)) {
+            return;
+        }
+        long open = deliveryAssignmentRepository.countByDeliveryStaffIdAndDeliveryStatusIn(
+                employee.getId(), List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING));
+        if (open > 0) {
+            throw new IllegalArgumentException("Shipper còn " + open + " lượt chưa làm, phân lại trước");
         }
     }
 
