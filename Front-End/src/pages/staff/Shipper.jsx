@@ -208,7 +208,8 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
         if (stopped) return;
         setCheckout(result);
         if (result.paid || !result.pending) {
-          if (result.paid) message.success('Đơn đã được thanh toán đủ');
+          if (result.warning) message.warning(result.warning, 8);
+          else if (result.paid) message.success('Đơn đã được thanh toán đủ');
           else message.info('Mã PayOS đã đóng');
           return;
         }
@@ -230,7 +231,8 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
     try {
       const result = await api.put(`${payosUrl}?action=${action}`);
       setCheckout(result);
-      if (result.paid) message.success('Đã nhận đủ tiền');
+      if (result.warning) message.warning(result.warning, 8);
+      else if (result.paid) message.success('Đã nhận đủ tiền');
       else if (action === 'CHECK') message.info(result.pending ? 'PayOS chưa xác nhận đủ tiền' : 'Mã PayOS đã đóng');
       else if (action === 'CANCEL') message.success('Đã hủy mã PayOS');
     } catch (e) {
@@ -271,6 +273,11 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
           <>
             <Form.Item>
               <Typography.Text strong>{paid ? 'Đã thanh toán' : 'Số tiền cần thu'} · {vnd(task.totalPrice)}</Typography.Text>
+              {checkout?.warning && (
+                <Typography.Text type="warning" style={{ display: 'block', marginTop: 4 }}>
+                  {checkout.warning}
+                </Typography.Text>
+              )}
             </Form.Item>
             {!paid && !payosPending && (
               <Form.Item name="paymentMethod" label="Phương thức thanh toán">
