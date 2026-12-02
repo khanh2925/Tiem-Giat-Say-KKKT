@@ -23,6 +23,8 @@ public class OrderRequest {
     private String receiverPhone;
     private String receiverStreet;
     private Long deliveryAreaId;     // null nếu khách nhận tại quầy
+    private Long addressId;          // địa chỉ trong sổ địa chỉ của khách (server tự tra đường + phường)
+    private Boolean fromCart;        // mặc định true khi đặt online (trừ đơn nháp từ chatbot = false)
     private Long receivingStaffId;   // bắt buộc khi tạo đơn tại quầy
     private Long promotionId;        // null nếu không áp dụng khuyến mãi
     private String note;

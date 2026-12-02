@@ -10,6 +10,9 @@ import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderImageResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderItemResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Address;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Cart;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.CartDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
@@ -51,6 +54,9 @@ public class OrderService {
     private final PromotionRepository promotionRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final DeliverySessionRepository deliverySessionRepository;
+    private final AddressRepository addressRepository;
+    private final CartRepository cartRepository;
+    private final CartDetailRepository cartDetailRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
     private final OrderLogService orderLog;            // nhật ký đơn (MongoDB)
 
@@ -135,9 +141,31 @@ public class OrderService {
         if (request.getPickupDate() == null || request.getPickupSessionId() == null) {
             throw new IllegalArgumentException("Chọn ngày và buổi lấy đồ (hoặc buổi mang đồ tới tiệm)");
         }
+        // T7: Khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
+        List<OrderItemRequest> items = request.getItems();
+        List<CartDetail> cartDetailsToClear = null;
+        if (!Boolean.FALSE.equals(request.getFromCart())) {
+            Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
+            List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
+            if (cartDetails.isEmpty()) {
+                throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
+            }
+            if (items == null || items.isEmpty()) {
+                items = cartDetails.stream().map(cd -> {
+                    OrderItemRequest i = new OrderItemRequest();
+                    i.setServiceId(cd.getService().getId());
+                    i.setQuantity(cd.getQuantity());
+                    return i;
+                }).toList();
+            }
+            cartDetailsToClear = cartDetails;
+        }
         Order order = buildOrder(request);
         order.setStatus(OrderStatus.PENDING);
-        OrderResponse r = saveOrder(order, request.getItems());
+        OrderResponse r = saveOrder(order, items);
+        if (cartDetailsToClear != null) {
+            cartDetailRepository.deleteAll(cartDetailsToClear);
+        }
         orderLog.log(r.getId(), "CREATED", "Khách đặt lịch online", Map.of("total", r.getTotalPrice()));
         return r;
     }
@@ -151,6 +179,11 @@ public class OrderService {
         Employee staff = employeeRepository.findById(request.getReceivingStaffId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Không tìm thấy nhân viên id = " + request.getReceivingStaffId()));
+
+        // T12: Đơn tạo tại quầy là khách mang đồ trực tiếp, không có chiều shipper lấy đồ
+        request.setIsPickup(false);
+        request.setPickupDate(null);
+        request.setPickupSessionId(null);
 
         Order order = buildOrder(request);
         order.setReceivingStaff(staff);
@@ -392,8 +425,12 @@ public class OrderService {
     private void setSchedule(Order order, OrderRequest request) {
         List<DeliverySession> sessions = deliverySessionRepository.findAll().stream()
                 .sorted(java.util.Comparator.comparing(DeliverySession::getStartTime)).toList();
+        LocalDate maxDate = LocalDate.now().plusDays(3);
         Long pickupIdx = null;
         if (request.getPickupDate() != null && request.getPickupSessionId() != null) {
+            if (request.getPickupDate().isAfter(maxDate)) {
+                throw new IllegalArgumentException("Ngày lấy đồ chỉ được chọn trong vòng 4 ngày tới");
+            }
             DeliverySession ses = pickSession(sessions, request.getPickupSessionId());
             if (!LocalDateTime.of(request.getPickupDate(), ses.getStartTime()).isAfter(LocalDateTime.now())) {
                 throw new IllegalArgumentException("Buổi lấy đồ " + ses.getName() + " " + request.getPickupDate() + " đã qua, chọn buổi khác");
@@ -405,6 +442,9 @@ public class OrderService {
         if (!order.getIsDelivery()) return;
         if (request.getReturnDate() == null || request.getReturnSessionId() == null) {
             throw new IllegalArgumentException("Giao tận nhà cần chọn ngày và buổi giao");
+        }
+        if (request.getReturnDate().isAfter(maxDate)) {
+            throw new IllegalArgumentException("Ngày giao đồ chỉ được chọn trong vòng 4 ngày tới");
         }
         DeliverySession ses = pickSession(sessions, request.getReturnSessionId());
         // Đơn tại quầy (không hẹn lấy): tính từ buổi đang diễn ra lúc nhận đồ
@@ -450,17 +490,15 @@ public class OrderService {
                     .orElseThrow(() -> new IllegalArgumentException(
                             "Không tìm thấy khách hàng id = " + request.getCustomerId()));
             order.setCustomer(customer);
-            // khách có tài khoản: lấy tên, số điện thoại từ tài khoản nếu không nhập
-            order.setCustomerName(request.getCustomerName() != null ? request.getCustomerName() : customer.getName());
-            order.setCustomerPhone(request.getCustomerPhone() != null ? request.getCustomerPhone() : customer.getPhoneNumber());
+            // Đơn có tài khoản luôn lấy tên và SĐT từ tài khoản, không tin dữ liệu client gửi lên
+            order.setCustomerName(customer.getName());
+            order.setCustomerPhone(customer.getPhoneNumber());
         } else {
-            // khách vãng lai: bắt buộc nhập tên và số điện thoại
-            if (request.getCustomerName() == null || request.getCustomerPhone() == null) {
-                throw new IllegalArgumentException("Khách vãng lai phải có customerName và customerPhone");
+            // Khách vãng lai: bắt buộc nhập tên và SĐT hợp lệ
+            if (request.getCustomerName() == null || request.getCustomerName().isBlank()) {
+                throw new IllegalArgumentException("Nhập họ tên khách hàng");
             }
             order.setCustomerName(request.getCustomerName().trim());
-            // SĐT chỉ lưu trong đơn để tiệm gọi khách / khách tra cứu kèm mã đơn; KHÔNG tự gắn vào tài khoản trùng số
-            // (chưa xác minh được SĐT là của ai). Khách có tài khoản thì nhân viên chọn khách ở màn Tạo đơn
             order.setCustomerPhone(normalizePhone(request.getCustomerPhone()));
         }
 
@@ -468,20 +506,51 @@ public class OrderService {
         order.setIsPickup(Boolean.TRUE.equals(request.getIsPickup()));
         order.setIsDelivery(Boolean.TRUE.equals(request.getIsDelivery()));
         boolean atHome = order.getIsPickup() || order.getIsDelivery();
-        if (atHome && (request.getReceiverStreet() == null || request.getReceiverStreet().isBlank() || request.getDeliveryAreaId() == null)) {
+
+        // T10: Nếu chọn từ sổ địa chỉ (addressId), server tự lấy đường và phường của địa chỉ đó (kiểm đúng của khách)
+        String street = request.getReceiverStreet();
+        Long areaId = request.getDeliveryAreaId();
+        if (atHome && request.getAddressId() != null) {
+            Address addr = addressRepository.findById(request.getAddressId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy địa chỉ đã chọn"));
+            if (order.getCustomer() != null && addr.getCustomer() != null
+                    && !addr.getCustomer().getId().equals(order.getCustomer().getId())) {
+                throw new IllegalArgumentException("Địa chỉ không thuộc tài khoản của bạn");
+            }
+            street = addr.getAddress();
+            areaId = addr.getDeliveryArea() != null ? addr.getDeliveryArea().getId() : null;
+        }
+        if (atHome && (street == null || street.isBlank() || areaId == null)) {
             throw new IllegalArgumentException("Lấy hoặc giao tận nhà cần có địa chỉ và phường");
         }
         setSchedule(order, request);
-        order.setReceiverName(request.getReceiverName());
-        order.setReceiverPhone(request.getReceiverPhone());
-        order.setReceiverStreet(request.getReceiverStreet());
-        order.setNote(request.getNote());
+
+        String recvName = request.getReceiverName();
+        if (recvName != null) {
+            if (recvName.isBlank()) {
+                throw new IllegalArgumentException("Tên người nhận không được để trống");
+            }
+            order.setReceiverName(recvName.trim());
+        } else {
+            order.setReceiverName(order.getCustomerName());
+        }
+
+        String recvPhone = request.getReceiverPhone();
+        if (recvPhone != null) {
+            order.setReceiverPhone(normalizePhone(recvPhone));
+        } else {
+            order.setReceiverPhone(order.getCustomerPhone());
+        }
+
+        order.setReceiverStreet(street != null ? street.trim() : null);
+        order.setNote(request.getNote() != null ? request.getNote().trim() : null);
 
         // Phí ship theo lượt (R4): lấy tận nhà 1 lượt + giao tận nhà 1 lượt; tự mang tới / tự tới lấy thì không tính
         if (atHome) {
-            DeliveryArea area = deliveryAreaRepository.findById(request.getDeliveryAreaId())
+            final Long resolvedAreaId = areaId;
+            DeliveryArea area = deliveryAreaRepository.findById(resolvedAreaId)
                     .orElseThrow(() -> new IllegalArgumentException(
-                            "Không tìm thấy khu vực id = " + request.getDeliveryAreaId()));
+                            "Không tìm thấy khu vực id = " + resolvedAreaId));
             if (!area.getIsActive()) {
                 throw new IllegalArgumentException("Khu vực " + area.getName() + " hiện không giao nhận");
             }
@@ -517,8 +586,34 @@ public class OrderService {
         order.setTotalPrice(0.0);
         order = orderRepository.save(order);   // lưu trước để có id
 
+        // T13: Gộp các dòng trùng serviceId trước khi lưu để 1 đơn không có 2 dòng cùng dịch vụ
+        Map<Long, OrderItemRequest> merged = new java.util.LinkedHashMap<>();
+        for (OrderItemRequest raw : items) {
+            if (raw.getServiceId() == null) {
+                throw new IllegalArgumentException("Chọn dịch vụ");
+            }
+            if (raw.getQuantity() <= 0) {
+                throw new IllegalArgumentException("Số lượng dịch vụ phải lớn hơn 0");
+            }
+            OrderItemRequest acc = merged.get(raw.getServiceId());
+            if (acc == null) {
+                OrderItemRequest copy = new OrderItemRequest();
+                copy.setServiceId(raw.getServiceId());
+                copy.setQuantity(raw.getQuantity());
+                copy.setItemCondition(raw.getItemCondition() != null ? raw.getItemCondition().trim() : null);
+                merged.put(raw.getServiceId(), copy);
+            } else {
+                acc.setQuantity(acc.getQuantity() + raw.getQuantity());
+                String cond = raw.getItemCondition() != null ? raw.getItemCondition().trim() : "";
+                if (!cond.isEmpty()) {
+                    acc.setItemCondition(acc.getItemCondition() == null || acc.getItemCondition().isEmpty()
+                            ? cond : acc.getItemCondition() + "; " + cond);
+                }
+            }
+        }
+
         List<OrderDetail> details = new ArrayList<>();
-        for (OrderItemRequest item : items) {
+        for (OrderItemRequest item : merged.values()) {
             vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
             QuantityRule.check(service, item.getQuantity());
 

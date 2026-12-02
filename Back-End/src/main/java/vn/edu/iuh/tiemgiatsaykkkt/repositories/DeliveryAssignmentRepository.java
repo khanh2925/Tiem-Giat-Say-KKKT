@@ -57,6 +57,8 @@ public interface DeliveryAssignmentRepository extends JpaRepository<DeliveryAssi
     // Đơn đã có lượt cùng loại đang ở một trong các trạng thái này chưa (dùng chặn phân công trùng)
     boolean existsByOrderIdAndAssignmentTypeAndDeliveryStatusIn(Long orderId, String assignmentType, Collection<DeliveryStatus> statuses);
 
+    long countByDeliveryStaffIdAndDeliveryStatusIn(Long deliveryStaffId, Collection<DeliveryStatus> statuses);
+
     @EntityGraph(attributePaths = {"order.customer", "order.deliveryArea", "order.payment",
             "deliveryStaff", "deliverySession", "deliveryArea"})
     @Query("SELECT da FROM DeliveryAssignment da WHERE " +

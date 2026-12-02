@@ -223,7 +223,10 @@ public class PayOSService {
             return GatewayReturnResult.fail(orderId, txnId, "UNDERPAID", "Số tiền thanh toán PayOS không khớp với đơn hàng", redirectBase);
         }
 
-        support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
+        if (!support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId)) {
+            return GatewayReturnResult.fail(orderId, txnId, "ALREADY_PAID",
+                    "Đơn đã được thanh toán trước đó, liên hệ tiệm để hoàn tiền", redirectBase);
+        }
         return GatewayReturnResult.ok(orderId, txnId, "PAID", "Thanh toán PayOS thành công cho đơn #" + orderId, redirectBase);
     }
 

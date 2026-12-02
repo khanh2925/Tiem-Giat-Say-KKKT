@@ -105,7 +105,10 @@ public class VNPayService {
         }
 
         String txnId = transactionNo.isBlank() ? txnRef : transactionNo;
-        support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
+        if (!support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId)) {
+            return GatewayReturnResult.fail(orderId, transactionNo, "ALREADY_PAID",
+                    "Đơn đã được thanh toán trước đó, liên hệ tiệm để hoàn tiền", redirectBase);
+        }
         return GatewayReturnResult.ok(orderId, transactionNo, SUCCESS_CODE, "Thanh toán VNPay thành công cho đơn #" + orderId, redirectBase);
     }
 

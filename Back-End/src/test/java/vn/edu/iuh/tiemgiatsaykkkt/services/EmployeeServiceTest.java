@@ -8,7 +8,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.EmployeeRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Employee;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Role;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.EmployeeRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.RoleRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
@@ -25,6 +27,7 @@ class EmployeeServiceTest {
     @Mock private EmployeeRepository employeeRepository;
     @Mock private UserRepository userRepository;
     @Mock private RoleRepository roleRepository;
+    @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @Mock private AccountService accountService;
     @Mock private CurrentUser currentUser;
     @InjectMocks private EmployeeService employeeService;
@@ -78,6 +81,26 @@ class EmployeeServiceTest {
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> employeeService.deactivate(5L));
         assertEquals("Không thể khoá hoặc hạ quyền quản trị viên hoạt động cuối cùng", ex.getMessage());
+    }
+
+    @Test
+    void t14_deactivateRejectsShipperWithOpenTasks() {
+        Role shipperRole = new Role();
+        shipperRole.setId(3L);
+        shipperRole.setName("SHIPPER");
+        Employee shipper = new Employee();
+        shipper.setId(4L);
+        shipper.setActive(true);
+        shipper.setWorkStatus(WorkStatus.ACTIVE);
+        shipper.setRole(shipperRole);
+
+        when(employeeRepository.findById(4L)).thenReturn(Optional.of(shipper));
+        when(currentUser.id()).thenReturn(99L);
+        when(deliveryAssignmentRepository.countByDeliveryStaffIdAndDeliveryStatusIn(
+                4L, java.util.List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING))).thenReturn(2L);
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> employeeService.deactivate(4L));
+        assertEquals("Shipper còn 2 lượt chưa làm, phân lại trước", ex.getMessage());
     }
 
     private Employee activeAdmin(Long id) {

@@ -63,7 +63,7 @@ export default function AdminLayout() {
       <Link to={home} className="side-logo" aria-label="KKKT, về trang đầu"><Brand /></Link>
       {!isShipper && !isAdmin && (
         <div style={{ padding: '0 16px 8px' }}>
-          <Button block icon={<Icon name="plus" size={16} />} onClick={() => navigate(base + '/tao-don')}>Tạo đơn tại quầy</Button>
+          <Button block icon={<Icon name="plus" size={16} />} onClick={() => navigate(base + '/tao-don', { state: { resetAt: Date.now() } })}>Tạo đơn tại quầy</Button>
         </div>
       )}
       <Menu mode="inline" items={groups} selectedKeys={selected ? [selected] : []} onClick={({ key }) => navigate(key)} style={{ border: 0, flex: 1, overflowY: 'auto' }} />

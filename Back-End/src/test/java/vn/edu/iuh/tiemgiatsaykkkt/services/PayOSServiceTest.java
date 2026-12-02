@@ -171,6 +171,85 @@ class PayOSServiceTest {
     }
 
     @Test
+    void handleReturn_homeDeliveryAtReadyForPickupKeepsStatusForShipper() {
+        Order order = sampleOrder(15L, OrderStatus.READY_FOR_PICKUP, 40_000.0);
+        order.setIsDelivery(true);
+        when(orderRepository.findById(15L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(15L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/15");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        service.createPaymentUrl(15L, "/don-cua-toi");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        long payOsOrderCode = captor.getValue().getOrderCode();
+
+        PaymentLink paidLink = mock(PaymentLink.class);
+        when(paidLink.getId()).thenReturn("payos-home-15");
+        when(paidLink.getStatus()).thenReturn(PaymentLinkStatus.PAID);
+        when(paidLink.getAmountPaid()).thenReturn(40_000L);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(paidLink);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setName("PayOS");
+        when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(method));
+
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
+
+        assertTrue(result.success());
+        assertEquals(OrderStatus.READY_FOR_PICKUP, order.getStatus());
+        assertNull(order.getReturnedDate());
+        verify(paymentRepository).save(any(Payment.class));
+        verify(orderRepository, never()).save(order);
+    }
+
+    @Test
+    void t8_duplicatePaymentReturnsErrorAndLogsWarning() {
+        Order order = sampleOrder(16L, OrderStatus.COMPLETED, 50_000.0);
+        Payment existing = new Payment();
+        existing.setTransactionId("old-txn-1");
+        when(orderRepository.findById(16L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(16L)).thenReturn(existing);
+
+        long code = 16_000_111L;
+        PaymentLink paidLink = deliveryLink(code, PaymentLinkStatus.PAID);
+        paidLink.setId("new-txn-2");
+        paidLink.setAmountPaid(50_000L);
+        when(paymentRequests.get(code)).thenReturn(paidLink);
+
+        var result = service.handleReturn(code, false);
+        assertFalse(result.success());
+        assertEquals("ALREADY_PAID", result.statusCode());
+        verify(paymentRepository, never()).save(any());
+        verify(orderLog).log(eq(16L), eq("PAYMENT_WARNING"), anyString(), anyMap());
+    }
+
+    @Test
+    void t9_disabledGatewayRejectsCreatePaymentUrl() {
+        PaymentMethod disabled = new PaymentMethod();
+        disabled.setId(2L);
+        disabled.setName("PayOS");
+        disabled.setIsActive(false);
+        when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(disabled));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class,
+                () -> service.createPaymentUrl(12L, "/don-cua-toi"));
+        assertTrue(ex.getMessage().contains("tạm ngưng"));
+        verifyNoInteractions(paymentRequests);
+    }
+
+    @Test
+    void t18_failedOrderCanCreatePaymentUrl() {
+        Order failed = sampleOrder(18L, OrderStatus.FAILED, 60_000.0);
+        when(orderRepository.findById(18L)).thenReturn(Optional.of(failed));
+        when(paymentRepository.findByOrderId(18L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/18");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        assertEquals("https://pay.payos.vn/web/18", service.createPaymentUrl(18L, "/don-cua-toi"));
+    }
+
+    @Test
     void deliveryPayosRequiresFullAmountAndKeepsOrderDelivering() {
         Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
         CreatePaymentLinkResponse created = mockCheckout("https://pay.payos.vn/web/example");

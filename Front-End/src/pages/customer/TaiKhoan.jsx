@@ -52,9 +52,11 @@ function ProfileModal({ profile, onClose, onSaved }) {
   const { user, setUser } = useAuth();
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const phone = Form.useWatch('phoneNumber', form);
 
   const save = async (v) => {
+    setSaving(true);
     try {
       const res = await api.put(`/api/users/${user.id}/profile`, {
         name: v.name.trim(), phoneNumber: v.phoneNumber, dateOfBirth: v.dateOfBirth ? v.dateOfBirth.format('YYYY-MM-DD') : null
@@ -63,10 +65,11 @@ function ProfileModal({ profile, onClose, onSaved }) {
       onSaved(res);
       message.success('Đã lưu thông tin cá nhân.');
     } catch (e) { message.error(e.message); }
+    setSaving(false);
   };
 
   return (
-    <Modal open title="Sửa thông tin cá nhân" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title="Sửa thông tin cá nhân" okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" requiredMark={false} onFinish={save}
         initialValues={{ name: profile.name || '', phoneNumber: profile.phoneNumber || '', dateOfBirth: profile.dateOfBirth ? dayjs(profile.dateOfBirth) : null }}>
         <Form.Item name="name" label="Họ tên" rules={[{ required: true, whitespace: true, message: 'Nhập họ tên.' }]}>
@@ -80,7 +83,7 @@ function ProfileModal({ profile, onClose, onSaved }) {
           <Input value={profile.email} disabled />
         </Form.Item>
         <Form.Item name="dateOfBirth" label="Ngày sinh" style={{ marginBottom: 0 }}>
-          <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} />
+          <DatePicker format="DD/MM/YYYY" allowClear={false} disabledDate={d => d && d > dayjs().subtract(10, 'year').endOf('day')} style={{ width: '100%' }} />
         </Form.Item>
       </Form>
     </Modal>

@@ -10,9 +10,12 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.Role;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.EmployeeRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.RoleRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.UserRepository;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.WorkStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAssignmentRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -21,6 +24,7 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final AccountService accountService;
     private final CurrentUser currentUser;
 
@@ -65,6 +69,7 @@ public class EmployeeService {
             AccountService.checkPassword(request.getPassword());
         if (request.getName() != null && request.getName().isBlank())
             throw new IllegalArgumentException("Họ tên không được để trống");
+        validateDates(request);
 
         // Tính trước trạng thái active và vai trò sau khi cập nhật để kiểm tra chặn tự khoá / khoá ADMIN cuối cùng
         boolean targetActive = Boolean.TRUE.equals(employee.getActive());
@@ -79,6 +84,7 @@ public class EmployeeService {
         }
         Role targetRole = request.getRoleId() != null ? role(request.getRoleId()) : employee.getRole();
         checkAdminProtection(employee, targetActive, targetRole);
+        checkShipperOpenTasks(employee, targetActive, targetRole);
 
         copy(request, employee);
         employee.setWorkStatus(targetStatus);
@@ -94,6 +100,7 @@ public class EmployeeService {
         if (employee == null)
             return false;
         checkAdminProtection(employee, false, employee.getRole());
+        checkShipperOpenTasks(employee, false, employee.getRole());
         employee.setActive(false);
         employee.setWorkStatus(WorkStatus.INACTIVE);
         employeeRepository.save(employee);
@@ -118,6 +125,20 @@ public class EmployeeService {
         }
     }
 
+    // T14: Chặn khoá hoặc đổi vai trò shipper khi còn lượt ASSIGNED/DELIVERING chưa làm
+    private void checkShipperOpenTasks(Employee employee, boolean targetActive, Role targetRole) {
+        boolean wasShipper = employee.getRole() != null && "SHIPPER".equals(employee.getRole().getName());
+        boolean willBeShipper = targetRole != null && "SHIPPER".equals(targetRole.getName());
+        if (!wasShipper || (targetActive && willBeShipper)) {
+            return;
+        }
+        long open = deliveryAssignmentRepository.countByDeliveryStaffIdAndDeliveryStatusIn(
+                employee.getId(), List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING));
+        if (open > 0) {
+            throw new IllegalArgumentException("Shipper còn " + open + " lượt chưa làm, phân lại trước");
+        }
+    }
+
     // Thêm mới: bắt buộc họ tên, email đúng dạng, mật khẩu >= 6, SĐT VN, vai trò
     private void validateNew(EmployeeRequest request) {
         if (request.getName() == null || request.getName().isBlank())
@@ -128,6 +149,14 @@ public class EmployeeService {
         validatePhoneNumber(request.getPhoneNumber(), null);
         if (request.getRoleId() == null)
             throw new IllegalArgumentException("Vui lòng chọn vai trò cho nhân viên");
+        validateDates(request);
+    }
+
+    private void validateDates(EmployeeRequest request) {
+        AccountService.validateDateOfBirth(request.getDateOfBirth());
+        if (request.getJoinDate() != null && request.getJoinDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Ngày vào làm không được ở tương lai");
+        }
     }
 
     private Role role(Long roleId) {

@@ -1,6 +1,5 @@
 package vn.edu.iuh.tiemgiatsaykkkt.controllers;
 
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import lombok.RequiredArgsConstructor;
@@ -13,7 +12,6 @@ import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 import vn.edu.iuh.tiemgiatsaykkkt.services.OnlinePaymentSupport.GatewayReturnResult;
 import vn.edu.iuh.tiemgiatsaykkkt.services.OrderService;
 import vn.edu.iuh.tiemgiatsaykkkt.services.PayOSService;
-import vn.edu.iuh.tiemgiatsaykkkt.services.VNPayService;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -24,7 +22,6 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class OnlinePaymentController {
 
-    private final VNPayService vnPayService;
     private final PayOSService payOSService;
     private final OrderService orderService;
     private final CurrentUser me;
@@ -35,12 +32,6 @@ public class OnlinePaymentController {
             String method) {
     }
 
-    @PostMapping("/create")
-    public ResponseEntity<Map<String, String>> createVNPay(@Valid @RequestBody CreatePaymentRequest body, HttpServletRequest request) {
-        checkOrderAccess(body.orderId());
-        return ResponseEntity.ok(Map.of("paymentUrl", vnPayService.createPaymentUrl(body.orderId(), body.returnPath(), request)));
-    }
-
     @PostMapping("/payos/create")
     public ResponseEntity<Map<String, String>> createPayOS(@Valid @RequestBody CreatePaymentRequest body) {
         checkOrderAccess(body.orderId());
@@ -48,19 +39,12 @@ public class OnlinePaymentController {
     }
 
     @PostMapping("/checkout")
-    public ResponseEntity<Map<String, String>> checkout(@Valid @RequestBody CreatePaymentRequest body, HttpServletRequest request) {
+    public ResponseEntity<Map<String, String>> checkout(@Valid @RequestBody CreatePaymentRequest body) {
         checkOrderAccess(body.orderId());
-        boolean isPayOS = body.method() != null && body.method().trim().toUpperCase().contains("PAYOS");
-        String url = isPayOS
-                ? payOSService.createPaymentUrl(body.orderId(), body.returnPath())
-                : vnPayService.createPaymentUrl(body.orderId(), body.returnPath(), request);
-        return ResponseEntity.ok(Map.of("paymentUrl", url));
-    }
-
-    @GetMapping("/vnpay-return")
-    public ResponseEntity<?> vnpayReturn(@RequestParam Map<String, String> params) {
-        GatewayReturnResult result = vnPayService.handleReturn(params);
-        return respondReturn("vnpay", result, vnPayService.getFrontendReturnUrl(), params.get("format"));
+        if (body.method() != null && !body.method().isBlank() && !body.method().trim().toUpperCase().contains("PAYOS")) {
+            throw new IllegalArgumentException("Chỉ hỗ trợ thanh toán trực tuyến qua PayOS");
+        }
+        return ResponseEntity.ok(Map.of("paymentUrl", payOSService.createPaymentUrl(body.orderId(), body.returnPath())));
     }
 
     @GetMapping("/payos-return")
@@ -71,7 +55,7 @@ public class OnlinePaymentController {
             @RequestParam(required = false) String format) {
         boolean cancelled = "true".equalsIgnoreCase(cancel) || "CANCELLED".equalsIgnoreCase(status);
         GatewayReturnResult result = payOSService.handleReturn(orderCode, cancelled);
-        return respondReturn("payos", result, payOSService.getFrontendReturnUrl(), format);
+        return respondReturn(result, payOSService.getFrontendReturnUrl(), format);
     }
 
     private void checkOrderAccess(Long orderId) {
@@ -81,13 +65,13 @@ public class OnlinePaymentController {
         }
     }
 
-    private ResponseEntity<?> respondReturn(String gateway, GatewayReturnResult result, String defaultFrontendUrl, String format) {
+    private ResponseEntity<?> respondReturn(GatewayReturnResult result, String defaultFrontendUrl, String format) {
         if ("json".equalsIgnoreCase(format)) {
             return ResponseEntity.status(result.success() ? HttpStatus.OK : HttpStatus.BAD_REQUEST).body(result);
         }
         String base = result.redirectBaseUrl() != null ? result.redirectBaseUrl() : defaultFrontendUrl;
         String location = base
-                + "?" + gateway + "=" + (result.success() ? "success" : "failed")
+                + "?payos=" + (result.success() ? "success" : "failed")
                 + (result.orderId() != null ? "&orderId=" + result.orderId() : "")
                 + "&message=" + URLEncoder.encode(result.message(), StandardCharsets.UTF_8);
         return ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, location).build();
