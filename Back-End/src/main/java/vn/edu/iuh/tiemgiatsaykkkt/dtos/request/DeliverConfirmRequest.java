@@ -9,8 +9,11 @@ import lombok.Setter;
 @Getter
 @Setter
 public class DeliverConfirmRequest {
+    public enum PaymentMethod { CASH, PAYOS }
+
     @Setter(AccessLevel.NONE)
     private Boolean isPaymentConfirmed;
+    private PaymentMethod paymentMethod;
     private String imgUrl;
     private String note;
 

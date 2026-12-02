@@ -20,6 +20,8 @@ public class DeliveryAssignmentResponse {
     private Long orderId;
     private OrderStatus orderStatus;
     private Double totalPrice;
+    private boolean paymentReceived;
+    private boolean payosPending;
     private String customerName;
     private String customerPhone;
     private String receiverName;

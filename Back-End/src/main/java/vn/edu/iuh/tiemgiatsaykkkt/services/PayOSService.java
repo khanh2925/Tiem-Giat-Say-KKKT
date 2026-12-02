@@ -4,6 +4,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.services.OnlinePaymentSupport.GatewayReturnResult;
 import vn.payos.PayOS;
 import vn.payos.model.v2.paymentRequests.CreatePaymentLinkRequest;
@@ -12,6 +15,7 @@ import vn.payos.model.v2.paymentRequests.PaymentLink;
 import vn.payos.model.v2.paymentRequests.PaymentLinkStatus;
 
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Service
@@ -32,6 +36,11 @@ public class PayOSService {
     private final Map<Long, PendingPayOS> pending = new ConcurrentHashMap<>();
 
     private record PendingPayOS(Long orderId, String returnPath) {
+    }
+
+    public enum DeliveryAction { CREATE, CHECK, CANCEL }
+
+    public record DeliveryCheckout(boolean paid, boolean pending, String paymentUrl, String qrCode) {
     }
 
     public PayOSService(
@@ -59,12 +68,100 @@ public class PayOSService {
 
     @Transactional(readOnly = true)
     public String createPaymentUrl(Long orderId, String returnPath) {
+        requireConfiguration();
+        Order order = support.requirePayableOrder(orderId, METHOD_NAME);
+        long code = nextCode(order);
+        CreatePaymentLinkResponse res = createLink(order, code);
+        pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath)));
+        return res.getCheckoutUrl();
+    }
+
+    // DeliveryAssignmentService keeps the order locked while creating, checking or canceling the link.
+    DeliveryCheckout deliveryCheckout(Order order, Payment payment, DeliveryAction action) {
+        if (order.getDeliveryPayosUrl() != null) {
+            syncDeliveryCheckout(order, payment, action == DeliveryAction.CANCEL);
+        }
+        boolean paid = order.isPaidInFull(order.getPayment()) || order.isPaidInFull(payment);
+        if (!paid && order.getDeliveryPayosUrl() == null && action == DeliveryAction.CREATE) {
+            if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
+                throw new IllegalArgumentException("Số tiền đã thu không khớp với đơn hàng. Hãy báo quản lý kiểm tra.");
+            }
+            requireConfiguration();
+            if (order.getTotalPrice() == null || Math.round(order.getTotalPrice()) <= 0) {
+                throw new IllegalArgumentException("Số tiền thanh toán PayOS phải lớn hơn 0");
+            }
+            long code = nextCode(order);
+            CreatePaymentLinkResponse link = createLink(order, code);
+            if (link == null || isBlank(link.getCheckoutUrl())) {
+                throw new IllegalStateException("PayOS chưa trả về link thanh toán");
+            }
+            order.setDeliveryPayosCode(code);
+            order.setDeliveryPayosUrl(link.getCheckoutUrl());
+            order.setDeliveryPayosQr(link.getQrCode());
+        }
+        return new DeliveryCheckout(paid, order.getDeliveryPayosUrl() != null,
+                paid ? null : order.getDeliveryPayosUrl(), paid ? null : order.getDeliveryPayosQr());
+    }
+
+    private void syncDeliveryCheckout(Order order, Payment payment, boolean cancel) {
+        Long code = order.getDeliveryPayosCode();
+        PaymentLink link = getDeliveryLink(code);
+        if (cancel && link.getStatus() == PaymentLinkStatus.PENDING && Objects.equals(link.getAmountPaid(), 0L)) {
+            try {
+                link = payOS.paymentRequests().cancel(code);
+            } catch (Exception e) {
+                throw new IllegalStateException("Chưa hủy được mã PayOS. Kiểm tra lại trạng thái thanh toán.", e);
+            }
+            requireMatchingLink(code, link);
+        }
+        if (link.getStatus() == PaymentLinkStatus.PAID) {
+            if (order.getTotalPrice() == null || !Objects.equals(link.getAmountPaid(), Math.round(order.getTotalPrice()))) {
+                throw new IllegalStateException("Số tiền PayOS đã nhận không khớp với đơn hàng");
+            }
+            if (!order.isPaidInFull(payment)) {
+                support.recordDeliveryPayosPayment(order, payment, METHOD_NAME, METHOD_DESC,
+                        isBlank(link.getId()) ? String.valueOf(code) : link.getId());
+            }
+            order.setDeliveryPayosUrl(null);
+            order.setDeliveryPayosQr(null);
+        } else if ((link.getStatus() == PaymentLinkStatus.CANCELLED || link.getStatus() == PaymentLinkStatus.EXPIRED)
+                && Objects.equals(link.getAmountPaid(), 0L)) {
+            order.setDeliveryPayosCode(null);
+            order.setDeliveryPayosUrl(null);
+            order.setDeliveryPayosQr(null);
+        } else if (cancel) {
+            throw new IllegalArgumentException("Giao dịch PayOS đang xử lý hoặc đã nhận một phần tiền. Hãy kiểm tra lại trước khi thu tiền mặt.");
+        }
+    }
+
+    private PaymentLink getDeliveryLink(Long code) {
+        PaymentLink link;
+        try {
+            link = payOS.paymentRequests().get(code);
+        } catch (Exception e) {
+            throw new IllegalStateException("Chưa kiểm tra được giao dịch PayOS. Vui lòng thử lại.", e);
+        }
+        requireMatchingLink(code, link);
+        return link;
+    }
+
+    private void requireMatchingLink(Long code, PaymentLink link) {
+        if (link == null || code == null || !code.equals(link.getOrderCode())) {
+            throw new IllegalStateException("Không xác định được giao dịch PayOS của đơn hàng");
+        }
+    }
+
+    private void requireConfiguration() {
         if (isBlank(clientId) || isBlank(apiKey) || isBlank(checksumKey)) {
             throw new IllegalStateException("Chưa cấu hình PAYOS_CLIENT_ID, PAYOS_API_KEY và PAYOS_CHECKSUM_KEY trong Back-End/.env");
         }
-        Order order = support.requirePayableOrder(orderId, METHOD_NAME);
+    }
 
-        long payOsOrderCode = order.getId() * ORDER_CODE_SCALE + (System.currentTimeMillis() % ORDER_CODE_SCALE);
+    private long nextCode(Order order) {
+        return order.getId() * ORDER_CODE_SCALE + (System.currentTimeMillis() % ORDER_CODE_SCALE);
+    }
+
+    private CreatePaymentLinkResponse createLink(Order order, long payOsOrderCode) {
         String description = "Thanh toan don #" + order.getId();
         if (description.length() > 25) {
             description = description.substring(0, 25);
@@ -79,9 +176,7 @@ public class PayOSService {
                 .build();
 
         try {
-            CreatePaymentLinkResponse res = payOS.paymentRequests().create(req);
-            pending.put(payOsOrderCode, new PendingPayOS(order.getId(), support.sanitizeReturnPath(returnPath)));
-            return res.getCheckoutUrl();
+            return payOS.paymentRequests().create(req);
         } catch (Exception e) {
             throw new IllegalStateException("Không tạo được link thanh toán PayOS: " + e.getMessage(), e);
         }
@@ -95,6 +190,10 @@ public class PayOSService {
                 : (payOsOrderCode != null && payOsOrderCode >= ORDER_CODE_SCALE ? payOsOrderCode / ORDER_CODE_SCALE : null);
         String redirectBase = support.resolveRedirectBase(frontendReturnUrl, info != null ? info.returnPath() : null);
 
+        if (info == null && orderId != null) {
+            Order delivery = support.findDeliveryPayosOrderForUpdate(orderId, payOsOrderCode);
+            if (delivery != null) return handleDeliveryReturn(delivery, cancelled);
+        }
         if (cancelled) {
             return GatewayReturnResult.fail(orderId, "", "CANCELLED", "Bạn đã huỷ giao dịch thanh toán PayOS", redirectBase);
         }
@@ -126,6 +225,18 @@ public class PayOSService {
 
         support.recordSuccessfulPayment(order, METHOD_NAME, METHOD_DESC, txnId);
         return GatewayReturnResult.ok(orderId, txnId, "PAID", "Thanh toán PayOS thành công cho đơn #" + orderId, redirectBase);
+    }
+
+    private GatewayReturnResult handleDeliveryReturn(Order order, boolean cancelled) {
+        String redirect = support.resolveRedirectBase(frontendReturnUrl, "/shipper");
+        String code = order.getDeliveryPayosCode().toString();
+        if (order.getStatus() == OrderStatus.DELIVERING && !cancelled) {
+            DeliveryCheckout checkout = deliveryCheckout(order, order.getPayment(), DeliveryAction.CHECK);
+            if (checkout.paid()) {
+                return GatewayReturnResult.ok(order.getId(), code, "PAID", "Thanh toán PayOS thành công", redirect);
+            }
+        }
+        return GatewayReturnResult.fail(order.getId(), code, "UNPAID", "Hãy kiểm tra thanh toán trên màn giao hàng", redirect);
     }
 
     private boolean isBlank(String s) {
