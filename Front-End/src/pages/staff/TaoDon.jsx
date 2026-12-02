@@ -6,7 +6,7 @@ import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps, FULL_H, NameAvatar } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
-import { vnd, dateTime, unit, stepOf, chuanSoLuong } from '../../utils/format';
+import { vnd, dateTime, unit, stepOf, chuanSoLuong, qtyText } from '../../utils/format';
 
 // Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số lượng
 const PRESETS = [
@@ -112,7 +112,7 @@ export default function TaoDon() {
 
   // ----- Tiền: khuyến mãi chỉ áp khi đủ số kg -----
   const subtotal = lines.reduce((sum, l) => sum + l.service.price * l.quantity, 0);
-  const totalKg = lines.filter(l => l.service.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0);
+  const totalKg = Math.round(lines.filter(l => l.service.unit === 'KG').reduce((sum, l) => sum + l.quantity, 0) * 10) / 10;
   const promotion = promotions.find(p => p.id === promotionId);
   const promoOk = promotion && totalKg >= (promotion.kg || 0);
   const discount = promoOk ? Math.round(subtotal * promotion.discount / 100) : 0;
@@ -281,7 +281,7 @@ export default function TaoDon() {
             )}
             {promotion && (
               <Typography.Text type={promoOk ? 'secondary' : 'danger'} style={{ fontSize: 12.5 }}>
-                {promoOk ? `Đủ điều kiện giảm ${promotion.discount}%: −${vnd(discount)}` : `Cần tối thiểu ${promotion.kg} kg (đơn hiện có ${totalKg} kg)`}
+                {promoOk ? `Đủ điều kiện giảm ${promotion.discount}%: −${vnd(discount)}` : `Cần tối thiểu ${promotion.kg} kg (đơn hiện có ${qtyText(totalKg, 'KG')})`}
               </Typography.Text>
             )}
             {fee > 0 && <Flex justify="space-between"><Typography.Text type="secondary">Phí giao tận nhà</Typography.Text>{vnd(fee)}</Flex>}
@@ -328,7 +328,7 @@ function Created({ order, onNew }) {
 
         <Card title="Đồ trong đơn" style={{ flex: '0 1 440px', minWidth: 0, display: 'flex', flexDirection: 'column' }} styles={{ body: { flex: 1, display: 'flex', flexDirection: 'column', gap: 10 } }}>
           {order.items.map(i => (
-            <Flex key={i.detailId} justify="space-between" gap={10}><span>{i.serviceName} × {i.quantity} {unit(i.unit)}</span><b>{vnd(i.subtotal)}</b></Flex>
+            <Flex key={i.detailId} justify="space-between" gap={10}><span>{i.serviceName} × {qtyText(i.quantity, i.unit)}</span><b>{vnd(i.subtotal)}</b></Flex>
           ))}
           {order.discountAmount > 0 && (
             <Flex justify="space-between" gap={10}><span>Khuyến mãi {order.promotionName}</span><b>−{vnd(order.discountAmount)}</b></Flex>

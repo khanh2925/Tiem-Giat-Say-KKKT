@@ -7,7 +7,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
 import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
-import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, qtyText } from '../../utils/format';
 import { parseGatewayReturn } from '../../utils/payment';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
 
@@ -83,7 +83,7 @@ export default function DonCuaToi() {
           <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
             <Flex vertical gap={2}>
               <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
-              <Text strong ellipsis>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
+              <Text strong ellipsis>{o.items.map(i => `${i.serviceName} × ${qtyText(i.quantity, i.unit)}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
               <Text type="secondary">{vnd(o.totalPrice)}</Text>
             </Flex>
           )} />

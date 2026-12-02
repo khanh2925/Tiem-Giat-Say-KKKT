@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Loading, ErrorBox, TotalRow, DoneHead, NextSteps, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit, stepOf } from '../../utils/format';
+import { vnd, unit, stepOf, qtyText } from '../../utils/format';
 import { AddressModal, OrderLines, SumRow } from './KhachChung';
 
 const { Text } = Typography;
@@ -128,7 +128,7 @@ export default function DatLich() {
   const addr = atHome ? addresses.find(a => a.id === addrId) : null;
   const area = areas.find(a => a.id === addr?.deliveryAreaId);
   const fee = area ? area.feePerTurn * turns : 0;
-  const kg = items.filter(l => l.unit === 'KG').reduce((s, l) => s + l.quantity, 0);
+  const kg = Math.round(items.filter(l => l.unit === 'KG').reduce((s, l) => s + l.quantity, 0) * 10) / 10;
   const promo = promos.find(p => p.id === promoId);
   const promoOk = promo && kg >= promo.kg;
   const discount = promoOk ? Math.round(cart.total * promo.discount / 100) : 0;
@@ -301,7 +301,7 @@ export default function DatLich() {
           <Select allowClear placeholder="Không dùng mã khuyến mãi" aria-label="Mã khuyến mãi" value={promoId} onChange={setPromoId}
             options={promos.map(p => ({ value: p.id, label: p.name }))} />
         )}
-        {promo && !promoOk && <Alert type="warning" showIcon message={`Cần từ ${promo.kg} kg (giỏ đang có ${kg} kg). Tiệm sẽ xét lại khi cân đồ thực tế.`} />}
+        {promo && !promoOk && <Alert type="warning" showIcon message={`Cần từ ${promo.kg} kg (giỏ đang có ${qtyText(kg, 'KG')}). Tiệm sẽ xét lại khi cân đồ thực tế.`} />}
         {promoOk && <SumRow label={`Ưu đãi −${promo.discount}%`}><Text type="success" strong>−{vnd(discount)}</Text></SumRow>}
 
         {/* Tổng + nút đặt luôn nằm sát đáy khung */}
