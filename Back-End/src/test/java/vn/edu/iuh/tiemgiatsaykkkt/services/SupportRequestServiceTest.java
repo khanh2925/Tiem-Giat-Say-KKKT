@@ -159,7 +159,7 @@ class SupportRequestServiceTest {
     }
 
     @Test
-    void reply_khachNhanThemVaoYeuCau_noiVaoCuoiVaDuaVePending() {
+    void reply_khachNhanThemKhiDangXuLy_giuNguyenProcessing() {
         SupportRequest sr = buildSupportRequest(1L, "Hỗ trợ gấp", SupportStatus.PROCESSING);
         sr.setCustomerReply("[10:00 28/11] Tin nhắn trước");
 
@@ -169,11 +169,59 @@ class SupportRequestServiceTest {
         SupportRequestResponse response = supportRequestService.reply(1L, "Shop ơi kiểm tra giúp em với");
 
         assertNotNull(response);
-        assertEquals(SupportStatus.PENDING.name(), response.getStatus());
+        assertEquals(SupportStatus.PROCESSING.name(), response.getStatus());
         assertNull(response.getResolvedAt());
         assertTrue(response.getCustomerReply().contains("[10:00 28/11] Tin nhắn trước"));
         assertTrue(response.getCustomerReply().contains("Shop ơi kiểm tra giúp em với"));
         verify(supportRequestRepository, times(1)).save(sr);
+    }
+
+    @Test
+    void reply_khachNhanThemKhiDaXuLy_chuyenVeProcessing() {
+        SupportRequest sr = buildSupportRequest(1L, "Hỏi lại", SupportStatus.RESOLVED);
+        sr.setResolvedAt(LocalDateTime.now());
+
+        when(supportRequestRepository.findById(1L)).thenReturn(Optional.of(sr));
+        when(supportRequestRepository.save(any(SupportRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SupportRequestResponse response = supportRequestService.reply(1L, "Mình muốn hỏi thêm");
+
+        assertEquals(SupportStatus.PROCESSING.name(), response.getStatus());
+        assertNull(response.getResolvedAt());
+    }
+
+    @Test
+    void findAll_qua10PhutNhanVienChuaTraLoi_tuDongChuyenVePending() {
+        SupportRequest sr = buildSupportRequest(1L, "Chờ quá 10 phút", SupportStatus.PROCESSING);
+        LocalDateTime oldTime = LocalDateTime.now().minusMinutes(11);
+        sr.setCreatedAt(oldTime.minusMinutes(5));
+        sr.setResponse("[" + oldTime.minusMinutes(2).format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] Đang kiểm tra");
+        sr.setCustomerReply("[" + oldTime.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] Dạ em chờ ạ");
+
+        when(supportRequestRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(sr));
+        when(supportRequestRepository.save(any(SupportRequest.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        List<SupportRequestResponse> result = supportRequestService.findAll(null);
+
+        assertEquals(1, result.size());
+        assertEquals(SupportStatus.PENDING.name(), result.get(0).getStatus());
+        verify(supportRequestRepository, times(1)).save(sr);
+    }
+
+    @Test
+    void findAll_khachChuaNhanThem_khongTuDongChuyenVePending() {
+        SupportRequest sr = buildSupportRequest(4L, "Đang xử lý từ dữ liệu mẫu", SupportStatus.PROCESSING);
+        sr.setCreatedAt(LocalDateTime.now().minusHours(2));
+        sr.setResponse("Tiệm đang kiểm tra lại");
+        sr.setCustomerReply(null);
+
+        when(supportRequestRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(sr));
+
+        List<SupportRequestResponse> result = supportRequestService.findAll(null);
+
+        assertEquals(1, result.size());
+        assertEquals(SupportStatus.PROCESSING.name(), result.get(0).getStatus());
+        verify(supportRequestRepository, never()).save(any());
     }
 
     @Test

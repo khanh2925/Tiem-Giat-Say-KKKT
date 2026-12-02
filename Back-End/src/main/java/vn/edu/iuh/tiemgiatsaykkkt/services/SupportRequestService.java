@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.services;
 
 import lombok.RequiredArgsConstructor;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.SupportRequestRequest;
@@ -17,8 +18,11 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.OrderRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.SupportRequestRepository;
 
 import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 // Yêu cầu hỗ trợ: khách gửi, nhân viên phản hồi và đổi trạng thái
 @Service
@@ -30,24 +34,34 @@ public class SupportRequestService {
     private final EmployeeRepository employeeRepository;
     private final OrderRepository orderRepository;
 
+    private static final DateTimeFormatter MSG_TIME_FMT = DateTimeFormatter.ofPattern("HH:mm:ss dd/MM");
+    private static final Pattern MSG_TIME_PATTERN = Pattern.compile("^\\[(\\d{2}):(\\d{2})(?::(\\d{2}))?\\s+(\\d{2})/(\\d{2})\\].*");
+    private static final long OVERDUE_MINUTES = 10;
+
     // status null -> lấy tất cả
-    @Transactional(readOnly = true)
+    @Transactional
     public List<SupportRequestResponse> findAll(String status) {
         if (status == null || status.isBlank()) {
-            return toResponseList(repository.findAllByOrderByCreatedAtDesc());
+            return toResponseList(refreshAndSave(repository.findAllByOrderByCreatedAtDesc()));
         }
-        return toResponseList(repository.findByStatusOrderByCreatedAtDesc(parseStatus(status)));
+        SupportStatus parsed = parseStatus(status);
+        List<SupportRequest> list = refreshAndSave(repository.findByStatusOrderByCreatedAtDesc(parsed));
+        return toResponseList(list.stream().filter(sr -> sr.getStatus() == parsed).toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<SupportRequestResponse> findByCustomer(Long customerId) {
-        return toResponseList(repository.findByCustomerIdOrderByCreatedAtDesc(customerId));
+        return toResponseList(refreshAndSave(repository.findByCustomerIdOrderByCreatedAtDesc(customerId)));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public SupportRequestResponse findById(Long id) {
         SupportRequest sr = repository.findById(id).orElse(null);
-        return sr == null ? null : toResponse(sr);
+        if (sr == null) return null;
+        if (refreshOverdueToPending(sr)) {
+            repository.save(sr);
+        }
+        return toResponse(sr);
     }
 
     @Transactional
@@ -111,7 +125,7 @@ public class SupportRequestService {
             // Nếu khác nội dung hiện tại thì nối thêm dòng kèm giờ để giữ lịch sử hội thoại;
             // nếu giống hệt (nhân viên chỉ bấm Đánh dấu đã xử lý / Đóng mà không nhập thêm) thì giữ nguyên
             if (!trimmed.equals(sr.getResponse())) {
-                String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] " + trimmed;
+                String line = "[" + LocalDateTime.now().format(MSG_TIME_FMT) + "] " + trimmed;
                 sr.setResponse(sr.getResponse() == null || sr.getResponse().isBlank() ? line : sr.getResponse() + "\n" + line);
             }
         }
@@ -126,17 +140,74 @@ public class SupportRequestService {
         return toResponse(repository.save(sr));
     }
 
-    // Khách nhắn thêm vào yêu cầu: nối vào cuối kèm giờ, đưa yêu cầu về Chờ xử lý để quầy thấy
+    // Khách nhắn thêm vào yêu cầu:
+    // - Nếu đang Mới (PENDING) thì giữ nguyên PENDING.
+    // - Nếu nhân viên đã từng tiếp nhận/trả lời (PROCESSING / RESOLVED / CLOSED) thì giữ/chuyển về Đang xử lý (PROCESSING);
+    //   sau 10 phút nhân viên chưa trả lời lại sẽ tự động chuyển về PENDING.
     @Transactional
     public SupportRequestResponse reply(Long id, String text) {
         SupportRequest sr = repository.findById(id).orElse(null);
         if (sr == null) return null;
         if (text == null || text.isBlank()) throw new IllegalArgumentException("Nhập nội dung tin nhắn");
-        String line = "[" + LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM")) + "] " + text.trim();
+        String line = "[" + LocalDateTime.now().format(MSG_TIME_FMT) + "] " + text.trim();
         sr.setCustomerReply(sr.getCustomerReply() == null ? line : sr.getCustomerReply() + "\n" + line);
-        sr.setStatus(SupportStatus.PENDING);
+        if (sr.getStatus() != SupportStatus.PENDING) {
+            sr.setStatus(SupportStatus.PROCESSING);
+        }
         sr.setResolvedAt(null);
         return toResponse(repository.save(sr));
+    }
+
+    // Chạy định kỳ mỗi phút: các yêu cầu đang PROCESSING mà khách nhắn cuối quá 10 phút chưa có phản hồi -> chuyển về PENDING (Mới)
+    @Scheduled(fixedDelay = 60_000)
+    @Transactional
+    public void reopenOverdueRequests() {
+        refreshAndSave(repository.findByStatusOrderByCreatedAtDesc(SupportStatus.PROCESSING));
+    }
+
+    private List<SupportRequest> refreshAndSave(List<SupportRequest> list) {
+        for (SupportRequest sr : list) {
+            if (refreshOverdueToPending(sr)) {
+                repository.save(sr);
+            }
+        }
+        return list;
+    }
+
+    private boolean refreshOverdueToPending(SupportRequest sr) {
+        if (sr.getStatus() != SupportStatus.PROCESSING) {
+            return false;
+        }
+        LocalDateTime lastCustomerTime = latestTimestamp(sr.getCustomerReply(), sr.getCreatedAt(), null);
+        LocalDateTime lastStaffTime = latestTimestamp(sr.getResponse(), sr.getCreatedAt(), null);
+        if (lastCustomerTime != null
+                && (lastStaffTime == null || lastCustomerTime.isAfter(lastStaffTime))
+                && !lastCustomerTime.plusMinutes(OVERDUE_MINUTES).isAfter(LocalDateTime.now())) {
+            sr.setStatus(SupportStatus.PENDING);
+            return true;
+        }
+        return false;
+    }
+
+    private LocalDateTime latestTimestamp(String raw, LocalDateTime baseDate, LocalDateTime fallback) {
+        if (raw == null || raw.isBlank()) return fallback;
+        int year = baseDate != null ? baseDate.getYear() : LocalDateTime.now().getYear();
+        LocalDateTime latest = fallback;
+        for (String line : raw.split("\n")) {
+            Matcher m = MSG_TIME_PATTERN.matcher(line);
+            if (m.matches()) {
+                int hh = Integer.parseInt(m.group(1));
+                int mm = Integer.parseInt(m.group(2));
+                int ss = m.group(3) != null ? Integer.parseInt(m.group(3)) : 0;
+                int dd = Integer.parseInt(m.group(4));
+                int mo = Integer.parseInt(m.group(5));
+                LocalDateTime dt = LocalDateTime.of(year, mo, dd, hh, mm, ss);
+                if (latest == null || dt.isAfter(latest)) {
+                    latest = dt;
+                }
+            }
+        }
+        return latest;
     }
 
     private SupportStatus parseStatus(String status) {
