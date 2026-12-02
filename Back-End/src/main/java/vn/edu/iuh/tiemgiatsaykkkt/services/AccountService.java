@@ -76,6 +76,9 @@ public class AccountService {
                 throw new IllegalArgumentException("Mật khẩu cũ không đúng");
             }
             checkPassword(request.getPassword());
+            if (Passwords.matches(request.getPassword(), user.getPassword())) {
+                throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
+            }
             user.setPassword(request.getPassword());
         }
         if (request.getName() != null) {
@@ -177,10 +180,14 @@ public class AccountService {
         return e;
     }
 
-    // Mật khẩu tối thiểu 6 ký tự và không được toàn khoảng trắng
+    // Mật khẩu tối thiểu 6 ký tự và không được chứa bất kỳ khoảng trắng nào
     public static void checkPassword(String password) {
-        if (password == null || password.isBlank() || password.length() < 6)
-            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự và không được toàn khoảng trắng");
+        if (password == null || password.isBlank() || password.length() < 6) {
+            throw new IllegalArgumentException("Mật khẩu phải có ít nhất 6 ký tự");
+        }
+        if (password.chars().anyMatch(Character::isWhitespace)) {
+            throw new IllegalArgumentException("Mật khẩu không được chứa khoảng trắng");
+        }
     }
 
     private String validatePhoneNumber(String phoneNumber, Long currentUserId) {

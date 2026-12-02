@@ -156,8 +156,12 @@ function PasswordCard({ userId }) {
         <Form.Item name="current" label="Mật khẩu hiện tại" rules={[{ required: true, whitespace: true, message: 'Nhập mật khẩu hiện tại.' }]}>
           <Input.Password placeholder="Mật khẩu đang dùng" autoComplete="current-password" />
         </Form.Item>
-        <Form.Item name="next" label="Mật khẩu mới" rules={[{ required: true, whitespace: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự và không toàn khoảng trắng.' }]}>
-          <Input.Password placeholder="Nhập ít nhất 6 ký tự" autoComplete="new-password" />
+        <Form.Item name="next" label="Mật khẩu mới" dependencies={['current']} rules={[
+          { required: true, min: 6, message: 'Mật khẩu mới cần ít nhất 6 ký tự.' },
+          { validator: (_, v) => (!v || !/\s/.test(v) ? Promise.resolve() : Promise.reject(new Error('Mật khẩu không được chứa khoảng trắng.'))) },
+          ({ getFieldValue }) => ({ validator: (_, v) => (!v || v !== getFieldValue('current') ? Promise.resolve() : Promise.reject(new Error('Mật khẩu mới phải khác mật khẩu hiện tại.'))) })
+        ]}>
+          <Input.Password placeholder="Ít nhất 6 ký tự, không dấu cách" autoComplete="new-password" />
         </Form.Item>
         <Form.Item name="again" label="Nhập lại mật khẩu mới" dependencies={['next']} rules={[
           { required: true, message: 'Nhập lại mật khẩu mới.' },
