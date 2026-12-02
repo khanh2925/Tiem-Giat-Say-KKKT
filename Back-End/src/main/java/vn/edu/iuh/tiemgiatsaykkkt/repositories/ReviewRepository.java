@@ -21,4 +21,14 @@ public interface ReviewRepository extends JpaRepository<Review, Long> {
 
     // Mỗi đơn chỉ được 1 đánh giá
     boolean existsByOrderId(Long orderId);
+
+    // Lấy toàn bộ đánh giá đang hiển thị kèm đơn hàng và dịch vụ để thống kê chất lượng từng dịch vụ
+    @Query("""
+            select distinct r from Review r
+            join fetch r.order o
+            join fetch o.orderDetails d
+            join fetch d.service s
+            where r.hidden is null or r.hidden = false
+            """)
+    List<Review> findVisibleWithServices();
 }

@@ -63,7 +63,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.POST, "/api/chat", "/api/events").permitAll()
                 // Chỉ quản lý
                 .requestMatchers("/api/reports/**").hasRole("ADMIN")
-                .requestMatchers(HttpMethod.GET, "/api/users", "/api/reviews", "/api/promotions", "/api/promotions/*").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/users", "/api/reviews", "/api/reviews/service-stats", "/api/promotions", "/api/promotions/*").hasRole("ADMIN")
                 .requestMatchers("/api/reviews/*/toggle-hidden").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, ADMIN_EDIT).hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, ADMIN_EDIT).hasRole("ADMIN")
