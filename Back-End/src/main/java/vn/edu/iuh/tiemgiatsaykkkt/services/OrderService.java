@@ -141,31 +141,22 @@ public class OrderService {
         if (request.getPickupDate() == null || request.getPickupSessionId() == null) {
             throw new IllegalArgumentException("Chọn ngày và buổi lấy đồ (hoặc buổi mang đồ tới tiệm)");
         }
-        // T7: Khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
-        List<OrderItemRequest> items = request.getItems();
-        List<CartDetail> cartDetailsToClear = null;
-        if (!Boolean.FALSE.equals(request.getFromCart())) {
-            Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
-            List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
-            if (cartDetails.isEmpty()) {
-                throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
-            }
-            if (items == null || items.isEmpty()) {
-                items = cartDetails.stream().map(cd -> {
-                    OrderItemRequest i = new OrderItemRequest();
-                    i.setServiceId(cd.getService().getId());
-                    i.setQuantity(cd.getQuantity());
-                    return i;
-                }).toList();
-            }
-            cartDetailsToClear = cartDetails;
+        // T7: Đơn online luôn khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
+        Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
+        List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
+        if (cartDetails.isEmpty()) {
+            throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
         }
+        List<OrderItemRequest> items = cartDetails.stream().map(cd -> {
+            OrderItemRequest i = new OrderItemRequest();
+            i.setServiceId(cd.getService().getId());
+            i.setQuantity(cd.getQuantity());
+            return i;
+        }).toList();
         Order order = buildOrder(request);
         order.setStatus(OrderStatus.PENDING);
         OrderResponse r = saveOrder(order, items);
-        if (cartDetailsToClear != null) {
-            cartDetailRepository.deleteAll(cartDetailsToClear);
-        }
+        cartDetailRepository.deleteAll(cartDetails);
         orderLog.log(r.getId(), "CREATED", "Khách đặt lịch online", Map.of("total", r.getTotalPrice()));
         return r;
     }
