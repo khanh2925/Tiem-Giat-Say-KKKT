@@ -39,7 +39,7 @@ export default function DichVu() {
     { align: 'right', width: 190, render: (s) => (
       <Space>
         <Button size="small" onClick={() => setEditing(s)}>Sửa</Button>
-        <Popconfirm title={s.isActive ? `Tạm ngưng "${s.name}"?` : `Dùng lại "${s.name}"?`} description={s.isActive && 'Dịch vụ sẽ ẩn khỏi app khách và quầy.'} onConfirm={() => toggle(s)}>
+        <Popconfirm title={s.isActive ? `Tạm ngưng "${s.name}"?` : `Dùng lại "${s.name}"?`} description={s.isActive && 'Dịch vụ sẽ ẩn khỏi danh sách chọn ở app khách và quầy; khách có trong giỏ cần bỏ ra.'} onConfirm={() => toggle(s)}>
           <Button size="small">{s.isActive ? 'Tạm ngưng' : 'Dùng lại'}</Button>
         </Popconfirm>
       </Space>
