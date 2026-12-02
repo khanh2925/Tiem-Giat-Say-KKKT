@@ -6,7 +6,7 @@ import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, ErrorBox, NameAvatar, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
-import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL } from '../../constants/status';
+import { ORDER_STATUS, ORDER_STATUS_KEYS, ROLE_LABEL, PROMO_STATE, promoStateOf } from '../../constants/status';
 import { vnd, orderCode, dateTime, date, receivedInRange, unit } from '../../utils/format';
 
 const SAMPLES = ['bình', '0901', 'vest', 'DH-0004'];
@@ -92,7 +92,7 @@ export default function TraCuu() {
       { title: 'Giảm', align: 'right', width: 90, render: (p) => p.discount + '%' },
       { title: 'Từ kg', align: 'right', width: 90, render: (p) => p.kg || '—' },
       { title: 'Thời gian', width: 220, render: (p) => `${date(p.startDate)} – ${date(p.endDate)}` },
-      { title: 'Trạng thái', width: 130, render: (p) => p.active ? <Tag color="success">Đang chạy</Tag> : <Tag>Tạm ngưng</Tag> },
+      { title: 'Trạng thái', width: 130, render: (p) => { const [label, color] = PROMO_STATE[promoStateOf(p)]; return <Tag color={color}>{label}</Tag>; } },
       isAdmin && { align: 'right', width: 130, render: () => <Button size="small" onClick={() => navigate(base + '/khuyen-mai')}>Xem khuyến mãi</Button> }
     ].filter(Boolean),
     services: [
