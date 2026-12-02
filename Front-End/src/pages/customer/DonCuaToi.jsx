@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Descriptions, Flex, Image, Space, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -18,19 +18,27 @@ const DONE = ['COMPLETED', 'CANCELLED'];   // giao thất bại vẫn còn chạ
 export default function DonCuaToi() {
   const { user } = useAuth();
   const { message } = App.useApp();
+  const navOrderId = useLocation().state?.orderId ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState(null);
   const [reviewedIds, setReviewedIds] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
-  const [selId, setSelId] = useState(null); // null = điện thoại đang xem danh sách
+  const [selId, setSelId] = useState(navOrderId); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
   const [paymentBanner, setPaymentBanner] = useState(null);
 
   // Tải đơn của khách + các đơn đã đánh giá
   useEffect(() => {
     api.get(`/api/orders/customer/${user.id}`)
-      .then(list => setOrders(list.sort((a, b) => b.id - a.id)))
+      .then(list => {
+        const sorted = list.sort((a, b) => b.id - a.id);
+        setOrders(sorted);
+        if (navOrderId) {
+          const target = sorted.find(o => o.id === navOrderId);
+          if (target) setTab(DONE.includes(target.status) ? 'done' : 'active');
+        }
+      })
       .catch(e => setError(e.message));
     api.get(`/api/reviews/customer/${user.id}`)
       .then(list => setReviewedIds(list.map(r => r.orderId)))
@@ -142,7 +150,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
             </Button>
           </>
         )}
-        <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
+        <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro', { state: { orderId: order.id } })}>Cần hỗ trợ</Button>
         {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
       </Space>}
       styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
