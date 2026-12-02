@@ -105,6 +105,7 @@ public class DeliveryAssignmentService {
         saveImage(a, request != null ? request.getImgUrl() : null);
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
+        deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP");
         return done(a, "Xác nhận lấy đồ thành công");
     }
 
@@ -135,6 +136,7 @@ public class DeliveryAssignmentService {
         saveImage(a, request != null ? request.getImgUrl() : null);
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
+        deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
         return done(a, "Xác nhận giao hàng thành công");
     }
 
@@ -209,7 +211,7 @@ public class DeliveryAssignmentService {
         if (!type.equals("PICKUP") && !type.equals("RETURN")) {
             throw new IllegalArgumentException("Loại lượt chỉ được là PICKUP (lấy đồ) hoặc RETURN (giao đồ)");
         }
-        Order order = orderRepository.findById(request.getOrderId())
+        Order order = orderRepository.findByIdForUpdate(request.getOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng #" + request.getOrderId()));
         OrderStatus st = order.getStatus();
 

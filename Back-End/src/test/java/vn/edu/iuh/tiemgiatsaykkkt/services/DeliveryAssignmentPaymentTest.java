@@ -107,6 +107,7 @@ class DeliveryAssignmentPaymentTest {
 
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
         verify(payments, never()).save(any());
+        verify(assignments).closeOpen(12L, "RETURN");
     }
 
     @Test

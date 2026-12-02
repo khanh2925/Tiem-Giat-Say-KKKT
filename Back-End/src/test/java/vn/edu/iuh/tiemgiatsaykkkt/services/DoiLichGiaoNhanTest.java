@@ -60,7 +60,7 @@ class DoiLichGiaoNhanTest {
         don = new Order();
         don.setId(77L); don.setStatus(OrderStatus.PENDING); don.setIsPickup(true);
         don.setPickupDate(mai); don.setPickupSession(chieu);
-        when(orderRepository.findById(77L)).thenReturn(Optional.of(don));
+        when(orderRepository.findByIdForUpdate(77L)).thenReturn(Optional.of(don));
 
         Role role = new Role(); role.setName("SHIPPER");
         Employee ship = new Employee(); ship.setId(4L); ship.setName("Phạm Giao Hàng"); ship.setRole(role);
