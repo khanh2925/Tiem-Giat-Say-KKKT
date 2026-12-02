@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, QRCode, Radio, Segmented, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, QRCode, Radio, Segmented, Tag, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
@@ -143,7 +143,9 @@ export default function Shipper() {
                   <Typography.Text type="secondary" style={{ flex: 1 }}>
                     {tab === 'HISTORY' ? (t.deliveredAt ? dateTime(t.deliveredAt) : date(t.expectedDeliveryDate)) : `${t.sessionName ? 'Ca ' + t.sessionName.toLowerCase() + ' · ' : ''}${date(t.expectedDeliveryDate)}`}
                   </Typography.Text>
-                  {!isPickup && t.totalPrice != null && <span>Tiền đơn <strong>{vnd(t.totalPrice)}</strong></span>}
+                  {!isPickup && (t.paymentReceived
+                    ? <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
+                    : (t.totalPrice != null && <span>Thu <strong>{vnd(t.totalPrice)}</strong></span>))}
                 </Flex>
 
                 {/* Nút thao tác chỉ hiện với việc chưa xong */}
