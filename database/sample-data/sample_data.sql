@@ -926,7 +926,18 @@ INSERT INTO review (id, order_id, customer_id, rating, comment, created_at, hidd
 (31, 70, 14, 3, 'Đồ sạch nhưng giao trễ hơn hẹn một chút', TIMESTAMP(DATE_ADD(@d0, INTERVAL -2 DAY), '10:11:00'), 0),
 (32, 72, 17, 5, NULL, TIMESTAMP(DATE_ADD(@d0, INTERVAL -1 DAY), '20:38:00'), 0),
 (33, 74, 1, 4, NULL, TIMESTAMP(DATE_ADD(@d0, INTERVAL -1 DAY), '08:07:00'), 0),
-(34, 68, 16, 1, 'Quảng cáo dịch vụ giá rẻ, liên hệ zalo 09xx', TIMESTAMP(DATE_ADD(@d0, INTERVAL -4 DAY), '22:42:00'), 1);
+(34, 68, 16, 1, 'Quảng cáo dịch vụ giá rẻ, liên hệ zalo 09xx', TIMESTAMP(DATE_ADD(@d0, INTERVAL -4 DAY), '22:42:00'), 1),
+(35, 79, 13, 2, 'Vest ủi còn hằn nếp ở tay áo, phải ủi lại', TIMESTAMP(DATE_ADD(@d0, INTERVAL -1 DAY), '21:10:00'), 0),
+(36, 49, 13, 3, 'Vest ủi chưa phẳng phần ve áo', TIMESTAMP(DATE_ADD(@d0, INTERVAL -29 DAY), '21:20:00'), 0),
+(37, 5, 15, 3, 'Giày trắng còn vết bẩn ở mũi, chưa sạch hẳn', TIMESTAMP(DATE_ADD(@d0, INTERVAL -70 DAY), '20:40:00'), 0),
+(38, 8, 11, 3, 'Giày sạch nhưng đế còn ố vàng', TIMESTAMP(DATE_ADD(@d0, INTERVAL -67 DAY), '21:05:00'), 0),
+(39, 9, 15, 3, 'Gối giặt xong bị vón bông, không còn phồng', TIMESTAMP(DATE_ADD(@d0, INTERVAL -67 DAY), '21:30:00'), 0),
+(40, 41, 2, 2, 'Mũ bảo hiểm còn mùi, lớp lót chưa khô hẳn', TIMESTAMP(DATE_ADD(@d0, INTERVAL -35 DAY), '21:00:00'), 0),
+(41, 34, 13, 5, 'Giặt sạch, giao đúng giờ', TIMESTAMP(DATE_ADD(@d0, INTERVAL -44 DAY), '20:30:00'), 0),
+(42, 54, 19, 5, 'Áo trắng sạch, không bị ố', TIMESTAMP(DATE_ADD(@d0, INTERVAL -23 DAY), '20:10:00'), 0),
+(43, 67, 15, 5, 'Đồ trắng sạch, thơm', TIMESTAMP(DATE_ADD(@d0, INTERVAL -8 DAY), '20:45:00'), 0),
+(44, 26, 14, 5, 'Đồ lót giặt riêng, sạch sẽ', TIMESTAMP(DATE_ADD(@d0, INTERVAL -53 DAY), '21:15:00'), 0),
+(45, 75, 6, 5, 'Sơ mi ủi phẳng, đồ trắng sạch', TIMESTAMP(DATE_ADD(@d0, INTERVAL -1 DAY), '20:20:00'), 0);
 
 -- Trạng thái đủ loại: PENDING (chờ xử lý), PROCESSING, RESOLVED, CLOSED; có tin nhắn thêm của khách.
 INSERT INTO support_request (id, title, content, response, customer_reply, status, created_at, resolved_at, customer_id, handled_by_id, order_id) VALUES
@@ -957,7 +968,7 @@ ALTER TABLE order_image AUTO_INCREMENT = 74;
 ALTER TABLE payment AUTO_INCREMENT = 73;
 ALTER TABLE delivery_assignment AUTO_INCREMENT = 96;
 ALTER TABLE delivery_image AUTO_INCREMENT = 80;
-ALTER TABLE review AUTO_INCREMENT = 35;
+ALTER TABLE review AUTO_INCREMENT = 46;
 ALTER TABLE support_request AUTO_INCREMENT = 9;
 
 -- Kiểm tra nhanh số bản ghi sau khi nạp.

@@ -103,7 +103,7 @@ Dữ liệu mẫu có sẵn để demo:
 | Đơn hàng | 94 đơn trong 78 ngày gần nhất: 72 hoàn tất, 4 hủy, còn lại đang chạy ở đủ các bước |
 | Giao nhận | 95 lượt lấy / giao, có lượt hụt, lượt hôm nay và ngày mai |
 | Thanh toán | 72 lần thu (Tiền mặt và PayOS), khoảng 15,6 triệu đồng |
-| Khác | 34 đánh giá (1 bị ẩn), 8 yêu cầu hỗ trợ đủ trạng thái, 3 khuyến mãi |
+| Khác | 45 đánh giá (1 bị ẩn), 8 yêu cầu hỗ trợ đủ trạng thái, 3 khuyến mãi |
 | MongoDB | 666 dòng nhật ký đơn, khoảng 620 hành vi khách |
 
 Một vài tình huống đã dựng sẵn: shipper `ship@kkkt.vn` có lượt lấy và giao hôm nay; 1 đơn đang giao; 1 đơn giao hụt chờ hẹn lại; 1 đơn giao hụt 2 lần chuyển về quầy; 1 đơn để quá 30 ngày chưa lấy; 1 đơn lấy hụt 2 lần bị hủy.
