@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { App, Button, Card, Flex, Image, List, Popconfirm, Typography } from 'antd';
+import { Alert, App, Button, Card, Flex, Image, List, Popconfirm, Tag, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import { Loading, Empty, ErrorBox, TotalRow, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
@@ -61,7 +61,10 @@ export default function GioHang() {
             <Flex gap={12} align="center" wrap style={{ width: '100%' }}>
               {images[l.serviceId] && <Image src={images[l.serviceId]} width={56} height={56} preview={false} style={{ objectFit: 'cover', borderRadius: 8 }} />}
               <Flex vertical style={{ flex: '1 1 160px', minWidth: 0 }}>
-                <Text strong>{l.serviceName}</Text>
+                <Flex align="center" gap={6} wrap>
+                  <Text strong>{l.serviceName}</Text>
+                  {l.isActive === false && <Tag color="warning">Tạm ngưng, bỏ ra để đặt</Tag>}
+                </Flex>
                 <Text type="secondary">{vnd(l.unitPrice)}/{unit(l.unit)}</Text>
               </Flex>
               <Flex gap={10} align="center" style={{ marginLeft: 'auto' }}>
@@ -78,8 +81,10 @@ export default function GioHang() {
 
       {/* Tóm tắt: tổng tạm tính + nút sang đặt lịch ở đáy khung */}
       <Card className="kh-pane" title="Tóm tắt" styles={{ body: { display: 'flex', flexDirection: 'column', gap: 10 } }}>
+        {items.some(l => l.isActive === false) && <Alert type="warning" showIcon message="Có dịch vụ tạm ngưng, hãy bỏ ra khỏi giỏ để đặt." />}
         <TotalRow amount={cart.total} tentative />
-        <Button type="primary" size="large" block className="btn-action" style={{ marginTop: 'auto' }} onClick={() => navigate('/dat-lich')}>
+        <Button type="primary" size="large" block className="btn-action" style={{ marginTop: 'auto' }}
+          disabled={items.some(l => l.isActive === false)} onClick={() => navigate('/dat-lich')}>
           Đặt lịch lấy đồ <Icon name="next" size={18} />
         </Button>
         <Text type="secondary" className="kh-fab-gap" style={{ fontSize: 12 }}>Chưa gồm phí giao nhận.</Text>

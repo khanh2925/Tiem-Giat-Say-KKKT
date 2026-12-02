@@ -17,6 +17,7 @@ public class SupportRequest {
     private Long id;
     private String title;
     private String content;     // nội dung khách gửi
+    @Column(columnDefinition = "TEXT")
     private String response;    // phản hồi của nhân viên
     @Column(columnDefinition = "TEXT")
     private String customerReply;   // khách nhắn thêm sau khi gửi, mỗi lần một dòng có giờ

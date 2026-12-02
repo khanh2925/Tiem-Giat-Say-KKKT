@@ -70,6 +70,15 @@ public class DeliveryAssignmentController {
     }
 
     /**
+     * Nhân viên quầy hủy một lượt phân công chưa bắt đầu đi (ASSIGNED)
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> cancelAssignment(@PathVariable Long id) {
+        deliveryAssignmentService.cancelAssignment(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * Shipper bấm Bắt đầu chuyến (chuyển sang DELIVERING)
      */
     @PutMapping("/{id}/start")
@@ -105,7 +114,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/failed")
     public DeliveryAssignmentResponse reportFailure(@PathVariable Long id, @RequestParam(required = false) Long staffId,
-                                                    @Valid @RequestBody(required = false) DeliveryFailRequest request) {
+                                                    @Valid @RequestBody DeliveryFailRequest request) {
         return deliveryAssignmentService.reportFailure(id, me.shipperId(staffId), request);
     }
 

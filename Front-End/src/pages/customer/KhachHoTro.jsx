@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Alert, App, Button, Card, Flex, Form, Input, Modal, Radio, Select, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -20,21 +20,22 @@ const Chip = ({ status }) => <StatusChip type="support" status={status} label={S
 export default function KhachHoTro() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const initialOrderId = useLocation().state?.orderId ?? null;
   const [requests, setRequests] = useState(null);
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState('');
   const [pickedTab, setTab] = useState(null); // null = tự chọn tab có yêu cầu
   const [selId, setSelId] = useState(null);   // null = điện thoại đang xem danh sách
-  const [creating, setCreating] = useState(false);
+  const [creating, setCreating] = useState(!!initialOrderId);
 
   // Tải yêu cầu hỗ trợ (mới nhất trước) và đơn của khách để chọn đơn liên quan
-  const load = () => api.get(`/api/support-requests/customer/${user.id}`)
-    .then(list => setRequests(list.sort((a, b) => b.id - a.id)))
-    .catch(e => setError(e.message));
+  const load = (silent = false) => api.get(`/api/support-requests/customer/${user.id}`)
+    .then(list => { setRequests(list.sort((a, b) => b.id - a.id)); setError(''); })
+    .catch(e => { if (!silent) setError(e.message); });
 
   useEffect(() => {
     load();
-    const timer = setInterval(load, 20000);   // tự làm mới 20 giây/lần: tiệm trả lời là thấy, không phải tải lại trang
+    const timer = setInterval(() => load(true), 20000);   // tự làm mới 20 giây/lần: tiệm trả lời là thấy, không phải tải lại trang
     api.get(`/api/orders/customer/${user.id}`).then(list => setOrders(list.sort((a, b) => b.id - a.id))).catch(() => {});
     return () => clearInterval(timer);
   }, [user.id]);
@@ -79,7 +80,7 @@ export default function KhachHoTro() {
       {current ? (
         <Card className="kh-pane kh-detail"
           title={<Flex align="center" gap={8}><BackButton onClick={() => setSelId(null)} /><span className="mono">YC-{current.id}</span><Chip status={current.status} /></Flex>}
-          extra={current.orderId && <Button size="small" onClick={() => navigate('/don-cua-toi')}>Xem đơn {orderCode(current.orderId)}</Button>}>
+          extra={current.orderId && <Button size="small" onClick={() => navigate('/don-cua-toi', { state: { orderId: current.orderId } })}>Xem đơn {orderCode(current.orderId)}</Button>}>
           <Flex vertical gap={12}>
             <Title level={5} style={{ margin: 0 }}>{current.title}</Title>
             <Card size="small" title="Bạn" extra={<Text type="secondary" style={{ fontSize: 12 }}>{dateTime(current.createdAt)}</Text>}>
@@ -105,13 +106,13 @@ export default function KhachHoTro() {
         </Card>
       )}
 
-      {creating && <SupportModal userId={user.id} orders={orders} onClose={() => setCreating(false)} onSent={onSent} />}
+      {creating && <SupportModal userId={user.id} orders={orders} initialOrderId={initialOrderId} onClose={() => setCreating(false)} onSent={onSent} />}
     </div>
   );
 }
 
 // Hộp tạo yêu cầu: đơn liên quan (không bắt buộc), chủ đề, nội dung
-function SupportModal({ userId, orders, onClose, onSent }) {
+function SupportModal({ userId, orders, initialOrderId, onClose, onSent }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const [sending, setSending] = useState(false);
@@ -129,7 +130,7 @@ function SupportModal({ userId, orders, onClose, onSent }) {
 
   return (
     <Modal open title="Tạo yêu cầu hỗ trợ" okText="Gửi yêu cầu" cancelText="Hủy" confirmLoading={sending} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
-      <Form form={form} layout="vertical" requiredMark={false} onFinish={send}>
+      <Form form={form} layout="vertical" requiredMark={false} onFinish={send} initialValues={initialOrderId ? { orderId: initialOrderId } : undefined}>
         <Form.Item name="orderId" label="Đơn liên quan">
           <Select allowClear placeholder="Không liên quan đơn nào"
             options={orders.map(o => ({ value: o.id, label: `${orderCode(o.id)} · ${ORDER_STATUS[o.status]?.label || o.status}` }))} />

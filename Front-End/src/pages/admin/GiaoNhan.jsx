@@ -46,7 +46,7 @@ export default function GiaoNhan() {
       setTasks(t); setOrders(o); setAreas(a); setSessions(s);
       setShippers(e.filter(x => x.roleName === 'SHIPPER'));
       return { tasks: t, orders: o };
-    }).catch(err => message.error(err.message))
+    }).catch(err => { message.error(err.message); return false; })
       .finally(() => setLoading(false));
   }
   useEffect(() => { load(); }, []);
@@ -131,7 +131,7 @@ function Trips({ q, tasks, orders, shippers, sessions, load, view, setView }) {
       </Flex>
 
       {view === 'needs' && <NeedsPanel needs={byKind(needList)} shippers={activeShippers} {...{ tasks, sessions, load }} />}
-      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions }} />}
+      {view === 'board' && <DispatchBoard tasks={byKind(taskList)} shippers={shippers.filter(sp => sp.active || dayShipperIds.has(sp.id))} {...{ day, sessions, load }} />}
       {view === 'history' && <AssignmentHistory {...{ q, shippers, tasks }} />}
     </>
   );
@@ -230,6 +230,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 
   // Gửi các lượt đã tick cho shipper đang chọn
   async function send(confirmed) {
+    if (sending) return;
     setSending(true);
     const failed = [];
     for (const n of chosen) {
@@ -261,6 +262,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
   }
   // Có lượt đi khác lịch khách hẹn thì hỏi lại trước khi gửi
   function assign() {
+    if (sending) return;
     const list = chosen.filter(moved);
     if (!list.length) return send(false);
     modal.confirm({
@@ -289,7 +291,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
     return (
       <Flex gap={6} onClick={e => e.stopPropagation()}>
         <DatePicker size="small" format="DD/MM" allowClear={false} status={warn} style={{ width: 92 }} aria-label="Ngày đi"
-          value={dayjs(p.date)} disabledDate={d => d.isBefore(dayjs(TODAY), 'day')}
+          value={dayjs(p.date)} disabledDate={d => d.isBefore(dayjs(TODAY), 'day') || d.isAfter(dayjs(TODAY).add(3, 'day'), 'day')}
           onChange={d => setPlanOf(n, { date: d.format('YYYY-MM-DD') })} />
         <Select size="small" status={warn} style={{ flex: 1 }} aria-label="Buổi đi" value={p.sessionId} popupMatchSelectWidth={false}
           onChange={v => setPlanOf(n, { sessionId: v })}
@@ -334,10 +336,26 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
 }
 
 // Lượt đã phân công trong ngày đang xem: hàng = shipper, cột = buổi
-function DispatchBoard({ tasks, day, shippers, sessions }) {
+function DispatchBoard({ tasks, day, shippers, sessions, load }) {
+  const { message } = App.useApp();
+  const [cancelingId, setCancelingId] = useState(null);
   // Lượt của 1 shipper: chưa xong xếp trước, xong rồi xuống cuối
   const mineOf = (id) => tasks.filter(t => t.shipperId === id).sort((a, b) => (a.deliveryStatus === 'DELIVERED') - (b.deliveryStatus === 'DELIVERED'));
   const failed = tasks.filter(t => t.deliveryStatus === 'FAILED').length;
+
+  const cancelTask = async (t) => {
+    if (cancelingId) return;
+    setCancelingId(t.id);
+    try {
+      await api.del('/api/delivery-assignments/' + t.id);
+      message.success(`Đã hủy phân công đơn ${orderCode(t.orderId)}`);
+      await load();
+    } catch (e) {
+      message.error(e.message);
+    } finally {
+      setCancelingId(null);
+    }
+  };
 
   const columns = [
     { title: 'Shipper', width: 200, fixed: 'left', onCell: () => ({ style: { verticalAlign: 'top' } }), render: (sp) => {
@@ -358,7 +376,8 @@ function DispatchBoard({ tasks, day, shippers, sessions }) {
         const cell = mineOf(sp.id).filter(t => t.sessionId === s.id);
         return (
           <Flex vertical gap={6}>
-            {cell.length === 0 ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>Trống</Typography.Text> : cell.map(t => <TaskCard key={t.id} t={t} />)}
+            {cell.length === 0 ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>Trống</Typography.Text>
+              : cell.map(t => <TaskCard key={t.id} t={t} onCancel={cancelTask} canceling={cancelingId === t.id} />)}
           </Flex>
         );
       }
@@ -377,10 +396,12 @@ function DispatchBoard({ tasks, day, shippers, sessions }) {
 }
 
 // 1 lượt đã phân công, gọn 2 dòng (viền trái theo loại, đỏ khi thất bại)
-function TaskCard({ t }) {
+function TaskCard({ t, onCancel, canceling }) {
   const { token } = theme.useToken();
   const failed = t.deliveryStatus === 'FAILED';
-  const money = t.assignmentType === 'RETURN' && t.totalPrice ? ' · thu ' + vnd(t.totalPrice) : '';
+  const isReturn = t.assignmentType === 'RETURN';
+  const paid = isReturn && t.paymentReceived;
+  const money = isReturn && !paid && t.totalPrice ? ' · thu ' + vnd(t.totalPrice) : '';
   const edge = failed ? token.colorError : t.assignmentType === 'PICKUP' ? token.colorPrimary : token.colorSuccess;
   return (
     <div title={failed ? 'Không thành: đơn chờ phân lại; giao hụt 2 lần thì khách tự tới quầy' : undefined}
@@ -393,6 +414,26 @@ function TaskCard({ t }) {
       <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
         <Typography.Text strong style={{ fontSize: 12 }}>{t.receiverName || t.customerName}</Typography.Text> · {t.receiverAddress}{money}
       </Typography.Text>
+      {paid && (
+        <div style={{ marginTop: 4 }}>
+          <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
+        </div>
+      )}
+      {t.deliveryStatus === 'ASSIGNED' && onCancel && (
+        <div style={{ marginTop: 6, textAlign: 'right' }}>
+          <Popconfirm
+            title={`Hủy phân công đơn ${orderCode(t.orderId)}?`}
+            description="Đơn sẽ quay lại danh sách chưa phân công để phân cho shipper khác."
+            okText="Hủy phân công"
+            cancelText="Đóng"
+            okButtonProps={{ danger: true }}
+            onConfirm={() => onCancel(t)}>
+            <Button size="small" danger type="text" loading={canceling} style={{ padding: '0 4px', height: 22, fontSize: 12 }}>
+              Hủy phân công
+            </Button>
+          </Popconfirm>
+        </div>
+      )}
     </div>
   );
 }
@@ -411,7 +452,7 @@ function ToggleButton({ on, title, description, onConfirm }) {
 // Khung bảng của tab Khu vực / Buổi giao
 const ListCard = ({ rows, columns, empty }) => (
   <Card style={{ height: FULL, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}>
-    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ y: TABLE_Y }}
+    <Table rowKey="id" size="middle" columns={columns} dataSource={rows} pagination={false} scroll={{ x: 'max-content', y: TABLE_Y }}
       locale={{ emptyText: empty }} onRow={(r) => ({ style: { opacity: r.isActive ? 1 : 0.55 } })} />
   </Card>
 );
@@ -440,21 +481,25 @@ function Areas({ areas, onEdit, toggle, remove }) {
 function AreaModal({ area, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
 
   const save = async ({ name, feePerTurn }) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: name.trim(), feePerTurn };
     try {
       if (area.id) await api.put('/api/delivery-areas/' + area.id, body);
       else await api.post('/api/delivery-areas', { ...body, isActive: true });
       onSaved(area.id ? 'Đã lưu ' + body.name : 'Đã thêm khu vực');
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={area.id ? 'Sửa khu vực' : 'Thêm khu vực'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={area.id ? 'Sửa khu vực' : 'Thêm khu vực'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ name: area.name, feePerTurn: area.feePerTurn }}>
         <Form.Item name="name" label="Tên khu vực" rules={[{ required: true, whitespace: true, message: 'Nhập tên khu vực' }]}>
-          <Input placeholder="VD Phường 5, Gò Vấp" />
+          <Input maxLength={255} placeholder="VD Phường 5, Gò Vấp" />
         </Form.Item>
         <Form.Item name="feePerTurn" label="Phí mỗi lượt" rules={[{ required: true, type: 'number', min: 0, message: 'Phí mỗi lượt không được âm' }]} extra="Tính cho mỗi chiều tận nhà (shipper lấy hoặc shipper giao). Đơn đã đặt giữ phí cũ." style={{ marginBottom: 0 }}>
           <MoneyInput />
@@ -485,25 +530,33 @@ function Slots({ sessions, tasks, onEdit, toggle }) {
 function SlotModal({ slot, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const toTime = (t) => (t ? dayjs(`2000-01-01T${hhmm(t)}`) : null);
   // Giờ không đổi thì gửi lại đúng giá trị cũ
   const keep = (v, old) => { const s = v ? v.format('HH:mm') : ''; return !s || s === hhmm(old) ? old : s; };
 
   const save = async ({ start, end }) => {
+    if (saving) return;
+    if (start && end && !start.isBefore(end)) {
+      message.error('Giờ bắt đầu phải trước giờ kết thúc buổi');
+      return;
+    }
+    setSaving(true);
     try {
       await api.put('/api/delivery-sessions/' + slot.id, {
         startTime: keep(start, slot.startTime), endTime: keep(end, slot.endTime)
       });
       onSaved('Đã lưu buổi ' + slot.name);
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={'Sửa buổi ' + slot.name} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={'Sửa buổi ' + slot.name} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} initialValues={{ start: toTime(slot.startTime), end: toTime(slot.endTime) }}>
         <Flex gap={12}>
-          <Form.Item name="start" label="Giờ bắt đầu" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
-          <Form.Item name="end" label="Giờ kết thúc" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="start" label="Giờ bắt đầu" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" allowClear={false} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="end" label="Giờ kết thúc" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" allowClear={false} style={{ width: '100%' }} /></Form.Item>
         </Flex>
       </Form>
     </Modal>

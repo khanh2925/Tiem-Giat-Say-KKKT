@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, QRCode, Radio, Segmented, Typography } from 'antd';
+import { App, Button, Card, Checkbox, Flex, Form, Input, InputNumber, Modal, QRCode, Radio, Segmented, Tag, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
@@ -9,8 +9,8 @@ import { orderCode, vnd, date, dateTime } from '../../utils/format';
 import './NhanVien.css';
 
 const TABS = [
-  { key: 'PICKUP', label: 'Lấy hàng' },
-  { key: 'RETURN', label: 'Giao hàng' },
+  { key: 'PICKUP', label: 'Lấy đồ' },
+  { key: 'RETURN', label: 'Giao đồ' },
   { key: 'HISTORY', label: 'Lịch sử' }
 ];
 // Lọc lịch sử theo kết quả
@@ -40,6 +40,7 @@ export default function Shipper() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(null);   // hộp xác nhận: { task, kind: pickup|deliver|fail }
+  const [busyIds, setBusyIds] = useState({});
 
   // Tải việc đang có và lịch sử của shipper đang đăng nhập (staffId = id tài khoản)
   function load() {
@@ -52,7 +53,7 @@ export default function Shipper() {
         setTasks(active); setHistory(done.filter((t) => !isActive(t)));
         warnClosed(active);
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => { setError(e.message); return false; })
       .finally(() => setLoading(false));
   }
 
@@ -82,6 +83,8 @@ export default function Shipper() {
 
   // Gọi 1 thao tác trên lượt giao nhận rồi tải lại
   async function act(task, action, body) {
+    if (busyIds[task.id]) return;
+    setBusyIds((m) => ({ ...m, [task.id]: true }));
     try {
       const res = await api.put(`/api/delivery-assignments/${task.id}/${action}?staffId=${user.id}`, body);
       message.success(res.message || 'Đã cập nhật');
@@ -89,6 +92,8 @@ export default function Shipper() {
       if (action !== 'start') writeKept(user.id, readKept(user.id).filter((k) => k.id !== task.id)); // tự làm xong: không báo
     } catch (e) {
       message.error(e.message);
+    } finally {
+      setBusyIds((m) => { const n = { ...m }; delete n[task.id]; return n; });
     }
     load(); // lỗi thì lượt có thể đã đổi (đơn bị hủy, đã có người làm) -> vẫn tải lại cho đúng
   }
@@ -141,9 +146,11 @@ export default function Shipper() {
                 <Flex gap={8} align="center" wrap>
                   <Icon name="clock" size={16} />
                   <Typography.Text type="secondary" style={{ flex: 1 }}>
-                    {tab === 'HISTORY' ? (t.deliveredAt ? dateTime(t.deliveredAt) : date(t.expectedDeliveryDate)) : `${t.sessionName ? 'Ca ' + t.sessionName.toLowerCase() + ' · ' : ''}${date(t.expectedDeliveryDate)}`}
+                    {tab === 'HISTORY' ? (t.deliveredAt ? dateTime(t.deliveredAt) : date(t.expectedDeliveryDate)) : `${t.sessionName ? 'Buổi ' + t.sessionName.toLowerCase() + ' · ' : ''}${date(t.expectedDeliveryDate)}`}
                   </Typography.Text>
-                  {!isPickup && t.totalPrice != null && <span>Tiền đơn <strong>{vnd(t.totalPrice)}</strong></span>}
+                  {!isPickup && (t.paymentReceived
+                    ? <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
+                    : (t.totalPrice != null && <span>Thu <strong>{vnd(t.totalPrice)}</strong></span>))}
                 </Flex>
 
                 {/* Nút thao tác chỉ hiện với việc chưa xong */}
@@ -151,7 +158,7 @@ export default function Shipper() {
                   <Flex gap={8} className="kd-actions">
                     <Button size="large" href={`tel:${phone}`} aria-label="Gọi khách" icon={<Icon name="phone" size={18} />} />
                     {t.deliveryStatus === 'ASSIGNED' ? (
-                      <Button size="large" type="primary" onClick={() => act(t, 'start')}>Bắt đầu đi</Button>
+                      <Button size="large" type="primary" loading={!!busyIds[t.id]} disabled={!!busyIds[t.id]} onClick={() => act(t, 'start')}>Bắt đầu đi</Button>
                     ) : (
                       <>
                         <Button size="large" danger onClick={() => setConfirm({ task: t, kind: 'fail' })}>Không gặp</Button>
@@ -186,13 +193,13 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
   const method = Form.useWatch('paymentMethod', form);
   const cashReceived = Form.useWatch('cashReceived', form);
   const paid = checkout?.paid ?? task.paymentReceived;
-  const payosPending = checkout?.pending ?? task.payosPending;
-  const canDeliver = !payosPending && (paid || (method === 'CASH' && cashReceived));
+  const payosPending = !paid && (checkout?.pending ?? task.payosPending);
+  const canDeliver = paid || (!payosPending && method === 'CASH' && cashReceived);
   const zeroTotal = task.totalPrice != null && Math.round(task.totalPrice) === 0;
   const payosUrl = `/api/delivery-assignments/${task.id}/payos`;
 
   useEffect(() => {
-    if (kind !== 'deliver' || !payosPending || payosAction) return;
+    if (kind !== 'deliver' || paid || !payosPending || payosAction) return;
 
     let stopped = false;
     let timer;
@@ -207,8 +214,9 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
         const result = await api.put(`${payosUrl}?action=CHECK`);
         if (stopped) return;
         setCheckout(result);
-        if (!result.pending) {
-          if (result.paid) message.success('PayOS đã xác nhận nhận đủ tiền');
+        if (result.paid || !result.pending) {
+          if (result.warning) message.warning(result.warning, 8);
+          else if (result.paid) message.success('Đơn đã được thanh toán đủ');
           else message.info('Mã PayOS đã đóng');
           return;
         }
@@ -223,14 +231,15 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [kind, message, payosAction, payosPending, payosUrl]);
+  }, [kind, message, paid, payosAction, payosPending, payosUrl]);
 
   async function managePayos(action) {
     setPayosAction(action);
     try {
       const result = await api.put(`${payosUrl}?action=${action}`);
       setCheckout(result);
-      if (result.paid) message.success('Đã nhận đủ tiền');
+      if (result.warning) message.warning(result.warning, 8);
+      else if (result.paid) message.success('Đã nhận đủ tiền');
       else if (action === 'CHECK') message.info(result.pending ? 'PayOS chưa xác nhận đủ tiền' : 'Mã PayOS đã đóng');
       else if (action === 'CANCEL') message.success('Đã hủy mã PayOS');
     } catch (e) {
@@ -244,7 +253,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
     if (busy || payosAction || (kind === 'deliver' && !canDeliver)) return;
     setBusy(true);
     try {
-      if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: Number(bagCount) || null, note });
+      if (kind === 'pickup') await onSubmit(task, 'pickup-success', { bagCount: bagCount == null ? null : Number(bagCount), note });
       if (kind === 'deliver') await onSubmit(task, 'deliver-success', paid ? { note } :
         { paymentMethod: 'CASH', isPaymentConfirmed: cashReceived, note });
       if (kind === 'fail') await onSubmit(task, 'failed', { reason, note });
@@ -263,14 +272,19 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
       <Form form={form} layout="vertical" requiredMark={false} onFinish={send}
         initialValues={{ bagCount: 1, paymentMethod: 'CASH', cashReceived: false, reason: FAIL_REASONS[0], note: '' }} style={{ marginTop: 12 }}>
         {kind === 'pickup' && (
-          <Form.Item name="bagCount" label="Số túi đồ đã nhận">
-            <InputNumber size="large" min={1} inputMode="numeric" style={{ width: 140 }} />
+          <Form.Item name="bagCount" label="Số túi đồ đã nhận" rules={[{ type: 'number', min: 1, max: 50, message: 'Số túi từ 1 đến 50' }]}>
+            <InputNumber size="large" min={1} max={50} precision={0} inputMode="numeric" style={{ width: 140 }} />
           </Form.Item>
         )}
         {kind === 'deliver' && (
           <>
             <Form.Item>
               <Typography.Text strong>{paid ? 'Đã thanh toán' : 'Số tiền cần thu'} · {vnd(task.totalPrice)}</Typography.Text>
+              {checkout?.warning && (
+                <Typography.Text type="warning" style={{ display: 'block', marginTop: 4 }}>
+                  {checkout.warning}
+                </Typography.Text>
+              )}
             </Form.Item>
             {!paid && !payosPending && (
               <Form.Item name="paymentMethod" label="Phương thức thanh toán">
@@ -285,7 +299,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
                 </Checkbox>
               </Form.Item>
             )}
-            {((!paid && method === 'PAYOS') || payosPending) && (
+            {!paid && (method === 'PAYOS' || payosPending) && (
               <Form.Item>
                 <Flex vertical align="start" gap={12}>
                   {checkout?.qrCode && <QRCode value={checkout.qrCode} size={180} />}

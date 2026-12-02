@@ -1,13 +1,17 @@
 package vn.edu.iuh.tiemgiatsaykkkt.exceptions;
 
+import org.springframework.dao.CannotAcquireLockException;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Locale;
 import java.util.Map;
@@ -36,6 +40,11 @@ public class GlobalExceptionHandler {
                 "Nội dung yêu cầu bị thiếu hoặc dữ liệu JSON không đúng định dạng hoặc kiểu"));
     }
 
+    @ExceptionHandler({MethodArgumentTypeMismatchException.class, MissingServletRequestParameterException.class})
+    public ResponseEntity<Map<String, String>> invalidParam() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Tham số không hợp lệ"));
+    }
+
     // Lỗi nghiệp vụ / dữ liệu gửi lên sai -> 400
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
     public ResponseEntity<Map<String, String>> badRequest(RuntimeException e) {
@@ -56,9 +65,15 @@ public class GlobalExceptionHandler {
                 .body(Map.of("message", "Tài khoản của bạn không có quyền làm việc này."));
     }
 
+    @ExceptionHandler(CannotAcquireLockException.class)
+    public ResponseEntity<Map<String, String>> lockConflict() {
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(Map.of("message", "Đơn đang được xử lý, tải lại trang"));
+    }
+
     // Xóa bản ghi đang được chỗ khác dùng (khóa ngoại), hoặc trùng dữ liệu duy nhất -> 409
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, String>> conflict(DataAccessException e) {
         Throwable root = e.getMostSpecificCause();
         String msg = (root != null && root.getMessage() != null ? root.getMessage() : "")
                 .toLowerCase(Locale.ROOT);

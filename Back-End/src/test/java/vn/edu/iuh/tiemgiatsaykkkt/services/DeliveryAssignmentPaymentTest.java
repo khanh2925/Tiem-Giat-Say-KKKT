@@ -107,6 +107,7 @@ class DeliveryAssignmentPaymentTest {
 
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
         verify(payments, never()).save(any());
+        verify(assignments).closeOpen(12L, "RETURN");
     }
 
     @Test
@@ -116,6 +117,22 @@ class DeliveryAssignmentPaymentTest {
         assertThrows(IllegalArgumentException.class, () -> service.confirmDeliver(1L, 4L,
                 request(DeliverConfirmRequest.PaymentMethod.CASH, true)));
         verify(payments, never()).save(any());
+    }
+
+    @Test
+    void paidOrderWithOpenPayosLinkAutoCancelsAndCompletes() {
+        when(orders.findByIdForUpdate(12L)).thenReturn(Optional.of(order));
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/example");
+        var payment = new Payment();
+        payment.setAmount(50_000.0);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        when(payments.findByOrderId(12L)).thenReturn(payment);
+        when(assignments.save(trip)).thenReturn(trip);
+
+        service.confirmDeliver(1L, 4L, null);
+
+        verify(payos).deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
     }
 
     @Test

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Descriptions, Flex, Image, Space, Typography } from 'antd';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
@@ -7,7 +7,7 @@ import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
 import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
-import { vnd, orderCode, dateTime, shipText, slotText } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, qtyText } from '../../utils/format';
 import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
 
@@ -18,12 +18,13 @@ const DONE = ['COMPLETED', 'CANCELLED'];   // giao thất bại vẫn còn chạ
 export default function DonCuaToi() {
   const { user } = useAuth();
   const { message } = App.useApp();
+  const navOrderId = useLocation().state?.orderId ?? null;
   const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState(null);
   const [reviewedIds, setReviewedIds] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
-  const [selId, setSelId] = useState(null); // null = điện thoại đang xem danh sách
+  const [selId, setSelId] = useState(navOrderId); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
   const [payMethods, setPayMethods] = useState([]);
   const [paymentBanner, setPaymentBanner] = useState(null);
@@ -31,7 +32,14 @@ export default function DonCuaToi() {
   // Tải đơn của khách + các đơn đã đánh giá + phương thức thanh toán đang bật (T9), tự cập nhật 20s/lần (T25)
   useEffect(() => {
     const loadOrders = () => api.get(`/api/orders/customer/${user.id}`)
-      .then(list => setOrders(list.sort((a, b) => b.id - a.id)))
+      .then(list => {
+        const sorted = list.sort((a, b) => b.id - a.id);
+        setOrders(sorted);
+        if (navOrderId) {
+          const target = sorted.find(o => o.id === navOrderId);
+          if (target) setTab(DONE.includes(target.status) ? 'done' : 'active');
+        }
+      })
       .catch(e => setError(prev => prev || e.message));
     loadOrders();
     api.get(`/api/reviews/customer/${user.id}`)
@@ -111,7 +119,7 @@ export default function DonCuaToi() {
           <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
             <Flex vertical gap={2}>
               <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
-              <Text strong ellipsis>{o.items.map(i => `${i.serviceName} ×${i.quantity}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
+              <Text strong ellipsis>{o.items.map(i => `${i.serviceName} × ${qtyText(i.quantity, i.unit)}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>
               <Text type="secondary">{vnd(o.totalPrice)}</Text>
             </Flex>
           )} />
@@ -172,7 +180,7 @@ function OrderDetail({ order, payment, payMethods, canReview, onBack }) {
             Thanh toán VNPay
           </Button>
         )}
-        <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro')}>Cần hỗ trợ</Button>
+        <Button size="small" icon={<Icon name="help" size={15} />} onClick={() => navigate('/ho-tro', { state: { orderId: order.id } })}>Cần hỗ trợ</Button>
         {canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá</Button>}
       </Space>}
       styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>

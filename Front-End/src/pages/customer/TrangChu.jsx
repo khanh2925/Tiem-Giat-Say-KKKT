@@ -198,7 +198,7 @@ export default function TrangChu() {
             <Flex vertical style={{ flex: 1, minWidth: 0 }}>
               <b>{items.length} dịch vụ · {vnd(cart.total)}</b>
               <Text type="secondary" className="tc-hint" style={{ fontSize: 12 }}>
-                {promos[0] ? `Đơn từ ${promos[0].kg} kg giảm ${promos[0].discount}%, chọn ở bước đặt lịch` : 'Giá tạm tính, chưa gồm phí giao nhận'}
+                {promos[0] ? `${promos[0].kg ? `Đơn từ ${promos[0].kg} kg` : 'Áp dụng mọi đơn'} giảm ${promos[0].discount}%, chọn ở bước đặt lịch` : 'Giá tạm tính, chưa gồm phí giao nhận'}
               </Text>
             </Flex>
             <Button className="tc-hint" onClick={() => navigate('/gio-hang')}>Xem giỏ</Button>

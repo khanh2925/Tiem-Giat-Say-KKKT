@@ -29,7 +29,7 @@ export default function NhanVien() {
 
   const load = () => api.get('/api/employees')
     .then(data => { setEmployees(data); setError(''); })
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
@@ -95,7 +95,7 @@ export default function NhanVien() {
         <Card title={<Tabs items={roleTabs} value={roleFilter} onChange={setRoleFilter} />} style={{ flex: 1, minWidth: 0, overflow: 'hidden' }} styles={{ body: { padding: 0 } }}
           extra={<Select value={shiftFilter} onChange={setShiftFilter} style={{ width: 170 }} aria-label="Lọc theo ca" options={[{ value: '', label: 'Mọi ca làm' }, ...optionsOf(WORK_SHIFT)]} />}>
           <Table rowKey="id" size="middle" loading={loading} columns={columns} dataSource={shown} pagination={false}
-            scroll={{ y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có nhân viên nào khớp.' }}
+            scroll={{ x: 'max-content', y: TABLE_Y_TABS }} locale={{ emptyText: error ? <ErrorBox text={error} /> : 'Không có nhân viên nào khớp.' }}
             onRow={(e) => ({ style: { opacity: e.workStatus === 'INACTIVE' ? 0.55 : 1 } })} />
         </Card>
 
@@ -143,9 +143,9 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
         : { name: e.name || '', phoneNumber: e.phoneNumber || '', email: e.email || '', roleId: e.roleId || 2, shift: e.shift || 'MORNING',
             workStatus: e.workStatus || 'ACTIVE', joinDate: e.joinDate ? dayjs(e.joinDate) : null, address: e.address || '' }}>
         <Row gutter={12}>
-          {item('name', 'Họ tên', <Input />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
+          {item('name', 'Họ tên', <Input maxLength={255} />, [{ required: true, whitespace: true, message: 'Nhập họ tên' }])}
           {item('phoneNumber', 'Số điện thoại', <Input type="tel" />, [{ required: true, whitespace: true, message: 'Nhập số điện thoại' }])}
-          {item('email', 'Email (dùng để đăng nhập)', <Input placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
+          {item('email', 'Email (dùng để đăng nhập)', <Input maxLength={255} placeholder="ten@kkkt.vn" />, [{ required: true, whitespace: true, message: 'Nhập email' }, { type: 'email', message: 'Email chưa đúng dạng' }])}
           {item('password', isNew ? 'Mật khẩu' : 'Mật khẩu mới (để trống nếu giữ nguyên)', <Input.Password autoComplete="new-password" />, [
             { required: isNew, message: 'Nhập mật khẩu' },
             { validator: (_, v) => (!v ? Promise.resolve() : /\s/.test(v) ? Promise.reject(new Error('Mật khẩu không được chứa khoảng trắng')) : v.length >= 6 ? Promise.resolve() : Promise.reject(new Error('Mật khẩu cần ít nhất 6 ký tự'))) }
@@ -154,7 +154,7 @@ function EmployeeModal({ employee: e, onClose, onSaved }) {
           {item('shift', 'Ca làm việc', <Select options={optionsOf(WORK_SHIFT)} />)}
           {item('workStatus', 'Tình trạng', <Select disabled={isSelf} options={optionsOf(WORK_STATUS)} />)}
           {item('joinDate', 'Ngày vào làm', <DatePicker format="DD/MM/YYYY" disabledDate={d => d && d > dayjs().endOf('day')} style={{ width: '100%' }} />)}
-          <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input /></Form.Item></Col>
+          <Col span={24}><Form.Item name="address" label="Địa chỉ" style={{ marginBottom: 0 }}><Input maxLength={255} /></Form.Item></Col>
         </Row>
       </Form>
     </Modal>

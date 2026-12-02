@@ -99,7 +99,8 @@ class DeliveryPromotionValidationTest {
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             pickup-success | {"bagCount":0} | Số túi đồ phải lớn hơn 0
-            failed | {"attemptCount":-1} | Số lần hụt phải lớn hơn 0
+            pickup-success | {"bagCount":51} | Số túi đồ tối đa 50
+            failed | {"reason":"   "} | Lý do không thành công không được để trống
             deliver-success | {"isPaymentConfirmed":1} | dữ liệu JSON không đúng
             deliver-success | {"isPaymentConfirmed":"true"} | dữ liệu JSON không đúng
             deliver-success | {"isPaymentConfirmed": | dữ liệu JSON không đúng
@@ -113,7 +114,7 @@ class DeliveryPromotionValidationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"pickup-success", "deliver-success", "failed"})
+    @ValueSource(strings = {"pickup-success", "deliver-success"})
     void shipperActionsStillAcceptAnOmittedBody(String action) throws Exception {
         mvc.perform(put("/api/delivery-assignments/1/" + action))
                 .andExpect(status().isOk());

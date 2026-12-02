@@ -17,7 +17,7 @@ export default function DanhGia() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = () => api.get('/api/reviews').then(setReviews).catch(e => setError(e.message)).finally(() => setLoading(false));
+  const load = () => api.get('/api/reviews').then(setReviews).catch(e => { setError(e.message); return false; }).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   // Ẩn đánh giá vi phạm (khách khác không thấy nữa), bấm lần nữa thì hiện lại

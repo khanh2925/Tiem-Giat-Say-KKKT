@@ -74,6 +74,7 @@ export default function DonHang() {
   const [receivedRange, setReceivedRange] = useState(null);
   const [sort, setSort] = useState('NEW');
   const [picked, setPicked] = useState([]);   // trạng thái được tích trong nhóm đang xem (rỗng = mọi trạng thái)
+  const [busyIds, setBusyIds] = useState({});
   // Kiểu xem + nhóm lưu trên đường dẫn: kiểm đồ xong bấm Quay lại vẫn về đúng chỗ. Điện thoại mặc định xem dạng thẻ
   const [params, setParams] = useSearchParams();
   const view = params.get('view') || (window.matchMedia('(max-width: 760px)').matches ? 'cards' : 'list');
@@ -82,17 +83,20 @@ export default function DonHang() {
 
   const load = () => api.get('/api/orders')
     .then(setOrders)
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   // Đổi trạng thái 1 đơn rồi thay dòng đó trong danh sách
   const changeStatus = async (order, status) => {
+    if (busyIds[order.id]) return;
+    setBusyIds(m => ({ ...m, [order.id]: true }));
     try {
       const updated = await api.put(`/api/orders/${order.id}/status?status=${status}`);
-      setOrders(orders.map(o => (o.id === order.id ? updated : o)));
+      setOrders(prev => prev.map(o => (o.id === order.id ? updated : o)));
       message.success(`${orderCode(order.id)} → ${ORDER_STATUS[status].label}`);
     } catch (e) { message.error(e.message); }
+    finally { setBusyIds(m => { const n = { ...m }; delete n[order.id]; return n; }); }
   };
 
   // Lọc theo ô tìm (mã / tên / SĐT), theo nhóm, rồi sắp xếp theo ưu tiên
@@ -116,7 +120,8 @@ export default function DonHang() {
     if (!a) return null;
     if (a.wait) return <Typography.Text type="secondary">{a.label}</Typography.Text>;
     const run = (e) => { e.stopPropagation(); a.to ? changeStatus(o, a.to) : a.go ? navigate(`${base}/${a.go}/${o.id}`) : openDetail(o); };
-    return <Button size={size} type={size === 'large' ? 'primary' : 'default'} block={size !== 'large'} onClick={run}>{a.label}</Button>;
+    const busy = !!busyIds[o.id];
+    return <Button size={size} type={size === 'large' ? 'primary' : 'default'} block={size !== 'large'} loading={busy} disabled={busy} onClick={run}>{a.label}</Button>;
   };
 
   // Mỗi đơn 1 dòng: SĐT, giờ nhận xem ở chi tiết đơn (ô tìm vẫn tìm được theo SĐT)

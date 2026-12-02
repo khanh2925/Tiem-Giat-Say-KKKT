@@ -343,6 +343,9 @@ public class OrderService {
         if (order == null) {
             return null;
         }
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể thêm ảnh");
+        }
         if (request.getImgUrl() == null || request.getImgUrl().isBlank()) {
             throw new IllegalArgumentException("Ảnh phải có imgUrl");
         }
@@ -363,8 +366,13 @@ public class OrderService {
         if (image == null || !image.getOrder().getId().equals(orderId)) {
             return null;
         }
+        Order order = image.getOrder();
+        if (order.getStatus() == OrderStatus.COMPLETED || order.getStatus() == OrderStatus.CANCELLED) {
+            throw new IllegalArgumentException("Đơn đã hoàn tất hoặc đã hủy, không thể xóa ảnh");
+        }
         orderImageRepository.delete(image);
-        return toResponse(image.getOrder());
+        orderLog.log(order.getId(), "IMAGE", "Xóa ảnh tiếp nhận" + (image.getNote() == null || image.getNote().isBlank() ? "" : ": " + image.getNote().trim()));
+        return toResponse(order);
     }
 
     // ===================== HÀM PHỤ =====================
@@ -374,8 +382,9 @@ public class OrderService {
         boolean dangTiepNhan = order.getStatus() == OrderStatus.PENDING
                 || order.getStatus() == OrderStatus.PENDING_PAYMENT;
         if (!dangTiepNhan) {
-            throw new IllegalArgumentException("Đơn đang ở trạng thái " + order.getStatus()
-                    + ", chỉ sửa dịch vụ được khi đơn là PENDING hoặc PENDING_PAYMENT");
+            String label = OrderLogService.STATUS_LABEL.getOrDefault(order.getStatus(), "không hợp lệ");
+            throw new IllegalArgumentException("Đơn đang ở trạng thái \"" + label
+                    + "\", chỉ sửa dịch vụ được khi đơn đang chờ tiếp nhận hoặc chờ kiểm");
         }
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn đã thanh toán, không sửa dịch vụ được");
@@ -393,6 +402,9 @@ public class OrderService {
 
     // Lưu ý: entity tên "Service" trùng với annotation @Service nên phải ghi đầy đủ package
     private vn.edu.iuh.tiemgiatsaykkkt.entities.Service findActiveService(Long serviceId) {
+        if (serviceId == null) {
+            throw new IllegalArgumentException("Chọn dịch vụ");
+        }
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = serviceRepository.findById(serviceId)
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ id = " + serviceId));
         if (!service.getIsActive()) {
@@ -412,7 +424,7 @@ public class OrderService {
         double subtotal = calculateTotal(details);
         double discount = calcDiscount(order, subtotal);
         order.setDiscountAmount(discount);
-        order.setTotalPrice(subtotal - discount + order.getShippingFee());
+        order.setTotalPrice((double) Math.round(subtotal - discount + order.getShippingFee()));
         return toResponse(orderRepository.save(order));
     }
 
@@ -632,7 +644,7 @@ public class OrderService {
         double subtotal = calculateTotal(details);
         double discount = calcDiscount(order, subtotal);
         order.setDiscountAmount(discount);
-        order.setTotalPrice(subtotal - discount + order.getShippingFee());
+        order.setTotalPrice((double) Math.round(subtotal - discount + order.getShippingFee()));
         return toResponse(orderRepository.save(order));
     }
 
@@ -662,9 +674,9 @@ public class OrderService {
     }
 
     private double calculateTotal(List<OrderDetail> details) {
-        double total = 0;
+        long total = 0;
         for (OrderDetail d : details) {
-            total += d.getQuantity() * d.getUnitPrice();
+            total += Math.round(d.getQuantity() * d.getUnitPrice());
         }
         return total;
     }
@@ -750,7 +762,7 @@ public class OrderService {
                 i.setUnit(d.getService().getUnit());
                 i.setQuantity(d.getQuantity());
                 i.setUnitPrice(d.getUnitPrice());
-                i.setSubtotal(d.getQuantity() * d.getUnitPrice());
+                i.setSubtotal(Math.round(d.getQuantity() * d.getUnitPrice()));
                 i.setItemCondition(d.getItemCondition());
                 items.add(i);
             }

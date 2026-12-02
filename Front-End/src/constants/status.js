@@ -53,3 +53,18 @@ export const PAYMENT_STATUS = {
 };
 
 export const ROLE_LABEL = { ADMIN: 'Quản lý', STAFF: 'Nhân viên', SHIPPER: 'Shipper', CUSTOMER: 'Khách hàng' };
+
+export const PROMO_STATE = {
+  run: ['Đang chạy', 'success'],
+  soon: ['Sắp chạy', 'processing'],
+  off: ['Tạm ngưng', 'default'],
+  exp: ['Hết hạn', 'error']
+};
+
+export function promoStateOf(p) {
+  const today = new Date().toLocaleDateString('sv-SE');
+  if (p.endDate && p.endDate < today) return 'exp';
+  if (!p.active) return 'off';
+  if (p.startDate && p.startDate > today) return 'soon';
+  return 'run';
+}
