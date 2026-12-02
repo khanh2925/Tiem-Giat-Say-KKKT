@@ -84,13 +84,16 @@ function ReviewForm({ order, userId, onSent }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
   const stars = Form.useWatch('rating', form) || 0;
+  const chips = Form.useWatch('chips', form) || [];
+  const prefixLen = chips.length ? chips.join(', ').length + 2 : 0;
+  const maxComment = Math.max(0, 255 - prefixLen);
   const [sending, setSending] = useState(false);
 
   // Gửi đánh giá: ghép các góp ý nhanh vào đầu nhận xét
   const send = async ({ rating, chips = [], comment = '' }) => {
     setSending(true);
     try {
-      const text = [chips.join(', '), comment.trim()].filter(Boolean).join('. ');
+      const text = [chips.join(', '), comment.trim().slice(0, maxComment)].filter(Boolean).join('. ');
       await api.post('/api/reviews', { orderId: order.id, customerId: userId, rating, comment: text });
       await onSent(order.id);
     } catch (e) { message.error(e.message); }
@@ -112,7 +115,7 @@ function ReviewForm({ order, userId, onSent }) {
           <Checkbox.Group options={QUICK} />
         </Form.Item>
         <Form.Item name="comment" label="Góp ý thêm (không bắt buộc)">
-          <Input.TextArea rows={2} maxLength={255} showCount placeholder="Điều bạn hài lòng hoặc chưa hài lòng" />
+          <Input.TextArea rows={2} maxLength={maxComment} showCount placeholder="Điều bạn hài lòng hoặc chưa hài lòng" />
         </Form.Item>
         {stars > 0 && stars <= 2 && (
           <Alert type="warning" showIcon style={{ marginBottom: 14 }} message={<>Đồ có vấn đề cần tiệm xử lý? <Link to="/ho-tro">Tạo yêu cầu hỗ trợ</Link> để tiệm liên hệ lại.</>} />
