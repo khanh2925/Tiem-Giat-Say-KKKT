@@ -274,6 +274,23 @@ public class DeliveryAssignmentService {
         return mapToResponse(deliveryAssignmentRepository.save(a));
     }
 
+    @Transactional
+    public void cancelAssignment(Long id) {
+        DeliveryAssignment a = deliveryAssignmentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt phân công #" + id));
+        if (a.getDeliveryStatus() != DeliveryStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Chỉ hủy được lượt chưa bắt đầu đi");
+        }
+        Order order = a.getOrder();
+        if (order != null) {
+            orderRepository.findByIdForUpdate(order.getId());
+            orderLog.log(order.getId(), "UNASSIGN",
+                    "Hủy phân công shipper" + shipperName(a) + (isReturn(a) ? " giao đồ" : " lấy đồ"),
+                    java.util.Map.of("type", a.getAssignmentType() != null ? a.getAssignmentType() : ""));
+        }
+        deliveryAssignmentRepository.delete(a);
+    }
+
     // ===================== HÀM PHỤ =====================
 
     private static final List<DeliveryStatus> OPEN = List.of(DeliveryStatus.ASSIGNED, DeliveryStatus.DELIVERING);

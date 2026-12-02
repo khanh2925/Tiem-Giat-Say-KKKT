@@ -109,4 +109,33 @@ class DeliveryAssignmentServiceTest {
         assertEquals(DeliveryStatus.DELIVERED, a.getDeliveryStatus());
         verify(deliveryAssignmentRepository).closeOpen(100L, "PICKUP");
     }
+
+    @Test
+    void cancelAssignmentDeletesAssignedAndLogs() {
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setId(11L);
+        a.setOrder(order);
+        a.setAssignmentType("PICKUP");
+        a.setDeliveryStatus(DeliveryStatus.ASSIGNED);
+        a.setDeliveryStaff(shipper);
+        when(deliveryAssignmentRepository.findByIdForUpdate(11L)).thenReturn(Optional.of(a));
+
+        service.cancelAssignment(11L);
+
+        verify(deliveryAssignmentRepository).delete(a);
+        verify(orderLog).log(eq(100L), eq("UNASSIGN"), contains("Hủy phân công"), any());
+    }
+
+    @Test
+    void cancelAssignmentRejectsNonAssigned() {
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setId(12L);
+        a.setOrder(order);
+        a.setAssignmentType("PICKUP");
+        a.setDeliveryStatus(DeliveryStatus.DELIVERING);
+        when(deliveryAssignmentRepository.findByIdForUpdate(12L)).thenReturn(Optional.of(a));
+
+        assertThrows(IllegalArgumentException.class, () -> service.cancelAssignment(12L));
+        verify(deliveryAssignmentRepository, never()).delete(any());
+    }
 }

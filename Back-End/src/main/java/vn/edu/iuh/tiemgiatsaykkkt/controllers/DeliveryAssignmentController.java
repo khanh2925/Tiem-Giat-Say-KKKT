@@ -70,6 +70,15 @@ public class DeliveryAssignmentController {
     }
 
     /**
+     * Nhân viên quầy hủy một lượt phân công chưa bắt đầu đi (ASSIGNED)
+     */
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> cancelAssignment(@PathVariable Long id) {
+        deliveryAssignmentService.cancelAssignment(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    /**
      * Shipper bấm Bắt đầu chuyến (chuyển sang DELIVERING)
      */
     @PutMapping("/{id}/start")
