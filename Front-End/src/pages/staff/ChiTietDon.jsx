@@ -57,6 +57,7 @@ export default function ChiTietDon() {
   const [searchParams, setSearchParams] = useSearchParams();
   const { message, modal } = App.useApp();
   const [order, setOrder] = useState(null);
+  const [busy, setBusy] = useState(false);
   const [gatewayLoading, setGatewayLoading] = useState(false);
   const [payment, setPayment] = useState(null);
   const [services, setServices] = useState([]);
@@ -88,6 +89,8 @@ export default function ChiTietDon() {
 
   // Gọi 1 API thay đổi đơn, xong thì tải lại; lỗi nghiệp vụ hiện thông báo
   const run = async (call, okText) => {
+    if (busy) return false;
+    setBusy(true);
     try {
       await call();
       load();
@@ -96,6 +99,8 @@ export default function ChiTietDon() {
     } catch (e) {
       message.error(e.message);
       return false;
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -159,7 +164,7 @@ export default function ChiTietDon() {
   // Nút sang bước kế (bước cần hỏi lại thì bọc Popconfirm)
   // Bước kiểm đồ dùng chung một màn Kiểm đồ (như khi bấm "Kiểm đồ ngay" lúc tạo đơn)
   const nextBtn = (next?.to || next?.go) && (
-    <Button type={next.soft ? 'default' : 'primary'} icon={<Icon name="next" size={16} />} iconPosition="end"
+    <Button type={next.soft ? 'default' : 'primary'} loading={busy} icon={<Icon name="next" size={16} />} iconPosition="end"
       onClick={next.ask ? undefined : next.go ? () => navigate(`${base}/${next.go}/${id}`) : () => goTo(next.to)}>{next.label}</Button>
   );
 
@@ -271,7 +276,7 @@ export default function ChiTietDon() {
                     {chosenMethod && chosenMethod.name !== 'Tiền mặt' && !isOnlineGateway && (
                       <Input placeholder="Mã giao dịch (bắt buộc)" aria-label="Mã giao dịch" value={pay.transactionId} onChange={e => setPay({ ...pay, transactionId: e.target.value })} />
                     )}
-                    <Button type="primary" size="large" block className="btn-action" loading={gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
+                    <Button type="primary" size="large" block className="btn-action" loading={busy || gatewayLoading} icon={<Icon name="card" size={16} />} onClick={confirmPay}>
                       {isPayOS
                         ? `Thanh toán qua cổng PayOS · ${vnd(order.totalPrice)}`
                         : isVNPay
