@@ -46,7 +46,7 @@ export default function HoTro() {
   // Tìm theo mã yêu cầu, mã đơn, tên khách
   const kw = keyword.trim().toLowerCase();
   const shown = requests.filter(r => !kw ||
-    [String(r.id), orderCode(r.orderId), r.customerName, r.title].some(t => t?.toLowerCase().includes(kw)));
+    [String(r.id), reqCode(r.id), orderCode(r.orderId), r.customerName, r.title].some(t => t?.toLowerCase().includes(kw)));
   const selected = shown.find(r => r.id === selectedId) || shown[0];
 
   const pick = (r) => { setSelectedId(r.id); setDraft(''); };
@@ -68,7 +68,7 @@ export default function HoTro() {
   const canResolve = draft.trim() || selected?.response;
   // Bong bóng tin nhắn: khách bên trái (nền xám), tiệm bên phải (nền xanh)
   const bubble = (us) => ({ maxWidth: '86%', padding: '10px 14px', borderRadius: 14, alignSelf: us ? 'flex-end' : 'flex-start',
-    background: us ? token.colorPrimary : token.colorFillQuaternary, color: us ? '#fff' : undefined, lineHeight: 1.5 });
+    background: us ? token.colorPrimary : token.colorFillQuaternary, color: us ? '#fff' : undefined, lineHeight: 1.5, whiteSpace: 'pre-line' });
 
   return (
     <div className="page">
