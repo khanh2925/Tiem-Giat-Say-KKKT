@@ -399,7 +399,9 @@ function DispatchBoard({ tasks, day, shippers, sessions, load }) {
 function TaskCard({ t, onCancel, canceling }) {
   const { token } = theme.useToken();
   const failed = t.deliveryStatus === 'FAILED';
-  const money = t.assignmentType === 'RETURN' && t.totalPrice ? ' · thu ' + vnd(t.totalPrice) : '';
+  const isReturn = t.assignmentType === 'RETURN';
+  const paid = isReturn && t.paymentReceived;
+  const money = isReturn && !paid && t.totalPrice ? ' · thu ' + vnd(t.totalPrice) : '';
   const edge = failed ? token.colorError : t.assignmentType === 'PICKUP' ? token.colorPrimary : token.colorSuccess;
   return (
     <div title={failed ? 'Không thành: đơn chờ phân lại; giao hụt 2 lần thì khách tự tới quầy' : undefined}
@@ -412,6 +414,11 @@ function TaskCard({ t, onCancel, canceling }) {
       <Typography.Text type="secondary" ellipsis style={{ fontSize: 12, display: 'block', marginTop: 4 }}>
         <Typography.Text strong style={{ fontSize: 12 }}>{t.receiverName || t.customerName}</Typography.Text> · {t.receiverAddress}{money}
       </Typography.Text>
+      {paid && (
+        <div style={{ marginTop: 4 }}>
+          <Tag color="success" style={{ marginInlineEnd: 0 }}>Đã thanh toán</Tag>
+        </div>
+      )}
       {t.deliveryStatus === 'ASSIGNED' && onCancel && (
         <div style={{ marginTop: 6, textAlign: 'right' }}>
           <Popconfirm
