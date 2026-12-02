@@ -34,6 +34,7 @@ public class PayOSService {
     private final String cancelUrl;
     private final String frontendReturnUrl;
     private final Map<Long, PendingPayOS> pending = new ConcurrentHashMap<>();
+    private final Map<Long, Long> activeOrderLinks = new ConcurrentHashMap<>();
 
     private record PendingPayOS(Long orderId, String returnPath, boolean atCounter) {
     }
@@ -75,10 +76,21 @@ public class PayOSService {
     public String createPaymentUrl(Long orderId, String returnPath, boolean atCounter) {
         requireConfiguration();
         Order order = support.requirePayableOrder(orderId, METHOD_NAME);
+        // T8: Nếu đơn đã có link PayOS đang mở thì huỷ link cũ trước khi tạo link mới (tránh 1 đơn nhiều link sống cùng lúc)
+        Long previousCode = activeOrderLinks.remove(orderId);
+        if (previousCode != null) {
+            pending.remove(previousCode);
+            try {
+                payOS.paymentRequests().cancel(previousCode);
+            } catch (Exception ignored) {
+                // Link cũ có thể đã hết hạn hoặc đã huỷ trước đó
+            }
+        }
         long code = nextCode(order);
         long amount = Math.round(atCounter ? support.previewCounterPayAmount(order) : order.getTotalPrice());
         CreatePaymentLinkResponse res = createLink(order, code, amount);
         pending.put(code, new PendingPayOS(orderId, support.sanitizeReturnPath(returnPath), atCounter));
+        activeOrderLinks.put(orderId, code);
         return res.getCheckoutUrl();
     }
 
@@ -206,6 +218,9 @@ public class PayOSService {
         Long orderId = info != null
                 ? info.orderId()
                 : (payOsOrderCode != null && payOsOrderCode >= ORDER_CODE_SCALE ? payOsOrderCode / ORDER_CODE_SCALE : null);
+        if (orderId != null && payOsOrderCode != null) {
+            activeOrderLinks.remove(orderId, payOsOrderCode);
+        }
         String redirectBase = support.resolveRedirectBase(frontendReturnUrl, info != null ? info.returnPath() : null);
 
         if (info == null && orderId != null) {

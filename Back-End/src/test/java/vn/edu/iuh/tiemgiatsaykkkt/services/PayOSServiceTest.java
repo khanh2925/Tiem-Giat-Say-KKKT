@@ -286,6 +286,25 @@ class PayOSServiceTest {
     }
 
     @Test
+    void t8_creatingSecondLinkCancelsPreviousOpenLink() {
+        Order order = sampleOrder(28L, OrderStatus.READY_FOR_PICKUP, 50_000.0);
+        when(orderRepository.findById(28L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(28L)).thenReturn(null);
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class)))
+                .thenReturn(mockCheckout("https://pay.payos.vn/web/first"))
+                .thenReturn(mockCheckout("https://pay.payos.vn/web/second"));
+
+        service.createPaymentUrl(28L, "/don-cua-toi");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests, times(1)).create(captor.capture());
+        long firstCode = captor.getValue().getOrderCode();
+
+        String secondUrl = service.createPaymentUrl(28L, "/don-cua-toi");
+        assertEquals("https://pay.payos.vn/web/second", secondUrl);
+        verify(paymentRequests).cancel(firstCode);
+    }
+
+    @Test
     void deliveryPayosRequiresFullAmountAndKeepsOrderDelivering() {
         Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
         CreatePaymentLinkResponse created = mockCheckout("https://pay.payos.vn/web/example");
