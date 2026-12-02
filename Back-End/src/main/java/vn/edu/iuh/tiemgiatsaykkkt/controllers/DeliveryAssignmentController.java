@@ -114,7 +114,7 @@ public class DeliveryAssignmentController {
      */
     @PutMapping("/{id}/failed")
     public DeliveryAssignmentResponse reportFailure(@PathVariable Long id, @RequestParam(required = false) Long staffId,
-                                                    @Valid @RequestBody(required = false) DeliveryFailRequest request) {
+                                                    @Valid @RequestBody DeliveryFailRequest request) {
         return deliveryAssignmentService.reportFailure(id, me.shipperId(staffId), request);
     }
 
