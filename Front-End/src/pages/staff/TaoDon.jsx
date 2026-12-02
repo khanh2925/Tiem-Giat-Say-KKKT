@@ -7,6 +7,7 @@ import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRo
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { vnd, dateTime, unit, stepOf, chuanSoLuong, qtyText } from '../../utils/format';
+import './NhanVien.css';
 
 // Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số lượng
 const PRESETS = [
@@ -188,8 +189,8 @@ export default function TaoDon() {
     <div className="page">
       <PageHeader title="Tạo đơn tại quầy" />
       <Flex gap={16} wrap align="stretch" style={{ minHeight: 520 }}>
-        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung (T26: không mất ô tìm trên mobile) */}
-        <Card size="small" title="Chọn dịch vụ"
+        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung (T26: màn hẹp cao 50vh, cuộn bên trong) */}
+        <Card size="small" title="Chọn dịch vụ" className="td-services"
           extra={<Flex gap={6} wrap>{presets.map(p => (
             <Button key={p.label} size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(p.service, p.service.unit === 'KG' ? p.qty : 1)}>{p.label}</Button>
           ))}</Flex>}
@@ -222,7 +223,7 @@ export default function TaoDon() {
         </Card>
 
         {/* Phải: khách, các món (cuộn), ghi chú, tiền; nút Tạo đơn luôn ở đáy */}
-        <Card size="small" title="Đơn đang tạo" style={{ ...fillCard, flex: '1 1 380px', maxHeight: FULL_H }} styles={{ body: { ...fillBody, padding: 0 } }}>
+        <Card size="small" title="Đơn đang tạo" className="td-order" style={{ ...fillCard, flex: '1 1 380px', maxHeight: FULL_H }} styles={{ body: { ...fillBody, padding: 0 } }}>
           <Flex vertical gap={8} style={{ padding: 12, borderBottom: '1px solid #E2E7EE' }}>
             <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
               enterButton="Tìm" placeholder="SĐT hoặc tên khách…" aria-label="SĐT hoặc tên khách" />
@@ -295,6 +296,8 @@ export default function TaoDon() {
               </Typography.Text>
             )}
             {fee > 0 && <Flex justify="space-between"><Typography.Text type="secondary">Phí giao tận nhà</Typography.Text>{vnd(fee)}</Flex>}
+          </Flex>
+          <Flex vertical gap={10} className="td-bar" style={{ padding: 12, borderTop: '1px solid #E2E7EE', background: '#fff' }}>
             <TotalRow label="Tạm tính" tag="Thu khi trả đồ" amount={subtotal - discount + fee} />
             <ErrorBox text={error} />
             <Button type="primary" size="large" block className="btn-action" loading={saving} icon={<Icon name="plus" size={18} />} onClick={() => {
