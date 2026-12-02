@@ -79,6 +79,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/support-requests").hasRole("STAFF")
                 .requestMatchers(HttpMethod.POST, "/api/orders/counter", "/api/orders/*/details", "/api/orders/*/images",
                         "/api/payments", "/api/delivery-assignments").hasRole("STAFF")
+                .requestMatchers(HttpMethod.DELETE, "/api/delivery-assignments/*").hasRole("STAFF")
                 .requestMatchers("/api/orders/*/status", "/api/orders/*/details/*", "/api/orders/*/images/*",
                         "/api/support-requests/*/respond").hasRole("STAFF")
                 // Shipper bấm đi / lấy xong / giao xong / hụt; quầy và quản lý chỉ xem lượt

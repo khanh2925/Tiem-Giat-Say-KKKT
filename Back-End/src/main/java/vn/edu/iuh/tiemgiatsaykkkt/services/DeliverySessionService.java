@@ -8,7 +8,9 @@ import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.DeliverySessionResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliverySessionRepository;
 
+import java.time.LocalTime;
 import java.util.List;
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -39,29 +41,33 @@ public class DeliverySessionService {
             existing.setName(request.getName().trim());
         }
 
-        if (request.getStartTime() != null && request.getEndTime() != null) {
-            if (request.getStartTime().isAfter(request.getEndTime())) {
-                throw new IllegalArgumentException("Giờ bắt đầu phải trước giờ kết thúc ca");
+        LocalTime newStart = request.getStartTime() != null ? request.getStartTime() : existing.getStartTime();
+        LocalTime newEnd = request.getEndTime() != null ? request.getEndTime() : existing.getEndTime();
+        if (newStart != null && newEnd != null) {
+            if (!newStart.isBefore(newEnd)) {
+                throw new IllegalArgumentException("Giờ bắt đầu phải trước giờ kết thúc buổi");
             }
-            existing.setStartTime(request.getStartTime());
-            existing.setEndTime(request.getEndTime());
-        } else if (request.getStartTime() != null) {
-            if (existing.getEndTime() != null && request.getStartTime().isAfter(existing.getEndTime())) {
-                throw new IllegalArgumentException("Giờ bắt đầu phải trước giờ kết thúc ca");
+            for (DeliverySession other : repository.findAll()) {
+                if (Objects.equals(other.getId(), id)) continue;
+                if (other.getStartTime() == null || other.getEndTime() == null) continue;
+                if (newStart.isBefore(other.getEndTime()) && other.getStartTime().isBefore(newEnd)) {
+                    throw new IllegalArgumentException("Khung giờ bị chồng với buổi " + other.getName()
+                            + " (" + hhmm(other.getStartTime()) + "–" + hhmm(other.getEndTime()) + ")");
+                }
             }
-            existing.setStartTime(request.getStartTime());
-        } else if (request.getEndTime() != null) {
-            if (existing.getStartTime() != null && existing.getStartTime().isAfter(request.getEndTime())) {
-                throw new IllegalArgumentException("Giờ bắt đầu phải trước giờ kết thúc ca");
-            }
-            existing.setEndTime(request.getEndTime());
         }
+        existing.setStartTime(newStart);
+        existing.setEndTime(newEnd);
 
         if (request.getIsActive() != null) {
             existing.setIsActive(request.getIsActive());
         }
 
         return toResponse(repository.save(existing));
+    }
+
+    private static String hhmm(LocalTime t) {
+        return String.format("%02d:%02d", t.getHour(), t.getMinute());
     }
 
     @Transactional

@@ -68,6 +68,9 @@ public class DeliveryAssignmentService {
     public DeliveryAssignmentResponse startTrip(Long id, Long staffId) {
         DeliveryAssignment a = shipperTask(id, staffId);
         requireStep(a, DeliveryStatus.ASSIGNED);
+        if (a.getExpectedDeliveryDate() != null && a.getExpectedDeliveryDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Chưa đến ngày hẹn (" + dayFmt(a.getExpectedDeliveryDate()) + "), chưa thể bắt đầu chuyến");
+        }
         Order order = a.getOrder();
 
         if (isReturn(a)) {
@@ -105,6 +108,7 @@ public class DeliveryAssignmentService {
         saveImage(a, request != null ? request.getImgUrl() : null);
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
+        deliveryAssignmentRepository.closeOpen(order.getId(), "PICKUP");
         return done(a, "Xác nhận lấy đồ thành công");
     }
 
@@ -113,10 +117,14 @@ public class DeliveryAssignmentService {
         DeliveryAssignment a = deliveringReturn(id, staffId);
         Order order = a.getOrder();
         Payment payment = paymentRepository.findByOrderId(order.getId());
-        if (order.getDeliveryPayosUrl() != null) {
-            throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
-        }
         boolean paidBefore = order.isPaidInFull(payment);
+        if (order.getDeliveryPayosUrl() != null) {
+            if (paidBefore) {
+                payOSService.deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+            } else {
+                throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
+            }
+        }
         if (!paidBefore) {
             if (request == null || request.getPaymentMethod() != DeliverConfirmRequest.PaymentMethod.CASH
                     || !Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {
@@ -135,6 +143,7 @@ public class DeliveryAssignmentService {
         saveImage(a, request != null ? request.getImgUrl() : null);
         a.setDeliveryStatus(DeliveryStatus.DELIVERED);
         a.setDeliveredAt(LocalDateTime.now());
+        deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN");
         return done(a, "Xác nhận giao hàng thành công");
     }
 
@@ -158,8 +167,10 @@ public class DeliveryAssignmentService {
         DeliveryAssignment a = shipperTask(id, staffId);
         requireStep(a, DeliveryStatus.DELIVERING);
         Order order = a.getOrder();
-        String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
-                ? request.getReason().trim() : "Khách không liên lạc được";
+        if (request == null || request.getReason() == null || request.getReason().isBlank()) {
+            throw new IllegalArgumentException("Lý do không thành công không được để trống");
+        }
+        String reason = request.getReason().trim();
         String extra = request != null ? noteOf(request.getNote()) : "";
         java.util.Map<String, Object> info = data("reason", reason, null);
 
@@ -174,7 +185,11 @@ public class DeliveryAssignmentService {
                 // R11: hụt lần 2 -> thôi giao tận nhà, đồ để ở tiệm, khách tự tới quầy lấy
                 order.setStatus(OrderStatus.READY_FOR_PICKUP);
                 order.setReceiverStreet(null);
-                order.setIsDelivery(false);
+                if (order.isPaidInFull(paymentRepository.findByOrderId(order.getId()))) {
+                    order.setIsDelivery(false);
+                } else {
+                    order.dropLeg(false);
+                }
                 orderLog.log(order.getId(), "FAIL", "Giao hụt lần 2: " + reason + extra + ". Thôi giao tận nhà, khách tự tới quầy lấy", with(info, "attempt", 2));
             } else {
                 // Hụt lần 1: mang đồ về tiệm, giữ địa chỉ để hẹn giao lại
@@ -209,7 +224,7 @@ public class DeliveryAssignmentService {
         if (!type.equals("PICKUP") && !type.equals("RETURN")) {
             throw new IllegalArgumentException("Loại lượt chỉ được là PICKUP (lấy đồ) hoặc RETURN (giao đồ)");
         }
-        Order order = orderRepository.findById(request.getOrderId())
+        Order order = orderRepository.findByIdForUpdate(request.getOrderId())
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy đơn hàng #" + request.getOrderId()));
         OrderStatus st = order.getStatus();
 
@@ -240,13 +255,26 @@ public class DeliveryAssignmentService {
             }
         }
 
-        // Ngày hẹn: mặc định hôm nay, không được ở quá khứ
-        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : LocalDate.now();
-        if (day.isBefore(LocalDate.now())) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        // Ngày hẹn: mặc định hôm nay, chỉ trong 4 ngày tới (hôm nay đến hôm nay + 3)
+        LocalDate today = LocalDate.now();
+        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : today;
+        if (day.isBefore(today)) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        if (day.isAfter(today.plusDays(3))) {
+            throw new IllegalArgumentException("Ngày phân công chỉ được trong 4 ngày tới (tối đa " + dayFmt(today.plusDays(3)) + ")");
+        }
         DeliverySession session = activeSession(request.getDeliverySessionId());
         // Buổi đã kết thúc trong hôm nay thì shipper không đi kịp
-        if (day.equals(LocalDate.now()) && !session.getEndTime().isAfter(LocalTime.now())) {
+        if (day.equals(today) && !session.getEndTime().isAfter(LocalTime.now())) {
             throw new IllegalArgumentException("Buổi " + session.getName() + " hôm nay đã qua, chọn buổi hoặc ngày khác");
+        }
+        if (type.equals("PICKUP") && order.getReturnDate() != null) {
+            if (day.isAfter(order.getReturnDate())) {
+                throw new IllegalArgumentException("Ngày lấy đồ không được sau ngày hẹn giao (" + dayFmt(order.getReturnDate()) + ")");
+            }
+            if (day.equals(order.getReturnDate()) && order.getReturnSession() != null
+                    && !session.getStartTime().isBefore(order.getReturnSession().getStartTime())) {
+                throw new IllegalArgumentException("Buổi lấy đồ phải trước buổi hẹn giao (" + order.getReturnSession().getName() + ")");
+            }
         }
         reschedule(order, type.equals("PICKUP"), day, session, Boolean.TRUE.equals(request.getConfirmedWithCustomer()));
 
@@ -257,9 +285,7 @@ public class DeliveryAssignmentService {
         a.setExpectedDeliveryDate(day);
         a.setDeliveryStaff(activeShipper(request.getDeliveryStaffId()));
         a.setDeliverySession(session);
-        a.setDeliveryArea(request.getDeliveryAreaId() == null ? order.getDeliveryArea()
-                : deliveryAreaRepository.findById(request.getDeliveryAreaId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khu vực giao #" + request.getDeliveryAreaId())));
+        a.setDeliveryArea(order.getDeliveryArea());
 
         // Phân giao lại sau lần hụt 1: đơn trở về "chờ giao"
         if (st == OrderStatus.FAILED) {
@@ -267,9 +293,26 @@ public class DeliveryAssignmentService {
             orderRepository.save(order);
         }
         orderLog.log(order.getId(), "ASSIGN", "Phân công shipper" + shipperName(a) + (type.equals("PICKUP") ? " lấy đồ" : " giao đồ")
-                + " ngày " + day.format(DateTimeFormatter.ofPattern("dd/MM")) + ", buổi " + a.getDeliverySession().getName(),
+                + " ngày " + dayFmt(day) + ", buổi " + a.getDeliverySession().getName(),
                 java.util.Map.of("type", type, "date", day.toString(), "session", a.getDeliverySession().getName()));
         return mapToResponse(deliveryAssignmentRepository.save(a));
+    }
+
+    @Transactional
+    public void cancelAssignment(Long id) {
+        DeliveryAssignment a = deliveryAssignmentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy lượt phân công #" + id));
+        if (a.getDeliveryStatus() != DeliveryStatus.ASSIGNED) {
+            throw new IllegalArgumentException("Chỉ hủy được lượt chưa bắt đầu đi");
+        }
+        Order order = a.getOrder();
+        if (order != null) {
+            orderRepository.findByIdForUpdate(order.getId());
+            orderLog.log(order.getId(), "UNASSIGN",
+                    "Hủy phân công shipper" + shipperName(a) + (isReturn(a) ? " giao đồ" : " lấy đồ"),
+                    java.util.Map.of("type", a.getAssignmentType() != null ? a.getAssignmentType() : ""));
+        }
+        deliveryAssignmentRepository.delete(a);
     }
 
     // ===================== HÀM PHỤ =====================
@@ -342,8 +385,14 @@ public class DeliveryAssignmentService {
                 + " (đã xác nhận với khách)", java.util.Map.of("from", from, "to", to));
     }
 
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private String dayFmt(LocalDate d) {
+        return d.format(DATE_FMT);
+    }
+
     private String slot(DeliverySession s, LocalDate d) {
-        return s.getName() + " " + d.format(DateTimeFormatter.ofPattern("dd/MM"));
+        return s.getName() + " " + dayFmt(d);
     }
 
     // Buổi giao phải tồn tại và đang dùng

@@ -9,6 +9,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
+import vn.edu.iuh.tiemgiatsaykkkt.exceptions.GlobalExceptionHandler;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliveryAreaRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.DeliverySessionRepository;
 import vn.edu.iuh.tiemgiatsaykkkt.services.DeliveryAreaService;
@@ -34,6 +35,7 @@ class DeliveryConfigurationControllerTest {
     private final MockMvc mvc = MockMvcBuilders.standaloneSetup(
                     new DeliveryAreaController(new DeliveryAreaService(areas)),
                     new DeliverySessionController(new DeliverySessionService(sessions)))
+            .setControllerAdvice(new GlobalExceptionHandler())
             .setMessageConverters(new MappingJackson2HttpMessageConverter(Jackson2ObjectMapperBuilder.json()
                     .featuresToDisable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build()))
             .build();
@@ -56,7 +58,7 @@ class DeliveryConfigurationControllerTest {
     }
 
     @Test
-    void creatingAreaUsesGeneratedIdAndKeepsInactiveDefault() throws Exception {
+    void creatingAreaUsesGeneratedIdAndDefaultsActiveTrue() throws Exception {
         when(areas.save(any(DeliveryArea.class))).thenAnswer(invocation -> {
             DeliveryArea area = invocation.getArgument(0);
             assertNull(area.getId());
@@ -72,7 +74,28 @@ class DeliveryConfigurationControllerTest {
                 .andExpect(jsonPath("$.id").value(7))
                 .andExpect(jsonPath("$.name").value("Phường 7"))
                 .andExpect(jsonPath("$.feePerTurn").value(12000))
-                .andExpect(jsonPath("$.isActive").value(false));
+                .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void creatingAreaRejectsMissingFractionalOrExcessiveFee() throws Exception {
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8","feePerTurn":0.5}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/delivery-areas").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Phường 8","feePerTurn":250000}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 
     @Test
@@ -96,5 +119,37 @@ class DeliveryConfigurationControllerTest {
                 .andExpect(jsonPath("$.startTime").value("09:00:00"))
                 .andExpect(jsonPath("$.endTime").value("11:30:00"))
                 .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    void updatingSessionRejectsEqualTimesAndOverlap() throws Exception {
+        DeliverySession morning = new DeliverySession();
+        morning.setId(1L);
+        morning.setName("Sáng");
+        morning.setStartTime(LocalTime.of(8, 0));
+        morning.setEndTime(LocalTime.of(11, 0));
+        morning.setIsActive(true);
+
+        DeliverySession afternoon = new DeliverySession();
+        afternoon.setId(2L);
+        afternoon.setName("Chiều");
+        afternoon.setStartTime(LocalTime.of(14, 0));
+        afternoon.setEndTime(LocalTime.of(17, 0));
+        afternoon.setIsActive(true);
+
+        when(sessions.findById(2L)).thenReturn(Optional.of(afternoon));
+        when(sessions.findAll()).thenReturn(List.of(morning, afternoon));
+
+        mvc.perform(put("/api/delivery-sessions/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startTime":"14:00:00","endTime":"14:00:00"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/delivery-sessions/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startTime":"10:30:00","endTime":"14:00:00"}
+                                """))
+                .andExpect(status().isBadRequest());
     }
 }
