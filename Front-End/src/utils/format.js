@@ -19,6 +19,13 @@ export function dateTime(s) {
   return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
+export function receivedInRange(receivedDate, from, to) {
+  if (!from || !to) return true;
+  // receivedDate là LocalDateTime từ API, giữ ngày lịch thay vì đổi múi giờ.
+  const day = receivedDate?.slice(0, 10);
+  return !!day && day >= from && day <= to;
+}
+
 // "2026-11-12" -> "12/11/2026"
 export function date(s) {
   if (!s) return '';

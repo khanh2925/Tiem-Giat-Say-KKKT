@@ -8,5 +8,5 @@ import lombok.Setter;
 public class DeliveryAreaRequest {
     private String name;
     private double feePerTurn;
-    private Boolean isActive = false;
+    private Boolean isActive;
 }

@@ -11,5 +11,5 @@ public class DeliverySessionRequest {
     private String name;
     private LocalTime startTime;
     private LocalTime endTime;
-    private Boolean isActive = false;
+    private Boolean isActive;
 }

@@ -45,7 +45,7 @@ public class DeliveryAreaService {
         DeliveryArea area = new DeliveryArea();
         area.setName(cleanName);
         area.setFeePerTurn(request.getFeePerTurn());
-        area.setIsActive(request.getIsActive());
+        area.setIsActive(Boolean.TRUE.equals(request.getIsActive()));
         return toResponse(repository.save(area));
     }
 
@@ -69,7 +69,9 @@ public class DeliveryAreaService {
 
         existing.setName(cleanName);
         existing.setFeePerTurn(request.getFeePerTurn());
-        existing.setIsActive(request.getIsActive());
+        if (request.getIsActive() != null) {
+            existing.setIsActive(request.getIsActive());
+        }
 
         return toResponse(repository.save(existing));
     }
