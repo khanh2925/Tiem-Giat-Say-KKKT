@@ -246,13 +246,26 @@ public class DeliveryAssignmentService {
             }
         }
 
-        // Ngày hẹn: mặc định hôm nay, không được ở quá khứ
-        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : LocalDate.now();
-        if (day.isBefore(LocalDate.now())) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        // Ngày hẹn: mặc định hôm nay, chỉ trong 4 ngày tới (hôm nay đến hôm nay + 3)
+        LocalDate today = LocalDate.now();
+        LocalDate day = request.getExpectedDeliveryDate() != null ? request.getExpectedDeliveryDate() : today;
+        if (day.isBefore(today)) throw new IllegalArgumentException("Ngày hẹn không được trước hôm nay");
+        if (day.isAfter(today.plusDays(3))) {
+            throw new IllegalArgumentException("Ngày phân công chỉ được trong 4 ngày tới (tối đa " + dayFmt(today.plusDays(3)) + ")");
+        }
         DeliverySession session = activeSession(request.getDeliverySessionId());
         // Buổi đã kết thúc trong hôm nay thì shipper không đi kịp
-        if (day.equals(LocalDate.now()) && !session.getEndTime().isAfter(LocalTime.now())) {
+        if (day.equals(today) && !session.getEndTime().isAfter(LocalTime.now())) {
             throw new IllegalArgumentException("Buổi " + session.getName() + " hôm nay đã qua, chọn buổi hoặc ngày khác");
+        }
+        if (type.equals("PICKUP") && order.getReturnDate() != null) {
+            if (day.isAfter(order.getReturnDate())) {
+                throw new IllegalArgumentException("Ngày lấy đồ không được sau ngày hẹn giao (" + dayFmt(order.getReturnDate()) + ")");
+            }
+            if (day.equals(order.getReturnDate()) && order.getReturnSession() != null
+                    && !session.getStartTime().isBefore(order.getReturnSession().getStartTime())) {
+                throw new IllegalArgumentException("Buổi lấy đồ phải trước buổi hẹn giao (" + order.getReturnSession().getName() + ")");
+            }
         }
         reschedule(order, type.equals("PICKUP"), day, session, Boolean.TRUE.equals(request.getConfirmedWithCustomer()));
 
@@ -273,7 +286,7 @@ public class DeliveryAssignmentService {
             orderRepository.save(order);
         }
         orderLog.log(order.getId(), "ASSIGN", "Phân công shipper" + shipperName(a) + (type.equals("PICKUP") ? " lấy đồ" : " giao đồ")
-                + " ngày " + day.format(DateTimeFormatter.ofPattern("dd/MM")) + ", buổi " + a.getDeliverySession().getName(),
+                + " ngày " + dayFmt(day) + ", buổi " + a.getDeliverySession().getName(),
                 java.util.Map.of("type", type, "date", day.toString(), "session", a.getDeliverySession().getName()));
         return mapToResponse(deliveryAssignmentRepository.save(a));
     }
@@ -365,8 +378,14 @@ public class DeliveryAssignmentService {
                 + " (đã xác nhận với khách)", java.util.Map.of("from", from, "to", to));
     }
 
+    private static final DateTimeFormatter DATE_FMT = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+
+    private String dayFmt(LocalDate d) {
+        return d.format(DATE_FMT);
+    }
+
     private String slot(DeliverySession s, LocalDate d) {
-        return s.getName() + " " + d.format(DateTimeFormatter.ofPattern("dd/MM"));
+        return s.getName() + " " + dayFmt(d);
     }
 
     // Buổi giao phải tồn tại và đang dùng
