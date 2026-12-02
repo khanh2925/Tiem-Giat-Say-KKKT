@@ -28,17 +28,21 @@ export default function DonCuaToi() {
   const [payMethods, setPayMethods] = useState([]);
   const [paymentBanner, setPaymentBanner] = useState(null);
 
-  // Tải đơn của khách + các đơn đã đánh giá + phương thức thanh toán đang bật (T9)
+  // Tải đơn của khách + các đơn đã đánh giá + phương thức thanh toán đang bật (T9), tự cập nhật 20s/lần (T25)
   useEffect(() => {
-    api.get(`/api/orders/customer/${user.id}`)
+    const loadOrders = () => api.get(`/api/orders/customer/${user.id}`)
       .then(list => setOrders(list.sort((a, b) => b.id - a.id)))
-      .catch(e => setError(e.message));
+      .catch(e => setError(prev => prev || e.message));
+    loadOrders();
     api.get(`/api/reviews/customer/${user.id}`)
       .then(list => setReviewedIds(list.map(r => r.orderId)))
       .catch(() => {});
     api.get('/api/payment-methods')
       .then(list => setPayMethods(list.filter(m => m.isActive)))
       .catch(() => {});
+    const t = setInterval(() => api.get(`/api/orders/customer/${user.id}`)
+      .then(list => setOrders(list.sort((a, b) => b.id - a.id))).catch(() => {}), 20000);
+    return () => clearInterval(t);
   }, [user.id]);
 
   // T19: Xử lý kết quả cổng thanh toán quay về — luôn kiểm tra trạng thái thật từ API, không tin message trên URL
@@ -149,9 +153,9 @@ function OrderDetail({ order, payment, payMethods, canReview, onBack }) {
       order.returnDate && `Giao ${slotText(order.returnDate, order.returnSessionName)}`].filter(Boolean).join(' · ') },
     order.receiverStreet && { label: 'Địa chỉ', children: order.receiverStreet + (order.deliveryAreaName ? `, ${order.deliveryAreaName}` : '') },
     { label: 'Nhận đồ / trả đồ', children: `${dateTime(order.receivedDate) || 'Chưa nhận'} · ${dateTime(order.returnedDate) || 'Chưa trả'}` },
-    { label: 'Thanh toán', children: payment
+    order.status !== 'CANCELLED' && { label: 'Thanh toán', children: payment
       ? <Flex wrap gap={6} align="center">{payment.paymentMethodName}<StatusChip type="payment" status={payment.status} /></Flex>
-      : 'Chưa thanh toán. Trả một lần khi nhận lại đồ.' },
+      : 'Trả khi nhận đồ: tiền mặt, hoặc quét mã PayOS (tại quầy, của shipper, hoặc tự trả ở Đơn của tôi khi đồ đã xong).' },
     order.note && { label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> }
   ].filter(Boolean).map((x, i) => ({ key: i, ...x }));
 

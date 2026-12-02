@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Alert, App, Button, Checkbox, Flex, Form, Input, List, Modal, Select, Steps, Typography } from 'antd';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
@@ -53,7 +54,7 @@ const HEADLINE = {
   PROCESSING: ['Đồ của bạn đang được giặt', 'Tiệm sẽ báo khi đồ sẵn sàng giao lại.'],
   READY_FOR_PICKUP: ['Đồ đã giặt xong', 'Tiệm sẽ giao lại cho bạn hoặc bạn ghé quầy nhận.'],
   DELIVERING: ['Shipper đang giao đồ cho bạn', 'Shipper sẽ gọi trước khi tới.'],
-  SHIPPED: ['Đã giao đồ', 'Bạn chuyển khoản cho tiệm theo tổng tiền bên dưới để hoàn tất đơn.'],
+  SHIPPED: ['Đã giao đồ', 'Thanh toán bằng tiền mặt hoặc PayOS để hoàn tất đơn.'],
   COMPLETED: ['Đơn đã hoàn thành', 'Cảm ơn bạn đã dùng dịch vụ!'],
   FAILED: ['Giao không thành công', 'Đồ đã mang về tiệm, tiệm sẽ gọi hẹn ca giao lại. Giao hụt lần 2 thì bạn tới quầy nhận.'],
   CANCELLED: ['Đơn đã hủy', 'Đơn này không còn được xử lý.']
@@ -108,16 +109,19 @@ export function OrderLines({ order, paid }) {
 export function AddressModal({ customerId, areas, initial, withDefault, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
 
   const save = async (v) => {
+    setSaving(true);
     try {
       const body = { address: v.address.trim(), deliveryAreaId: v.deliveryAreaId, ...(withDefault && { isDefault: !!v.isDefault }) };
       onSaved(await api.post(`/api/customers/${customerId}/addresses`, body));
     } catch (e) { message.error(e.message); }
+    setSaving(false);
   };
 
   return (
-    <Modal open title="Thêm địa chỉ giao nhận" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title="Thêm địa chỉ giao nhận" okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" requiredMark={false} onFinish={save} initialValues={initial}>
         <Form.Item name="deliveryAreaId" label="Khu vực giao nhận" rules={[{ required: true, message: 'Chọn khu vực giao nhận' }]}>
           <Select placeholder="Chọn phường / khu vực" options={areas.map(a => ({ value: a.id, label: `${a.name} · ${vnd(a.feePerTurn)}/lượt` }))} />
