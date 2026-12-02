@@ -167,8 +167,10 @@ public class DeliveryAssignmentService {
         DeliveryAssignment a = shipperTask(id, staffId);
         requireStep(a, DeliveryStatus.DELIVERING);
         Order order = a.getOrder();
-        String reason = request != null && request.getReason() != null && !request.getReason().isBlank()
-                ? request.getReason().trim() : "Khách không liên lạc được";
+        if (request == null || request.getReason() == null || request.getReason().isBlank()) {
+            throw new IllegalArgumentException("Lý do không thành công không được để trống");
+        }
+        String reason = request.getReason().trim();
         String extra = request != null ? noteOf(request.getNote()) : "";
         java.util.Map<String, Object> info = data("reason", reason, null);
 
