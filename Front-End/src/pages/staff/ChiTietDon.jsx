@@ -7,7 +7,7 @@ import OrderTimeline from '../../components/common/OrderTimeline';
 import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong, qtyText } from '../../utils/format';
 import { parseGatewayReturn, withOnlineGateways } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
@@ -201,7 +201,7 @@ export default function ChiTietDon() {
               extra={editable ? <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Thêm dịch vụ</Button> : <Tag>Đã khóa sửa</Tag>}>
               <List dataSource={order.items} rowKey="detailId" renderItem={item => (
                 <List.Item actions={[
-                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{item.quantity} {unit(item.unit)}</b>,
+                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{qtyText(item.quantity, item.unit)}</b>,
                   <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>,
                   editable && (
                     <Popconfirm key="x" title={`Xóa "${item.serviceName}" khỏi đơn?`} description="Đã gọi xác nhận với khách." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
