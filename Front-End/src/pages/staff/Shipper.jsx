@@ -40,6 +40,7 @@ export default function Shipper() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [confirm, setConfirm] = useState(null);   // hộp xác nhận: { task, kind: pickup|deliver|fail }
+  const [busyIds, setBusyIds] = useState({});
 
   // Tải việc đang có và lịch sử của shipper đang đăng nhập (staffId = id tài khoản)
   function load() {
@@ -82,6 +83,8 @@ export default function Shipper() {
 
   // Gọi 1 thao tác trên lượt giao nhận rồi tải lại
   async function act(task, action, body) {
+    if (busyIds[task.id]) return;
+    setBusyIds((m) => ({ ...m, [task.id]: true }));
     try {
       const res = await api.put(`/api/delivery-assignments/${task.id}/${action}?staffId=${user.id}`, body);
       message.success(res.message || 'Đã cập nhật');
@@ -89,6 +92,8 @@ export default function Shipper() {
       if (action !== 'start') writeKept(user.id, readKept(user.id).filter((k) => k.id !== task.id)); // tự làm xong: không báo
     } catch (e) {
       message.error(e.message);
+    } finally {
+      setBusyIds((m) => { const n = { ...m }; delete n[task.id]; return n; });
     }
     load(); // lỗi thì lượt có thể đã đổi (đơn bị hủy, đã có người làm) -> vẫn tải lại cho đúng
   }
@@ -153,7 +158,7 @@ export default function Shipper() {
                   <Flex gap={8} className="kd-actions">
                     <Button size="large" href={`tel:${phone}`} aria-label="Gọi khách" icon={<Icon name="phone" size={18} />} />
                     {t.deliveryStatus === 'ASSIGNED' ? (
-                      <Button size="large" type="primary" onClick={() => act(t, 'start')}>Bắt đầu đi</Button>
+                      <Button size="large" type="primary" loading={!!busyIds[t.id]} disabled={!!busyIds[t.id]} onClick={() => act(t, 'start')}>Bắt đầu đi</Button>
                     ) : (
                       <>
                         <Button size="large" danger onClick={() => setConfirm({ task: t, kind: 'fail' })}>Không gặp</Button>
