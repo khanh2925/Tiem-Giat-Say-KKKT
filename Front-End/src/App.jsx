@@ -31,6 +31,7 @@ const TraCuuDon = lazy(() => import('./pages/customer/TraCuuDon'));
 const KhachHoTro = lazy(() => import('./pages/customer/KhachHoTro'));
 const KhachDanhGia = lazy(() => import('./pages/customer/KhachDanhGia'));
 const TaiKhoan = lazy(() => import('./pages/customer/TaiKhoan'));
+const KetQuaThanhToan = lazy(() => import('./pages/customer/KetQuaThanhToan'));
 const NotFound = lazy(() => import('./pages/error/NotFound'));
 
 // Trang vận hành ở quầy: chỉ nhân viên quầy (/employee). Quản lý không tạo đơn, xử lý đơn, kiểm đồ hay trả lời hỗ trợ (sơ đồ use case)
@@ -61,6 +62,7 @@ export default function App() {
     <Routes>
       <Route path="/dang-nhap" element={<DangNhap />} />
       <Route path="/khach/dang-nhap" element={<KhachDangNhap />} />
+      <Route path="/ket-qua-thanh-toan" element={<KetQuaThanhToan />} />
 
       {/* Khách hàng */}
       <Route element={<CustomerLayout />}>
