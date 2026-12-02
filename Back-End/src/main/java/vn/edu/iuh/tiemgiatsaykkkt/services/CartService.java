@@ -93,9 +93,13 @@ public class CartService {
         double total = 0;
         for (CartDetail detail : detailRepository.findByCartId(cart.getId())) {
             vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = detail.getService(); CartItemResponse item = new CartItemResponse();
+            boolean active = Boolean.TRUE.equals(service.getIsActive());
             item.setId(detail.getId()); item.setServiceId(service.getId()); item.setServiceName(service.getName()); item.setUnit(service.getUnit());
-            item.setUnitPrice(service.getPrice()); item.setQuantity(detail.getQuantity()); item.setSubtotal(detail.getQuantity() * service.getPrice());
-            total += item.getSubtotal(); response.getItems().add(item);
+            item.setUnitPrice(service.getPrice()); item.setQuantity(detail.getQuantity());
+            item.setSubtotal(Math.round(detail.getQuantity() * service.getPrice()));
+            item.setIsActive(active);
+            if (active) total += item.getSubtotal();
+            response.getItems().add(item);
         }
         response.setTotal(total); return response;
     }

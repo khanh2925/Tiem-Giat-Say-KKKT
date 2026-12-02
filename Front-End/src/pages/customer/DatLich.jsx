@@ -144,6 +144,7 @@ export default function DatLich() {
   const placeText = atHome ? (addr ? `${addr.address}${area ? ' · ' + area.name : ''}` : 'Chưa chọn địa chỉ') : 'Tại tiệm, 45 Lê Đức Thọ';
   const backOk = !delivery || (backSes && !tooSoon(back.day, backSes));
   const blockReason = items.length === 0 ? 'Giỏ dịch vụ đang trống'
+    : items.some(l => l.isActive === false) ? 'Có dịch vụ tạm ngưng, hãy bỏ ra để đặt'
     : atHome && !area ? 'Chưa có địa chỉ thuộc phường phục vụ'
     : sessions.length === 0 ? 'Hiện không còn buổi giao nhận nào'
     : !fromSes || passed(fromSes, from.day) ? 'Chưa chọn buổi gửi đồ hợp lệ'
@@ -285,7 +286,10 @@ export default function DatLich() {
             {/* Sửa số lượng ngay tại đây, không phải quay lại giỏ (giảm về 0 = bỏ món) */}
             {items.map(l => (
               <Flex key={l.id} align="center" gap={8} wrap>
-                <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
+                <Flex align="center" gap={6} wrap style={{ flex: '1 1 120px', minWidth: 0 }}>
+                  <Text>{l.serviceName}</Text>
+                  {l.isActive === false && <Tag color="warning">Tạm ngưng, bỏ ra để đặt</Tag>}
+                </Flex>
                 <Stepper typing="blur" min={0} step={stepOf(l.unit)} value={l.quantity} unit={unit(l.unit)} rawUnit={l.unit} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
               </Flex>
