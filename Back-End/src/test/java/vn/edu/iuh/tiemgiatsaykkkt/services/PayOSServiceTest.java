@@ -202,4 +202,64 @@ class PayOSServiceTest {
         verify(paymentRepository).save(any(Payment.class));
         verify(orderRepository, never()).save(order);
     }
+
+    @Test
+    void deliveryPayosRequiresFullAmountAndKeepsOrderDelivering() {
+        Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
+        CreatePaymentLinkResponse created = mockCheckout("https://pay.payos.vn/web/example");
+        when(created.getQrCode()).thenReturn("mock-vietqr");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(created);
+        var checkout = service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CREATE);
+        assertEquals("mock-vietqr", checkout.qrCode());
+        assertTrue(checkout.pending());
+        assertFalse(checkout.paid());
+        long code = order.getDeliveryPayosCode();
+
+        PaymentLink link = deliveryLink(code, PaymentLinkStatus.PENDING);
+        when(paymentRequests.get(code)).thenReturn(link);
+        assertFalse(service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CREATE).paid());
+        verify(paymentRequests, times(1)).create(any(CreatePaymentLinkRequest.class));
+        link.setStatus(PaymentLinkStatus.PAID);
+        link.setAmountPaid(29_000L);
+        assertThrows(IllegalStateException.class,
+                () -> service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CHECK));
+        verify(paymentRepository, never()).save(any());
+
+        link.setAmountPaid(30_000L);
+        when(paymentMethodRepository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
+        checkout = service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CHECK);
+        assertTrue(checkout.paid());
+        assertFalse(checkout.pending());
+        assertEquals(OrderStatus.DELIVERING, order.getStatus());
+        assertEquals(PaymentStatus.SUCCESS, order.getPayment().getStatus());
+        assertEquals("PayOS", order.getPayment().getPaymentMethod().getName());
+    }
+
+    @Test
+    void deliveryPayosReleasesCheckoutAfterVerifiedUnpaidCancellation() {
+        long code = 10_000_123L;
+        Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
+        order.setDeliveryPayosCode(code);
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/example");
+        PaymentLink pending = deliveryLink(code, PaymentLinkStatus.PENDING);
+        PaymentLink cancelled = deliveryLink(code, PaymentLinkStatus.CANCELLED);
+        when(paymentRequests.get(code)).thenReturn(pending);
+        when(paymentRequests.cancel(code)).thenReturn(cancelled);
+
+        var checkout = service.deliveryCheckout(order, null, PayOSService.DeliveryAction.CANCEL);
+
+        assertFalse(checkout.paid());
+        assertFalse(checkout.pending());
+        assertNull(order.getDeliveryPayosCode());
+        verify(paymentRepository, never()).save(any());
+    }
+
+    private PaymentLink deliveryLink(long code, PaymentLinkStatus status) {
+        PaymentLink link = new PaymentLink();
+        link.setId("payos-link");
+        link.setOrderCode(code);
+        link.setStatus(status);
+        link.setAmountPaid(0L);
+        return link;
+    }
 }

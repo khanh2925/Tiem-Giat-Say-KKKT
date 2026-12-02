@@ -101,7 +101,8 @@ class QuyTacGiuDoTest {
         a.setDeliveryStaff(ship);
         a.setAssignmentType("PICKUP");
         a.setDeliveryStatus(DeliveryStatus.DELIVERING);
-        when(deliveryAssignmentRepository.findById(9L)).thenReturn(Optional.of(a));
+        when(deliveryAssignmentRepository.findByIdForUpdate(9L)).thenReturn(Optional.of(a));
+        when(orderRepository.findByIdForUpdate(o.getId())).thenReturn(Optional.of(o));
         when(deliveryAssignmentRepository.save(any(DeliveryAssignment.class))).thenAnswer(i -> i.getArgument(0));
         return a;
     }
