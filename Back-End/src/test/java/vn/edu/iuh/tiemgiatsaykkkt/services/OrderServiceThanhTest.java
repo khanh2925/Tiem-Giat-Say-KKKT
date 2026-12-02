@@ -1,0 +1,128 @@
+package vn.edu.iuh.tiemgiatsaykkkt.services;
+
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderItemRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.OrderRequest;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.*;
+import vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService;
+import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
+import vn.edu.iuh.tiemgiatsaykkkt.tracking.UserEventService;
+
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class OrderServiceThanhTest {
+
+    @Mock private OrderRepository orderRepository;
+    @Mock private OrderDetailRepository orderDetailRepository;
+    @Mock private OrderImageRepository orderImageRepository;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private ServiceRepository serviceRepository;
+    @Mock private CustomerRepository customerRepository;
+    @Mock private EmployeeRepository employeeRepository;
+    @Mock private DeliveryAreaRepository deliveryAreaRepository;
+    @Mock private PromotionRepository promotionRepository;
+    @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
+    @Mock private DeliverySessionRepository deliverySessionRepository;
+    @Mock private UserEventService userEventService;
+    @Mock private OrderLogService orderLog;
+
+    @InjectMocks
+    private OrderService orderService;
+
+    private DeliverySession session(long id, int hour) {
+        DeliverySession s = new DeliverySession();
+        s.setId(id);
+        s.setName("S" + id);
+        s.setStartTime(LocalTime.of(hour, 0));
+        s.setEndTime(LocalTime.of(hour + 2, 0));
+        s.setIsActive(true);
+        return s;
+    }
+
+    @Test
+    void t6_rejectsBlankGuestNameAndInvalidReceiverPhone() {
+        Employee staff = new Employee();
+        staff.setId(3L);
+        when(employeeRepository.findById(3L)).thenReturn(Optional.of(staff));
+
+        OrderRequest blankName = new OrderRequest();
+        blankName.setReceivingStaffId(3L);
+        blankName.setCustomerName("   ");
+        blankName.setCustomerPhone("0901234567");
+        assertThrows(IllegalArgumentException.class, () -> orderService.createCounterOrder(blankName));
+
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("Nguyễn Văn An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+        when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
+
+        OrderRequest badReceiverPhone = new OrderRequest();
+        badReceiverPhone.setCustomerId(1L);
+        badReceiverPhone.setCustomerName("   ");
+        badReceiverPhone.setCustomerPhone("abc");
+        badReceiverPhone.setIsPickup(false);
+        badReceiverPhone.setIsDelivery(false);
+        badReceiverPhone.setPickupDate(LocalDate.now().plusDays(1));
+        badReceiverPhone.setPickupSessionId(1L);
+        badReceiverPhone.setReceiverName("An");
+        badReceiverPhone.setReceiverPhone("xyz");
+        assertThrows(IllegalArgumentException.class, () -> orderService.createOnlineOrder(badReceiverPhone));
+    }
+
+    @Test
+    void t6_accountOrderAlwaysUsesAccountNameAndPhone() {
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("Nguyễn Văn An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+        when(deliverySessionRepository.findAll()).thenReturn(List.of(session(1L, 8)));
+
+        vn.edu.iuh.tiemgiatsaykkkt.entities.Service svc = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        svc.setId(1L);
+        svc.setName("Giặt sấy");
+        svc.setPrice(15000.0);
+        svc.setUnit("KG");
+        svc.setIsActive(true);
+        when(serviceRepository.findById(1L)).thenReturn(Optional.of(svc));
+        when(orderRepository.save(any(Order.class))).thenAnswer(inv -> {
+            Order o = inv.getArgument(0);
+            if (o.getId() == null) o.setId(99L);
+            return o;
+        });
+        when(orderDetailRepository.save(any(OrderDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        OrderRequest req = new OrderRequest();
+        req.setCustomerId(1L);
+        req.setCustomerName("Fake Name");
+        req.setCustomerPhone("abc");
+        req.setIsPickup(false);
+        req.setIsDelivery(false);
+        req.setPickupDate(LocalDate.now().plusDays(1));
+        req.setPickupSessionId(1L);
+        OrderItemRequest item = new OrderItemRequest();
+        item.setServiceId(1L);
+        item.setQuantity(2.0);
+        req.setItems(List.of(item));
+
+        var res = orderService.createOnlineOrder(req);
+        assertEquals("Nguyễn Văn An", res.getCustomerName());
+        assertEquals("0901000001", res.getCustomerPhone());
+    }
+}
