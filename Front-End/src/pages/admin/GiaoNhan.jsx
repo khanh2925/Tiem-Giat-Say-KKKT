@@ -537,6 +537,10 @@ function SlotModal({ slot, onClose, onSaved }) {
 
   const save = async ({ start, end }) => {
     if (saving) return;
+    if (start && end && !start.isBefore(end)) {
+      message.error('Giờ bắt đầu phải trước giờ kết thúc buổi');
+      return;
+    }
     setSaving(true);
     try {
       await api.put('/api/delivery-sessions/' + slot.id, {
@@ -551,8 +555,8 @@ function SlotModal({ slot, onClose, onSaved }) {
     <Modal open title={'Sửa buổi ' + slot.name} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} initialValues={{ start: toTime(slot.startTime), end: toTime(slot.endTime) }}>
         <Flex gap={12}>
-          <Form.Item name="start" label="Giờ bắt đầu" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
-          <Form.Item name="end" label="Giờ kết thúc" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="start" label="Giờ bắt đầu" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" allowClear={false} style={{ width: '100%' }} /></Form.Item>
+          <Form.Item name="end" label="Giờ kết thúc" style={{ flex: 1, marginBottom: 0 }}><TimePicker format="HH:mm" allowClear={false} style={{ width: '100%' }} /></Form.Item>
         </Flex>
       </Form>
     </Modal>
