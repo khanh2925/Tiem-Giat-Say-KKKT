@@ -173,6 +173,7 @@ Phân quyền: chưa đăng nhập gọi API riêng tư trả 401, sai vai trò 
 |---|---|
 | `documents/requirements/NghiepVu_ChucNang.md` | Nghiệp vụ, use case, quy tắc R1–R17 |
 | `documents/reports/BaoCao_Nhom15_KKKT.pdf` | Báo cáo đồ án |
+| `documents/reports/NhatKyAI_Nhom15_KKKT.docx` | Nhật ký sử dụng AI và báo cáo tự đánh giá |
 | `documents/ai/HuongDan_SpringAI.md` | Khung chat AI: cấu hình, cách hoạt động |
 | `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện |
 
