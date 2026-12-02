@@ -185,7 +185,11 @@ public class DeliveryAssignmentService {
                 // R11: hụt lần 2 -> thôi giao tận nhà, đồ để ở tiệm, khách tự tới quầy lấy
                 order.setStatus(OrderStatus.READY_FOR_PICKUP);
                 order.setReceiverStreet(null);
-                order.setIsDelivery(false);
+                if (order.isPaidInFull(paymentRepository.findByOrderId(order.getId()))) {
+                    order.setIsDelivery(false);
+                } else {
+                    order.dropLeg(false);
+                }
                 orderLog.log(order.getId(), "FAIL", "Giao hụt lần 2: " + reason + extra + ". Thôi giao tận nhà, khách tự tới quầy lấy", with(info, "attempt", 2));
             } else {
                 // Hụt lần 1: mang đồ về tiệm, giữ địa chỉ để hẹn giao lại
