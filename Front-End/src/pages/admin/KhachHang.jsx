@@ -102,7 +102,7 @@ export default function KhachHang() {
 // Chi tiết 1 khách: nút thao tác, số đơn, đã chi, đơn gần đây, địa chỉ
 function CustomerDetail({ customer, detail, onEdit, onLock }) {
   const orders = detail?.orders || [];
-  const spent = orders.filter(o => o.status !== 'CANCELLED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
+  const spent = orders.filter(o => o.status === 'COMPLETED').reduce((sum, o) => sum + (o.totalPrice || 0), 0);
   const label = (text) => <Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{text}</Typography.Text>;
 
   return (
