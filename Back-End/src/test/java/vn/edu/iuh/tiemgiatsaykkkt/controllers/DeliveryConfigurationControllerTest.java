@@ -120,4 +120,36 @@ class DeliveryConfigurationControllerTest {
                 .andExpect(jsonPath("$.endTime").value("11:30:00"))
                 .andExpect(jsonPath("$.isActive").value(true));
     }
+
+    @Test
+    void updatingSessionRejectsEqualTimesAndOverlap() throws Exception {
+        DeliverySession morning = new DeliverySession();
+        morning.setId(1L);
+        morning.setName("Sáng");
+        morning.setStartTime(LocalTime.of(8, 0));
+        morning.setEndTime(LocalTime.of(11, 0));
+        morning.setIsActive(true);
+
+        DeliverySession afternoon = new DeliverySession();
+        afternoon.setId(2L);
+        afternoon.setName("Chiều");
+        afternoon.setStartTime(LocalTime.of(14, 0));
+        afternoon.setEndTime(LocalTime.of(17, 0));
+        afternoon.setIsActive(true);
+
+        when(sessions.findById(2L)).thenReturn(Optional.of(afternoon));
+        when(sessions.findAll()).thenReturn(List.of(morning, afternoon));
+
+        mvc.perform(put("/api/delivery-sessions/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startTime":"14:00:00","endTime":"14:00:00"}
+                                """))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(put("/api/delivery-sessions/2").contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"startTime":"10:30:00","endTime":"14:00:00"}
+                                """))
+                .andExpect(status().isBadRequest());
+    }
 }
