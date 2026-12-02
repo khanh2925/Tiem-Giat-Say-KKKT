@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewServiceStatsResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
@@ -242,6 +243,85 @@ class ReviewServiceTest {
         assertNull(result.get(0).getCustomerPhone());
         assertNull(result.get(0).getCustomerId());
         assertEquals("K**** VIP", result.get(0).getCustomerName());
+    }
+
+    @Test
+    void getServiceStats_tachTop5TotNhatVaCanCaiThienTheoNguongVaBoQuaTrungLapTrongDon() {
+        var s1 = laundryService(1L, "Giặt hấp vest");       // 5.0 (2 lượt, 0 thấp) -> Best #1
+        var s2 = laundryService(2L, "Giặt sấy thường");     // 4.5 (2 lượt) -> Best #2
+        var s3 = laundryService(3L, "Ủi áo sơ mi");         // 4.0 (2 lượt) -> Best #3
+        var s4 = laundryService(4L, "Giặt gấu bông");       // 3.75? -> 3.5 (1 lượt 5s, 1 lượt 2s -> avg 3.5, low=1) -> NeedImprovement
+        var s5 = laundryService(5L, "Tẩy vết bẩn");         // 2.0 (2 lượt, 2 thấp) -> NeedImprovement #1
+        var s6 = laundryService(6L, "Giặt giày");           // 3.5 (2 lượt 3s+4s -> avg 3.5, low=0) -> không vào Best (<4.0) và không vào NeedImprovement (>=3.5 & low=0)
+
+        Review r1 = reviewWithServices(1L, 5, false, s1, s1, s2); // s1 xuất hiện 2 lần trong 1 đơn chỉ tính 1 lượt
+        Review r2 = reviewWithServices(2L, 5, false, s1);
+        Review r3 = reviewWithServices(3L, 4, false, s2, s3);
+        Review r4 = reviewWithServices(4L, 4, false, s3);
+        Review r5 = reviewWithServices(5L, 2, false, s4, s5);
+        Review r6 = reviewWithServices(6L, 5, false, s4);
+        Review r7 = reviewWithServices(7L, 2, false, s5);
+        Review r8 = reviewWithServices(8L, 3, false, s6);
+        Review r9 = reviewWithServices(9L, 4, false, s6);
+        Review rHidden = reviewWithServices(10L, 1, true, s1); // bị ẩn -> không tính
+
+        when(reviewRepository.findVisibleWithServices())
+                .thenReturn(List.of(r1, r2, r3, r4, r5, r6, r7, r8, r9, rHidden));
+
+        ReviewServiceStatsResponse stats = reviewService.getServiceStats();
+
+        assertEquals(3, stats.getBestServices().size());
+        assertEquals("Giặt hấp vest", stats.getBestServices().get(0).getServiceName());
+        assertEquals(5.0, stats.getBestServices().get(0).getAvgRating());
+        assertEquals(2L, stats.getBestServices().get(0).getTotalReviews());
+        assertEquals("Giặt sấy thường", stats.getBestServices().get(1).getServiceName());
+        assertEquals("Ủi áo sơ mi", stats.getBestServices().get(2).getServiceName());
+
+        assertEquals(2, stats.getNeedImprovementServices().size());
+        assertEquals("Tẩy vết bẩn", stats.getNeedImprovementServices().get(0).getServiceName());
+        assertEquals(2.0, stats.getNeedImprovementServices().get(0).getAvgRating());
+        assertEquals(2L, stats.getNeedImprovementServices().get(0).getLowReviews());
+        assertEquals("Giặt gấu bông", stats.getNeedImprovementServices().get(1).getServiceName());
+        assertEquals(3.5, stats.getNeedImprovementServices().get(1).getAvgRating());
+        assertEquals(1L, stats.getNeedImprovementServices().get(1).getLowReviews());
+    }
+
+    @Test
+    void getServiceStats_khongCoDichVuDuoiNguongThiDeTrongCanCaiThien() {
+        var s1 = laundryService(1L, "Giặt sấy thường");
+        Review r1 = reviewWithServices(1L, 5, false, s1);
+        Review r2 = reviewWithServices(2L, 4, false, s1);
+
+        when(reviewRepository.findVisibleWithServices()).thenReturn(List.of(r1, r2));
+
+        ReviewServiceStatsResponse stats = reviewService.getServiceStats();
+
+        assertEquals(1, stats.getBestServices().size());
+        assertTrue(stats.getNeedImprovementServices().isEmpty());
+    }
+
+    private vn.edu.iuh.tiemgiatsaykkkt.entities.Service laundryService(Long id, String name) {
+        var s = new vn.edu.iuh.tiemgiatsaykkkt.entities.Service();
+        s.setId(id);
+        s.setName(name);
+        return s;
+    }
+
+    private Review reviewWithServices(Long id, int rating, boolean hidden,
+                                      vn.edu.iuh.tiemgiatsaykkkt.entities.Service... services) {
+        Review review = buildReview(id, rating, "Nhận xét " + id, hidden);
+        Order order = new Order();
+        order.setId(id + 100);
+        List<OrderDetail> details = new java.util.ArrayList<>();
+        for (var s : services) {
+            OrderDetail d = new OrderDetail();
+            d.setOrder(order);
+            d.setService(s);
+            details.add(d);
+        }
+        order.setOrderDetails(details);
+        review.setOrder(order);
+        return review;
     }
 
     private Review buildReview(Long id, int rating, String comment, Boolean hidden) {

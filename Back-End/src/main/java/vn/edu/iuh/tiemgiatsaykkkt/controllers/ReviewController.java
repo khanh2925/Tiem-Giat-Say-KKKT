@@ -7,6 +7,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewServiceStatsResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.services.ReviewService;
 import java.util.Optional;
 import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
@@ -25,6 +26,12 @@ public class ReviewController {
     @GetMapping
     public List<ReviewResponse> getAll() {
         return service.findAll();
+    }
+
+    // GET /api/reviews/service-stats : top 5 dịch vụ tốt nhất và cần cải thiện (cho Admin)
+    @GetMapping("/service-stats")
+    public ReviewServiceStatsResponse getServiceStats() {
+        return service.getServiceStats();
     }
 
     // GET /api/reviews/customer/5 : đánh giá của 1 khách

@@ -5,6 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.request.ReviewRequest;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ReviewServiceStatsResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.ServiceReviewStatResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Order;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderDetail;
@@ -16,8 +18,12 @@ import vn.edu.iuh.tiemgiatsaykkkt.repositories.ReviewRepository;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 // Đánh giá đơn hàng: khách chỉ đánh giá đơn đã hoàn thành của chính mình, mỗi đơn 1 lần
@@ -32,6 +38,93 @@ public class ReviewService {
     @Transactional(readOnly = true)
     public List<ReviewResponse> findAll() {
         return toResponseList(reviewRepository.findAllByOrderByCreatedAtDesc());
+    }
+
+    /**
+     * Thống kê Top 5 dịch vụ tốt nhất (avg >= 4.0) và Top 5 dịch vụ cần cải thiện
+     * (avg < 3.5 hoặc avg < 4.0 nhưng có đánh giá 1-2 sao) từ các đánh giá đang hiển thị.
+     */
+    @Transactional(readOnly = true)
+    public ReviewServiceStatsResponse getServiceStats() {
+        Map<Long, ServiceStatAccumulator> accByService = new LinkedHashMap<>();
+        for (Review review : reviewRepository.findVisibleWithServices()) {
+            if (Boolean.TRUE.equals(review.getHidden()) || review.getOrder() == null
+                    || review.getOrder().getOrderDetails() == null) {
+                continue;
+            }
+            Set<Long> seenInOrder = new HashSet<>();
+            for (OrderDetail detail : review.getOrder().getOrderDetails()) {
+                if (detail.getService() == null || detail.getService().getId() == null) continue;
+                Long serviceId = detail.getService().getId();
+                if (!seenInOrder.add(serviceId)) continue;
+                accByService
+                        .computeIfAbsent(serviceId, id -> new ServiceStatAccumulator(id, detail.getService().getName()))
+                        .add(review.getRating());
+            }
+        }
+
+        List<ServiceStatAccumulator> all = new ArrayList<>(accByService.values());
+
+        List<ServiceReviewStatResponse> best = all.stream()
+                .filter(s -> s.rawAvg() >= 4.0)
+                .sorted(Comparator.comparingDouble(ServiceStatAccumulator::rawAvg).reversed()
+                        .thenComparing(Comparator.comparingLong(ServiceStatAccumulator::getTotalReviews).reversed())
+                        .thenComparing(ServiceStatAccumulator::getServiceName, String.CASE_INSENSITIVE_ORDER))
+                .limit(5)
+                .map(ServiceStatAccumulator::toResponse)
+                .toList();
+
+        List<ServiceReviewStatResponse> needImprovement = all.stream()
+                .filter(s -> s.rawAvg() < 3.5 || (s.rawAvg() < 4.0 && s.getLowReviews() > 0))
+                .sorted(Comparator.comparingDouble(ServiceStatAccumulator::rawAvg)
+                        .thenComparing(Comparator.comparingLong(ServiceStatAccumulator::getLowReviews).reversed())
+                        .thenComparing(Comparator.comparingLong(ServiceStatAccumulator::getTotalReviews).reversed())
+                        .thenComparing(ServiceStatAccumulator::getServiceName, String.CASE_INSENSITIVE_ORDER))
+                .limit(5)
+                .map(ServiceStatAccumulator::toResponse)
+                .toList();
+
+        return new ReviewServiceStatsResponse(best, needImprovement);
+    }
+
+    private static final class ServiceStatAccumulator {
+        private final Long serviceId;
+        private final String serviceName;
+        private long sumRating;
+        private long totalReviews;
+        private long lowReviews;
+
+        private ServiceStatAccumulator(Long serviceId, String serviceName) {
+            this.serviceId = serviceId;
+            this.serviceName = serviceName;
+        }
+
+        private void add(int rating) {
+            sumRating += rating;
+            totalReviews++;
+            if (rating <= 2) lowReviews++;
+        }
+
+        private double rawAvg() {
+            return totalReviews == 0 ? 0.0 : (double) sumRating / totalReviews;
+        }
+
+        private long getTotalReviews() {
+            return totalReviews;
+        }
+
+        private long getLowReviews() {
+            return lowReviews;
+        }
+
+        private String getServiceName() {
+            return serviceName != null ? serviceName : "";
+        }
+
+        private ServiceReviewStatResponse toResponse() {
+            double rounded = Math.round(rawAvg() * 100.0) / 100.0;
+            return new ServiceReviewStatResponse(serviceId, serviceName, rounded, totalReviews, lowReviews);
+        }
     }
 
     @Transactional(readOnly = true)

@@ -1,48 +1,97 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Badge, Button, Card, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Statistic, Tag, Typography, theme } from 'antd';
+import { App, Avatar, Badge, Button, Card, Col, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Row, Select, Statistic, Tag, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
-import { PageHeader, SearchBox, ErrorBox, FULL_H } from '../../components/common/ui';
+import { PageHeader, SearchBox, ErrorBox } from '../../components/common/ui';
 import { orderCode, date } from '../../utils/format';
 
-const FULL = FULL_H;
-
-// Đánh giá của khách: điểm trung bình + lọc theo số sao bên trái, danh sách bên phải; ẩn đánh giá vi phạm (UC18, không cho xóa để giữ lịch sử)
+// Đánh giá của khách: top 5 dịch vụ tốt nhất / cần cải thiện ở trên; điểm TB + lọc sao bên trái, danh sách bên phải; ẩn đánh giá vi phạm (UC18)
 export default function DanhGia() {
   const { message } = App.useApp();
   const { token } = theme.useToken();
   const [reviews, setReviews] = useState([]);
+  const [stats, setStats] = useState({ bestServices: [], needImprovementServices: [] });
   const [keyword, setKeyword] = useState('');
+  const [serviceName, setServiceName] = useState(null);
   const [star, setStar] = useState(0);       // 0 = mọi số sao
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const load = () => api.get('/api/reviews').then(setReviews).catch(e => { setError(e.message); return false; }).finally(() => setLoading(false));
+  const loadStats = () => api.get('/api/reviews/service-stats').then(setStats).catch(() => {});
+  const load = () => Promise.all([
+    api.get('/api/reviews').then(setReviews),
+    api.get('/api/reviews/service-stats').then(setStats)
+  ]).catch(e => { setError(e.message); return false; }).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
-  // Ẩn đánh giá vi phạm (khách khác không thấy nữa), bấm lần nữa thì hiện lại
+  // Ẩn đánh giá vi phạm (khách khác không thấy nữa), bấm lần nữa thì hiện lại và cập nhật lại thống kê
   const toggleHidden = (r) => api.put(`/api/reviews/${r.id}/toggle-hidden`)
-    .then(updated => { setReviews(reviews.map(x => (x.id === r.id ? updated : x))); message.success(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá'); })
+    .then(updated => {
+      setReviews(reviews.map(x => (x.id === r.id ? updated : x)));
+      message.success(updated.hidden ? 'Đã ẩn đánh giá' : 'Đã hiện lại đánh giá');
+      loadStats();
+    })
     .catch(e => message.error(e.message));
 
-  // Thống kê chỉ tính đánh giá đang hiện (đúng như khách thấy)
-  const visible = reviews.filter(r => !r.hidden);
+  const toggleServiceFilter = (name) => setServiceName(prev => (prev === name ? null : name));
+
+  // Danh sách dịch vụ xuất hiện trong các đánh giá để lọc
+  const serviceOptions = [...new Set(reviews.flatMap(r => (r.serviceSummary ? r.serviceSummary.split(', ') : [])))]
+    .sort((a, b) => a.localeCompare(b, 'vi'))
+    .map(name => ({ value: name, label: name }));
+
+  // Phạm vi đánh giá theo dịch vụ đang chọn (không chọn = toàn bộ)
+  const scopedReviews = serviceName
+    ? reviews.filter(r => r.serviceSummary?.split(', ').includes(serviceName))
+    : reviews;
+
+  // Thống kê chỉ tính đánh giá đang hiện trong phạm vi dịch vụ đang chọn
+  const visible = scopedReviews.filter(r => !r.hidden);
   const avg = visible.length ? visible.reduce((s, r) => s + r.rating, 0) / visible.length : 0;
   const countOf = (n) => visible.filter(r => r.rating === n).length;
   const maxCount = Math.max(1, ...[1, 2, 3, 4, 5].map(countOf));
 
-  // Lọc theo số sao và từ khóa (tên khách, mã đơn, nội dung)
+  // Lọc tiếp theo số sao và từ khóa (tên khách, mã đơn, nội dung, dịch vụ)
   const kw = keyword.trim().toLowerCase();
-  const shown = reviews.filter(r => (!star || r.rating === star) &&
-    (!kw || [r.customerName, orderCode(r.orderId), r.comment].some(t => t?.toLowerCase().includes(kw))));
+  const shown = scopedReviews.filter(r => (!star || r.rating === star) &&
+    (!kw || [r.customerName, orderCode(r.orderId), r.comment, r.serviceSummary].some(t => t?.toLowerCase().includes(kw))));
 
   return (
     <div className="page">
       <PageHeader title="Đánh giá" onRefresh={load}>
-        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, nội dung" />
+        <Select allowClear showSearch placeholder="Tất cả dịch vụ" value={serviceName} onChange={v => setServiceName(v ?? null)}
+          options={serviceOptions} style={{ width: 220 }} />
+        {serviceName && <Button onClick={() => setServiceName(null)}>Bỏ lọc dịch vụ</Button>}
+        <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, dịch vụ, nội dung" />
       </PageHeader>
 
-      <Flex gap={20} style={{ height: FULL }}>
+      {/* 2 bảng xếp hạng song song: Top 5 tốt nhất & Top 5 cần cải thiện */}
+      <Row gutter={[16, 16]}>
+        <Col xs={24} lg={12}>
+          <ServiceRankCard
+            title="Top 5 dịch vụ đánh giá tốt nhất"
+            subtitle="Từ 4.0 sao trở lên"
+            items={stats.bestServices || []}
+            selectedService={serviceName}
+            onSelect={toggleServiceFilter}
+            emptyText="Chưa có dịch vụ nào đạt từ 4.0 sao trở lên."
+            variant="best"
+          />
+        </Col>
+        <Col xs={24} lg={12}>
+          <ServiceRankCard
+            title="Top 5 dịch vụ cần cải thiện"
+            subtitle="Dưới 3.5 sao hoặc có đánh giá 1–2 sao"
+            items={stats.needImprovementServices || []}
+            selectedService={serviceName}
+            onSelect={toggleServiceFilter}
+            emptyText="Tuyệt vời! Hiện chưa có dịch vụ nào dưới ngưỡng chất lượng."
+            variant="improve"
+          />
+        </Col>
+      </Row>
+
+      <Flex gap={20} style={{ minHeight: 460 }}>
         {/* Điểm trung bình + phân bố sao (bấm 1 dòng để lọc, bấm lại để bỏ lọc) */}
         <Card title="Điểm trung bình" size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
           styles={{ body: { flex: 1, overflowY: 'auto' } }}>
@@ -89,5 +138,79 @@ export default function DanhGia() {
         </Card>
       </Flex>
     </div>
+  );
+}
+
+function ServiceRankCard({ title, subtitle, items, selectedService, onSelect, emptyText, variant }) {
+  const isImprove = variant === 'improve';
+  const accentColor = isImprove ? '#CF1322' : '#389E0D';
+  const activeBg = isImprove ? '#FFF2F0' : '#F6FFED';
+  const activeBorder = isImprove ? '#FFCCC7' : '#B7EB8F';
+
+  return (
+    <Card
+      size="small"
+      title={(
+        <Flex justify="space-between" align="center" wrap gap={8}>
+          <Typography.Text strong style={{ color: accentColor }}>{title}</Typography.Text>
+          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{subtitle}</Typography.Text>
+        </Flex>
+      )}
+      style={{ height: '100%' }}
+    >
+      {items.length === 0 ? (
+        <Typography.Text type={isImprove ? 'success' : 'secondary'} style={{ display: 'block', padding: '8px 0' }}>
+          {emptyText}
+        </Typography.Text>
+      ) : (
+        <Flex vertical gap={8}>
+          {items.map((item, idx) => {
+            const active = selectedService === item.serviceName;
+            return (
+              <Flex
+                key={item.serviceId ?? item.serviceName}
+                align="center"
+                justify="space-between"
+                gap={10}
+                onClick={() => onSelect(item.serviceName)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(item.serviceName); } }}
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  background: active ? activeBg : '#FAFAFA',
+                  border: `1px solid ${active ? activeBorder : '#F0F0F0'}`,
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <Flex align="center" gap={10} style={{ minWidth: 0, flex: 1 }}>
+                  <Badge count={idx + 1} color={isImprove ? '#FF4D4F' : '#52C41A'} />
+                  <Typography.Text strong ellipsis style={{ flex: 1 }}>
+                    {item.serviceName}
+                  </Typography.Text>
+                  {active && <Tag color={isImprove ? 'error' : 'success'} style={{ margin: 0 }}>Đang lọc</Tag>}
+                </Flex>
+
+                <Flex align="center" gap={8} wrap={false}>
+                  {isImprove && item.lowReviews > 0 && (
+                    <Tag color="error" style={{ margin: 0, fontWeight: 600 }}>
+                      {item.lowReviews} lượt 1–2★
+                    </Tag>
+                  )}
+                  <Typography.Text strong style={{ color: accentColor }}>
+                    {Number(item.avgRating).toFixed(1)}/5 ★
+                  </Typography.Text>
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    ({item.totalReviews} lượt)
+                  </Typography.Text>
+                </Flex>
+              </Flex>
+            );
+          })}
+        </Flex>
+      )}
+    </Card>
   );
 }
