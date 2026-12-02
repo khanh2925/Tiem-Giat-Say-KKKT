@@ -7,7 +7,7 @@ import StatusChip from '../../components/common/StatusChip';
 import { PageHeader, Tabs, SearchBox, Empty, ErrorBox, FULL_H } from '../../components/common/ui';
 import { useAuth, useBase } from '../../context/AuthContext';
 import { SUPPORT_STATUS } from '../../constants/status';
-import { orderCode, dateTime, reqCode } from '../../utils/format';
+import { orderCode, dateTime, reqCode, parseSupportChat } from '../../utils/format';
 
 const STATUS_TABS = [{ key: '', label: 'Tất cả' }, ...Object.entries(SUPPORT_STATUS).map(([key, s]) => ({ key, label: s.label }))];
 // Mã yêu cầu + mã đơn (nếu có)
@@ -102,32 +102,27 @@ export default function HoTro() {
               {selected.orderId && <Button size="small" onClick={() => navigate(base + '/don-hang/' + selected.orderId)}>Mở đơn</Button>}
             </Flex>
 
-            {/* Tin nhắn của khách và phản hồi của tiệm */}
+            {/* Tin nhắn của khách và phản hồi của tiệm theo thứ tự thời gian */}
             <Flex vertical gap={10} style={{ flex: 1, minHeight: 0, overflowY: 'auto' }}>
-              <div style={bubble(false)}>
-                <div style={{ fontSize: 12 }}><b>{selected.customerName}</b> <Typography.Text type="secondary" style={{ fontSize: 12 }}>{dateTime(selected.createdAt)}</Typography.Text></div>
-                {selected.content}
-              </div>
-              {selected.response && (
-                <div style={bubble(true)}>
-                  <div style={{ fontSize: 12, opacity: 0.85 }}><b>{selected.handledByName || 'Tiệm'}</b> {selected.resolvedAt && dateTime(selected.resolvedAt)}</div>
-                  {selected.response}
-                </div>
-              )}
-              {/* Khách nhắn thêm sau khi gửi (mỗi dòng có giờ) */}
-              {selected.customerReply && (
-                <div style={{ ...bubble(false), whiteSpace: 'pre-line' }}>
-                  <div style={{ fontSize: 12 }}><b>{selected.customerName} nhắn thêm</b></div>
-                  {selected.customerReply}
-                </div>
-              )}
+              {parseSupportChat(selected).map(m => {
+                const us = m.from === 'STAFF';
+                return (
+                  <div key={m.key} style={bubble(us)}>
+                    <div style={{ fontSize: 12, opacity: us ? 0.85 : 0.7, marginBottom: 2 }}>
+                      <b>{us ? (selected.handledByName || 'Tiệm') : selected.customerName}</b>
+                      {m.time ? ' · ' + m.time : ''}
+                    </div>
+                    {m.text}
+                  </div>
+                );
+              })}
             </Flex>
 
             {/* Ô trả lời: chỉ hiện khi yêu cầu chưa xử lý xong */}
             {isOpen ? (
               <Flex vertical gap={10} style={{ flex: 'none' }}>
                 <Input.TextArea rows={3} maxLength={255} showCount value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
-                  placeholder={selected.response ? 'Viết thêm phản hồi (sẽ thay phản hồi cũ)' : 'Nhập nội dung trả lời khách'} />
+                  placeholder="Nhập nội dung trả lời khách" />
                 <Flex align="center" gap={10} wrap>
                   <Button type="primary" icon={<Icon name="send" size={16} />} disabled={!draft.trim()} onClick={() => respond('PROCESSING')}>Gửi phản hồi</Button>
                   <Button icon={<Icon name="check" size={16} />} disabled={!canResolve} onClick={() => respond('RESOLVED')}>Đánh dấu đã xử lý</Button>
