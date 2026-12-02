@@ -64,8 +64,10 @@ public class ServiceCatalogService {
         if (request.getName() == null || request.getName().trim().isEmpty()) {
             throw new IllegalArgumentException("Tên dịch vụ không được để trống");
         }
-        if (request.getPrice() == null || request.getPrice() <= 0) {
-            throw new IllegalArgumentException("Giá dịch vụ phải lớn hơn 0");
+        Double price = request.getPrice();
+        if (price == null || !Double.isFinite(price) || price < 1000 || price > 10_000_000
+                || Math.abs(price - Math.round(price)) > 1e-9) {
+            throw new IllegalArgumentException("Giá dịch vụ phải là số nguyên từ 1.000 đến 10.000.000 đ");
         }
         if (request.getCategoryId() == null) {
             throw new IllegalArgumentException("Vui lòng chọn loại dịch vụ");

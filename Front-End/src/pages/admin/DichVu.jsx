@@ -108,8 +108,8 @@ function ServiceModal({ service, categories, onClose, onSaved }) {
           <Form.Item name="categoryId" label="Danh mục" rules={[{ required: true, message: 'Chọn danh mục' }]} style={{ flex: 1 }}>
             <Select options={categories.map(c => ({ value: c.id, label: c.name }))} />
           </Form.Item>
-          <Form.Item name="price" label="Giá" rules={[{ required: true, type: 'number', min: 1, message: 'Giá phải lớn hơn 0' }]} style={{ flex: 1 }}>
-            <MoneyInput />
+          <Form.Item name="price" label="Giá" rules={[{ required: true, type: 'number', min: 1000, max: 10000000, message: 'Giá từ 1.000 đến 10.000.000 đ' }]} style={{ flex: 1 }}>
+            <MoneyInput min={1000} max={10000000} precision={0} />
           </Form.Item>
         </Flex>
         <Form.Item name="unit" label="Đơn vị">
