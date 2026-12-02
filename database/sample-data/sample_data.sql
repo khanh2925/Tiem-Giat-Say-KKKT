@@ -76,7 +76,9 @@ INSERT INTO `user` (id, email, password, phone_number, name, date_of_birth, acti
 (22, 'xuan.cao@gmail.com', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000015', 'Cao Thanh Xuân', '1995-09-25', 1),
 (23, 'yen.ta@gmail.com', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000016', 'Tạ Minh Yến', '2000-02-02', 1),
 (24, 'dat.lam@gmail.com', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000017', 'Lâm Hữu Đạt', '1998-10-10', 1),
-(25, 'han.chau@gmail.com', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000018', 'Châu Ngọc Hân', '2002-12-21', 0);
+(25, 'han.chau@gmail.com', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0901000018', 'Châu Ngọc Hân', '2002-12-21', 0),
+(26, 'quay3@kkkt.vn', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000008', 'Ngô Thị Hương', '2002-08-11', 1),
+(27, 'ship4@kkkt.vn', '$2a$10$z.4n5IrNmIIpSpJM4/PBdefjBDV51azb2x/VP7FV/e1icCsvTF6ze', '0902000009', 'Lý Văn Phát', '1999-03-16', 1);
 
 INSERT INTO customer (id) VALUES
 (1), (2), (6), (11), (12), (13), (14), (15), (16), (17), (18), (19), (20), (21), (22), (23), (24), (25);
@@ -86,9 +88,11 @@ INSERT INTO employee (id, join_date, address, work_status, shift, role_id) VALUE
 (4, '2026-02-01', 'Bình Thạnh, TP.HCM', 'ACTIVE', 'FULL_TIME', 3),
 (5, '2025-01-01', 'Quận 1, TP.HCM', 'ACTIVE', 'FULL_TIME', 1),
 (7, '2026-03-01', 'Gò Vấp, TP.HCM', 'ACTIVE', 'AFTERNOON', 2),
-(8, '2026-05-10', 'Gò Vấp, TP.HCM', 'ACTIVE', 'FULL_TIME', 3),
+(8, '2026-05-10', 'Gò Vấp, TP.HCM', 'ACTIVE', 'MORNING', 3),
 (9, DATE_ADD(@d0, INTERVAL -17 DAY), 'Phú Nhuận, TP.HCM', 'PROBATION', 'AFTERNOON', 3),
-(10, '2026-01-15', 'Gò Vấp, TP.HCM', 'INACTIVE', 'FULL_TIME', 3);
+(10, '2026-01-15', 'Gò Vấp, TP.HCM', 'INACTIVE', 'FULL_TIME', 3),
+(26, '2026-06-01', 'Tân Bình, TP.HCM', 'ACTIVE', 'EVENING', 2),
+(27, '2026-06-15', 'Gò Vấp, TP.HCM', 'ACTIVE', 'EVENING', 3);
 
 -- =========================================================
 -- 2. DỊCH VỤ, GIAO NHẬN, THANH TOÁN, KHUYẾN MÃI
@@ -937,7 +941,7 @@ INSERT INTO support_request (id, title, content, response, customer_reply, statu
 
 -- Đồng bộ AUTO_INCREMENT để dữ liệu tạo mới bằng API bắt đầu sau dữ liệu mẫu.
 ALTER TABLE role AUTO_INCREMENT = 4;
-ALTER TABLE `user` AUTO_INCREMENT = 26;
+ALTER TABLE `user` AUTO_INCREMENT = 28;
 ALTER TABLE service_category AUTO_INCREMENT = 108;
 ALTER TABLE service AUTO_INCREMENT = 151;
 ALTER TABLE delivery_area AUTO_INCREMENT = 7;

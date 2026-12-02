@@ -88,8 +88,8 @@ Mật khẩu mọi tài khoản: `123456`.
 | Vai trò | Tài khoản | Đăng nhập ở |
 |---|---|---|
 | Quản lý | `admin@kkkt.vn` | `/dang-nhap` |
-| Nhân viên quầy | `quay@kkkt.vn` (ca sáng), `quay2@kkkt.vn` (ca chiều) | `/dang-nhap` |
-| Shipper | `ship@kkkt.vn`, `ship2@kkkt.vn`, `ship3@kkkt.vn` (thử việc) | `/dang-nhap` |
+| Nhân viên quầy | `quay@kkkt.vn` (ca sáng), `quay2@kkkt.vn` (ca chiều), `quay3@kkkt.vn` (ca tối) | `/dang-nhap` |
+| Shipper | `ship@kkkt.vn`, `ship2@kkkt.vn`, `ship3@kkkt.vn` (thử việc), `ship4@kkkt.vn` | `/dang-nhap` |
 | Khách hàng | `an@gmail.com`, `binh@gmail.com`, `chi@gmail.com` và 14 khách khác | `/khach/dang-nhap` |
 
 `hung.shipper@kkkt.vn` (đã nghỉ việc) và `han.chau@gmail.com` (bị khóa) không đăng nhập được, dùng để thử chặn tài khoản.
