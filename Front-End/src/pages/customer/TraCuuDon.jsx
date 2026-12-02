@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Alert, Button, Card, Descriptions, Form, Input } from 'antd';
 import Icon from '../../components/common/Icon';
@@ -17,6 +17,19 @@ export default function TraCuuDon() {
   const [order, setOrder] = useState(null);
   const [notFound, setNotFound] = useState('');   // mã vừa tra mà không thấy
   const [loading, setLoading] = useState(false);
+  const [myOrderIds, setMyOrderIds] = useState([]);
+  const [reviewedIds, setReviewedIds] = useState([]);
+
+  useEffect(() => {
+    if (user?.roleName !== 'CUSTOMER') { setMyOrderIds([]); setReviewedIds([]); return; }
+    Promise.all([
+      api.get(`/api/orders/customer/${user.id}`),
+      api.get(`/api/reviews/customer/${user.id}`)
+    ]).then(([os, rs]) => {
+      setMyOrderIds(os.map(o => o.id));
+      setReviewedIds(rs.map(r => r.orderId));
+    }).catch(() => {});
+  }, [user?.id, user?.roleName]);
 
   // GET /api/orders/lookup: server so mã đơn + SĐT (khách hoặc người nhận), sai thì báo không tìm thấy
   async function search({ code, phone }) {
@@ -33,6 +46,7 @@ export default function TraCuuDon() {
   }
 
   const done = order?.status === 'COMPLETED';
+  const canReview = done && user?.roleName === 'CUSTOMER' && myOrderIds.includes(order.id) && !reviewedIds.includes(order.id);
   const info = order && [
     { key: 'ship', label: 'Hình thức', children: shipText(order) + (order.deliveryAreaName && (order.isPickup || order.isDelivery) ? ' · ' + order.deliveryAreaName : '') },
     order.note && { key: 'note', label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> },
@@ -56,7 +70,7 @@ export default function TraCuuDon() {
 
       {order ? (
         <Card className="kh-pane" title={<OrderTitle order={order} />}
-          extra={done && user?.roleName === 'CUSTOMER' && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá đơn này</Button>}
+          extra={canReview && <Button size="small" type="primary" icon={<Icon name="star" size={15} />} onClick={() => navigate('/danh-gia', { state: { orderId: order.id } })}>Đánh giá đơn này</Button>}
           styles={{ body: { display: 'flex', flexDirection: 'column', gap: 16 } }}>
           <OrderProgress order={order} />
           <div className="kh-2col">

@@ -37,7 +37,7 @@ export default function KhachDanhGia() {
   const reviewOf = (orderId) => reviews.find(r => r.orderId === orderId);
   const pending = orders.filter(o => !reviewOf(o.id));
   const rated = orders.filter(o => reviewOf(o.id));
-  const tab = pickedTab || (pending.length || !rated.length ? 'pending' : 'rated');
+  const tab = pickedTab || (selId && rated.some(o => o.id === selId) ? 'rated' : (pending.length || !rated.length ? 'pending' : 'rated'));
   const list = tab === 'pending' ? pending : rated;
   const current = list.find(o => o.id === selId) || list[0];
   const review = current && reviewOf(current.id);
