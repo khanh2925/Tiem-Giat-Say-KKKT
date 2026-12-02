@@ -33,10 +33,14 @@ export default function NVKiemDo() {
 
   if (error) return <div className="page"><ErrorBox text={error} /></div>;
   if (!order) return <div className="page"><Loading /></div>;
-  // Chỉ kiểm đồ khi đồ đã về tiệm và chưa chốt
+  // Chỉ kiểm đồ khi đồ đã về tiệm và chưa chốt. Đơn còn chờ tiếp nhận mà khách mang đồ tới: bấm nhận đồ rồi kiểm luôn
+  const receive = () => { setBusy(true); api.put(`/api/orders/${id}/status?status=PENDING_PAYMENT`).then(setOrder).catch((e) => setError(e.message)).finally(() => setBusy(false)); };
   if (order.status !== 'PENDING_PAYMENT') return (
-    <div className="page"><Alert type="info" showIcon message={order.status === 'PENDING' ? 'Tiệm chưa nhận đồ của đơn này, nhận đồ rồi mới kiểm.' : 'Đơn này đã kiểm đồ xong.'}
-      action={<Button onClick={() => navigate(`${base}/don-hang/${id}`)}>Về chi tiết đơn</Button>} /></div>
+    <div className="page"><Alert type="info" showIcon message={order.status === 'PENDING' ? 'Đơn chưa nhận đồ. Khách đã mang đồ tới thì nhận đồ để kiểm.' : 'Đơn này đã kiểm đồ xong.'}
+      action={<Flex gap={8} wrap>
+        {order.status === 'PENDING' && <Button type="primary" loading={busy} onClick={receive}>{order.isPickup ? 'Khách tự mang tới, kiểm luôn' : 'Đã nhận đồ, kiểm luôn'}</Button>}
+        <Button onClick={() => navigate(`${base}/don-hang/${id}`)}>Về chi tiết đơn</Button>
+      </Flex>} /></div>
   );
   const intake = order.images.filter((im) => im.stage !== 'PACKED');
 
