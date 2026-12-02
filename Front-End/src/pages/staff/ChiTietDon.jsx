@@ -18,13 +18,13 @@ const STEPS = [
   { label: 'Giặt sấy', statuses: ['PROCESSING'] },
   { label: 'Chờ trả', statuses: ['READY_FOR_PICKUP'] },
   { label: 'Giao hàng', statuses: ['DELIVERING', 'FAILED'], ship: true },
-  // Đã giao mà chưa thu tiền (SHIPPED): bước Giao hàng đã xong, bước cuối hiện là "Thu tiền"
+  // Đơn cũ đã giao mà chưa thu tiền (SHIPPED) còn bước "Thu tiền"
   { label: 'Hoàn tất', statuses: ['SHIPPED', 'COMPLETED'] }
 ];
 
 // Việc tiếp theo của đơn: text = hướng dẫn; to + label = nút chuyển sang bước sau.
 // Bước do việc khác tự chuyển (shipper lấy/giao, thu tiền) thì chỉ có hướng dẫn, không có nút.
-// Khách trả tiền một lần khi nhận lại đồ (R9): tại quầy thì thu ở bước Chờ trả, giao tận nhà thì shipper xác nhận chuyển khoản.
+// Khách trả tiền khi nhận lại đồ, tại quầy hoặc qua shipper.
 function nextStep(o, paid) {
   switch (o.status) {
     case 'PENDING': return o.isPickup
@@ -39,7 +39,7 @@ function nextStep(o, paid) {
       if (o.isDelivery && o.receiverStreet) return { text: 'Chờ shipper nhận chuyến giao' + (o.returnDate ? ` (khách hẹn ${slotText(o.returnDate, o.returnSessionName)})` : '') + '. Khách tới quầy lấy thì thu tiền ở khung Tiền: đơn thôi giao tận nhà và trừ phí chiều giao.' };
       return paid ? { text: 'Đã thu tiền, trả đồ cho khách.', label: 'Khách đã nhận đồ', to: 'COMPLETED' }
         : { text: 'Khách tới lấy thì thu tiền ở khung Tiền, thu xong đơn tự hoàn tất.' };
-    case 'DELIVERING': return { text: 'Shipper đang giao. Shipper xác nhận khách đã chuyển khoản thì đơn hoàn tất.' };
+    case 'DELIVERING': return { text: 'Shipper đang giao và sẽ xác nhận giao thành công sau khi đã thu đủ tiền.' };
     case 'SHIPPED': return paid ? { text: 'Đã giao và đã thu tiền.', label: 'Hoàn tất', to: 'COMPLETED' }
       : { text: 'Đã giao nhưng chưa thu tiền. Khách chuyển khoản xong thì xác nhận ở khung Tiền, đơn tự hoàn tất.' };
     case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.', label: 'Hẹn ca giao lại', to: 'READY_FOR_PICKUP' };
@@ -263,7 +263,7 @@ export default function ChiTietDon() {
                   <Alert type="success" showIcon message={<>Đã thu {vnd(payment.amount)} · {payment.paymentMethodName} · {dateTime(payment.paymentDate)}
                     {payment.transactionId && <> · Mã GD <span className="mono">{payment.transactionId}</span></>}</>} />
                 ) : !canPay ? (
-                  order.status !== 'CANCELLED' && <Typography.Text type="secondary">{shipHome ? 'Khách chuyển khoản khi shipper giao đồ.' : 'Thu tiền khi khách tới nhận lại đồ.'}</Typography.Text>
+                  order.status !== 'CANCELLED' && <Typography.Text type="secondary">{shipHome ? 'Khách thanh toán tiền mặt hoặc PayOS khi shipper giao đồ.' : 'Thu tiền khi khách tới nhận lại đồ.'}</Typography.Text>
                 ) : (
                   <Flex vertical gap={10}>
                     <Radio.Group optionType="button" buttonStyle="solid" value={pay.methodId} aria-label="Phương thức thanh toán"
