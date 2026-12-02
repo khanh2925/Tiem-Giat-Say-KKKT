@@ -59,7 +59,9 @@ public class OnlinePaymentSupport {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
-        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
+        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP
+                && order.getStatus() != OrderStatus.DELIVERING
+                && order.getStatus() != OrderStatus.SHIPPED) {
             throw new IllegalArgumentException("Chỉ thanh toán " + gatewayName + " khi đơn đã giặt xong hoặc đã giao");
         }
         if (order.getTotalPrice() == null || order.getTotalPrice() <= 0) {
@@ -94,7 +96,11 @@ public class OnlinePaymentSupport {
         payment.setStatus(PaymentStatus.SUCCESS);
         paymentRepository.save(payment);
 
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.SHIPPED) {
+        // Đơn giao tận nhà chưa giao (READY_FOR_PICKUP / DELIVERING): chỉ ghi nhận đã trả, giữ trạng thái để shipper giao;
+        // khi shipper xác nhận giao thành công, DeliveryAssignmentService (paidBefore) sẽ tự chuyển sang COMPLETED.
+        boolean completeNow = order.getStatus() == OrderStatus.SHIPPED
+                || (order.getStatus() == OrderStatus.READY_FOR_PICKUP && !order.homeDelivery());
+        if (completeNow) {
             order.setStatus(OrderStatus.COMPLETED);
             if (order.getReturnedDate() == null) {
                 order.setReturnedDate(LocalDateTime.now());

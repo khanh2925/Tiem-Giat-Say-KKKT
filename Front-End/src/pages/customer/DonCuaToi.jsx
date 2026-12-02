@@ -103,7 +103,7 @@ function OrderDetail({ order, payment, canReview, onBack }) {
   const { message } = App.useApp();
   const [paying, setPaying] = useState(null); // 'payos' | 'vnpay' | null
 
-  const canPayOnline = !payment && (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && Number(order.totalPrice) > 0;
+  const canPayOnline = !payment && ['READY_FOR_PICKUP', 'DELIVERING', 'SHIPPED'].includes(order.status) && Number(order.totalPrice) > 0;
   const payOnline = async (gateway, endpoint) => {
     if (paying) return;
     setPaying(gateway);

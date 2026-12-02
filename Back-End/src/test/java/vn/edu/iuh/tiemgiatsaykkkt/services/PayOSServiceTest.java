@@ -169,4 +169,37 @@ class PayOSServiceTest {
         assertEquals("http://localhost:5173/don-cua-toi", result.redirectBaseUrl());
         verify(paymentRepository, never()).save(any());
     }
+
+    @Test
+    void handleReturn_homeDeliveryAtReadyForPickupKeepsStatusForShipper() {
+        Order order = sampleOrder(15L, OrderStatus.READY_FOR_PICKUP, 40_000.0);
+        order.setIsDelivery(true);
+        when(orderRepository.findById(15L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(15L)).thenReturn(null);
+        CreatePaymentLinkResponse res = mockCheckout("https://pay.payos.vn/web/15");
+        when(paymentRequests.create(any(CreatePaymentLinkRequest.class))).thenReturn(res);
+
+        service.createPaymentUrl(15L, "/don-cua-toi");
+        ArgumentCaptor<CreatePaymentLinkRequest> captor = ArgumentCaptor.forClass(CreatePaymentLinkRequest.class);
+        verify(paymentRequests).create(captor.capture());
+        long payOsOrderCode = captor.getValue().getOrderCode();
+
+        PaymentLink paidLink = mock(PaymentLink.class);
+        when(paidLink.getId()).thenReturn("payos-home-15");
+        when(paidLink.getStatus()).thenReturn(PaymentLinkStatus.PAID);
+        when(paidLink.getAmountPaid()).thenReturn(40_000L);
+        when(paymentRequests.get(payOsOrderCode)).thenReturn(paidLink);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setName("PayOS");
+        when(paymentMethodRepository.findFirstByNameIgnoreCase("PayOS")).thenReturn(Optional.of(method));
+
+        OnlinePaymentSupport.GatewayReturnResult result = service.handleReturn(payOsOrderCode, false);
+
+        assertTrue(result.success());
+        assertEquals(OrderStatus.READY_FOR_PICKUP, order.getStatus());
+        assertNull(order.getReturnedDate());
+        verify(paymentRepository).save(any(Payment.class));
+        verify(orderRepository, never()).save(order);
+    }
 }
