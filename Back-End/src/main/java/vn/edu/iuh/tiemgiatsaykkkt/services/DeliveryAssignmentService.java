@@ -114,10 +114,14 @@ public class DeliveryAssignmentService {
         DeliveryAssignment a = deliveringReturn(id, staffId);
         Order order = a.getOrder();
         Payment payment = paymentRepository.findByOrderId(order.getId());
-        if (order.getDeliveryPayosUrl() != null) {
-            throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
-        }
         boolean paidBefore = order.isPaidInFull(payment);
+        if (order.getDeliveryPayosUrl() != null) {
+            if (paidBefore) {
+                payOSService.deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+            } else {
+                throw new IllegalArgumentException("Hãy kiểm tra hoặc hủy mã PayOS đang mở trước khi xác nhận giao hàng");
+            }
+        }
         if (!paidBefore) {
             if (request == null || request.getPaymentMethod() != DeliverConfirmRequest.PaymentMethod.CASH
                     || !Boolean.TRUE.equals(request.getIsPaymentConfirmed())) {

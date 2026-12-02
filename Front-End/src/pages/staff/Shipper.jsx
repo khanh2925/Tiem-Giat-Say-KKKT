@@ -186,13 +186,13 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
   const method = Form.useWatch('paymentMethod', form);
   const cashReceived = Form.useWatch('cashReceived', form);
   const paid = checkout?.paid ?? task.paymentReceived;
-  const payosPending = checkout?.pending ?? task.payosPending;
-  const canDeliver = !payosPending && (paid || (method === 'CASH' && cashReceived));
+  const payosPending = !paid && (checkout?.pending ?? task.payosPending);
+  const canDeliver = paid || (!payosPending && method === 'CASH' && cashReceived);
   const zeroTotal = task.totalPrice != null && Math.round(task.totalPrice) === 0;
   const payosUrl = `/api/delivery-assignments/${task.id}/payos`;
 
   useEffect(() => {
-    if (kind !== 'deliver' || !payosPending || payosAction) return;
+    if (kind !== 'deliver' || paid || !payosPending || payosAction) return;
 
     let stopped = false;
     let timer;
@@ -207,8 +207,8 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
         const result = await api.put(`${payosUrl}?action=CHECK`);
         if (stopped) return;
         setCheckout(result);
-        if (!result.pending) {
-          if (result.paid) message.success('PayOS đã xác nhận nhận đủ tiền');
+        if (result.paid || !result.pending) {
+          if (result.paid) message.success('Đơn đã được thanh toán đủ');
           else message.info('Mã PayOS đã đóng');
           return;
         }
@@ -223,7 +223,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
       stopped = true;
       window.clearTimeout(timer);
     };
-  }, [kind, message, payosAction, payosPending, payosUrl]);
+  }, [kind, message, paid, payosAction, payosPending, payosUrl]);
 
   async function managePayos(action) {
     setPayosAction(action);
@@ -285,7 +285,7 @@ function ConfirmModal({ task, kind, onClose, onSubmit }) {
                 </Checkbox>
               </Form.Item>
             )}
-            {((!paid && method === 'PAYOS') || payosPending) && (
+            {!paid && (method === 'PAYOS' || payosPending) && (
               <Form.Item>
                 <Flex vertical align="start" gap={12}>
                   {checkout?.qrCode && <QRCode value={checkout.qrCode} size={180} />}

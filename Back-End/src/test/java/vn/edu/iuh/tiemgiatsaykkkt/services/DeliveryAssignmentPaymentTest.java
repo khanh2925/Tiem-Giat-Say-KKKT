@@ -120,6 +120,22 @@ class DeliveryAssignmentPaymentTest {
     }
 
     @Test
+    void paidOrderWithOpenPayosLinkAutoCancelsAndCompletes() {
+        when(orders.findByIdForUpdate(12L)).thenReturn(Optional.of(order));
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/example");
+        var payment = new Payment();
+        payment.setAmount(50_000.0);
+        payment.setStatus(PaymentStatus.SUCCESS);
+        when(payments.findByOrderId(12L)).thenReturn(payment);
+        when(assignments.save(trip)).thenReturn(trip);
+
+        service.confirmDeliver(1L, 4L, null);
+
+        verify(payos).deliveryCheckout(order, payment, DeliveryAction.CANCEL);
+        assertEquals(OrderStatus.COMPLETED, order.getStatus());
+    }
+
+    @Test
     void anotherShipperCannotCreatePayosLink() {
         assertThrows(IllegalArgumentException.class, () -> service.deliveryPayos(1L, 5L, DeliveryAction.CREATE));
         verifyNoInteractions(payos);
