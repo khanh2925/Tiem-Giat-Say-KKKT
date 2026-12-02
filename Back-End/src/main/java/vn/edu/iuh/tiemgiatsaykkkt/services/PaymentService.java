@@ -47,7 +47,9 @@ public class PaymentService {
         if (paymentRepository.findByOrderId(order.getId()) != null) {
             throw new IllegalArgumentException("Đơn hàng " + order.getId() + " đã thanh toán rồi");
         }
-        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP && order.getStatus() != OrderStatus.SHIPPED) {
+        if (order.getStatus() != OrderStatus.READY_FOR_PICKUP
+                && order.getStatus() != OrderStatus.SHIPPED
+                && order.getStatus() != OrderStatus.FAILED) {
             throw new IllegalArgumentException(order.getStatus() == OrderStatus.DELIVERING
                     ? "Đơn đang được shipper giao, shipper sẽ thu tiền khi trả đồ"
                     : "Chỉ thu tiền khi khách nhận lại đồ (đơn đã giặt xong hoặc đã giao)");
@@ -68,8 +70,8 @@ public class PaymentService {
             throw new IllegalArgumentException("Nhập mã giao dịch");
         }
 
-        // Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && order.homeDelivery()) {
+        // Đơn hẹn giao tận nhà mà khách tới quầy lấy (hoặc giao hụt): thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu
+        if ((order.getStatus() == OrderStatus.READY_FOR_PICKUP || order.getStatus() == OrderStatus.FAILED) && order.homeDelivery()) {
             orderLog.logClosedTrips(order.getId(), deliveryAssignmentRepository.closeOpen(order.getId(), "RETURN"), "khách đã tới quầy nhận đồ");
             double leg = order.dropLeg(false);
             orderLog.log(order.getId(), "FEE", "Khách tới quầy lấy đồ, bỏ phí chiều giao " + String.format("%,.0f", leg).replace(',', '.') + " đ",

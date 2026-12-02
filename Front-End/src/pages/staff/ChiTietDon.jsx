@@ -128,9 +128,9 @@ export default function ChiTietDon() {
   const isPayOS = chosenMethod?.name?.toLowerCase() === 'payos';
   const isOnlineGateway = isVNPay || isPayOS;
   const shipHome = order.isDelivery && order.receiverStreet;
-  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED') && !payment;
+  const canPay = (order.status === 'READY_FOR_PICKUP' || order.status === 'SHIPPED' || order.status === 'FAILED') && !payment;
   // Đơn hẹn giao tận nhà mà khách tới quầy lấy: backend bỏ chiều giao, trừ phí chiều đó rồi mới thu
-  const atCounter = shipHome && order.status === 'READY_FOR_PICKUP';
+  const atCounter = shipHome && (order.status === 'READY_FOR_PICKUP' || order.status === 'FAILED');
   const payAmount = order.totalPrice - (atCounter ? order.shippingFee / (order.isPickup ? 2 : 1) : 0);
   const doPay = () => run(() => api.post('/api/payments', { orderId: order.id, paymentMethodId: pay.methodId, transactionId: pay.transactionId?.trim() || null }), 'Đã thu tiền, đơn hoàn tất');
   const payWithGateway = async (endpoint) => {
