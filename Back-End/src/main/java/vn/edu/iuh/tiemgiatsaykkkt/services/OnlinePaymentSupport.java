@@ -17,7 +17,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
- * Logic dùng chung cho các cổng thanh toán trực tuyến (VNPay, PayOS):
+ * Logic dùng chung cho cổng thanh toán trực tuyến PayOS:
  * kiểm tra đơn đủ điều kiện, ghi nhận thanh toán + hoàn tất đơn, và chống open redirect.
  */
 @Slf4j

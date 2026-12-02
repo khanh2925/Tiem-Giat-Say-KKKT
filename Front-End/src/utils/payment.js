@@ -1,19 +1,18 @@
-// Tiện ích dùng chung cho cổng thanh toán trực tuyến (VNPay, PayOS)
+// Tiện ích dùng chung cho cổng thanh toán trực tuyến PayOS
 
 export function parseGatewayReturn(searchParams) {
-  const gateway = searchParams.get('payos') ? 'PayOS' : searchParams.get('vnpay') ? 'VNPay' : null;
-  const status = searchParams.get('payos') || searchParams.get('vnpay');
+  const status = searchParams.get('payos');
   if (!status) return null;
   const success = status === 'success';
-  const text = searchParams.get('message') || (success ? `Thanh toán ${gateway} thành công` : `Thanh toán ${gateway} thất bại`);
+  const text = searchParams.get('message') || (success ? 'Thanh toán PayOS thành công' : 'Thanh toán PayOS thất bại');
   const orderId = Number(searchParams.get('orderId')) || null;
-  return { gateway, success, text, orderId };
+  return { gateway: 'PayOS', success, text, orderId };
 }
 
 export function withOnlineGateways(methods = []) {
   const list = [...methods];
-  for (const gw of [{ id: 'VNPAY', name: 'VNPay' }, { id: 'PAYOS', name: 'PayOS' }]) {
-    if (!list.some(m => m.name?.toLowerCase() === gw.name.toLowerCase())) list.push(gw);
+  if (!list.some(m => m.name?.toLowerCase() === 'payos')) {
+    list.push({ id: 'PAYOS', name: 'PayOS' });
   }
   return list;
 }

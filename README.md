@@ -26,10 +26,11 @@ Website quản lý dịch vụ giặt sấy và giao nhận đồ. Đồ án nh�
 5. Tạo file `Back-End/.env` (đã có trong `.gitignore`, không push lên GitHub) với các key bí mật:
    ```properties
    GEMINI_API_KEY=key-của-bạn
-   VNPAY_TMN_CODE=mã-tmn-sandbox
-   VNPAY_HASH_SECRET=chuỗi-hash-secret-sandbox
+   PAYOS_CLIENT_ID=client-id-payos
+   PAYOS_API_KEY=api-key-payos
+   PAYOS_CHECKSUM_KEY=checksum-key-payos
    ```
-   (`GEMINI_API_KEY` lấy miễn phí ở https://aistudio.google.com cho khung chat AI; `VNPAY_*` lấy ở VNPay Sandbox cho thanh toán trực tuyến. Không ghi key vào `application.properties`.)
+   (`GEMINI_API_KEY` lấy miễn phí ở https://aistudio.google.com cho khung chat AI; `PAYOS_*` lấy ở https://my.payos.vn cho thanh toán VietQR. Không ghi key vào `application.properties`.)
 6. Chạy `TiemGiatSayKkktApplication`. Thấy `Started TiemGiatSayKkktApplication` là được.
 7. Kiểm tra API tại `http://localhost:8080/api` và Swagger UI tại `http://localhost:8080/swagger-ui.html`.
 
