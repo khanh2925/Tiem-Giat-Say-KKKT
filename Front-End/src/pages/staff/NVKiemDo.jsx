@@ -43,8 +43,7 @@ export default function NVKiemDo() {
     setEdit(it, { itemCondition: next.join(', ') });
   };
 
-  const originalTotal = order.items.reduce((sum, it) => sum + it.subtotal, 0);
-  const newTotal = order.items.reduce((sum, it) => sum + Number(valueOf(it).quantity || 0) * it.unitPrice, 0);
+  const hasUnsavedEdits = Object.keys(edits).length > 0;
   const phone = order.customerPhone || order.receiverPhone;
 
   // Chụp/chọn ảnh -> mở hộp xem trước, chờ nhập ghi chú. Trả false để Upload không tự gửi
@@ -70,10 +69,17 @@ export default function NVKiemDo() {
     setBusy(true);
     try {
       for (const [detailId, v] of Object.entries(edits)) {
-        await api.put(`/api/orders/${id}/details/${detailId}`, { quantity: Number(v.quantity), itemCondition: v.itemCondition });
+        const updated = await api.put(`/api/orders/${id}/details/${detailId}`, { quantity: Number(v.quantity), itemCondition: v.itemCondition });
+        setOrder(updated);
+        setEdits(current => {
+          if (current[detailId] !== v) return current;
+          const remaining = { ...current };
+          delete remaining[detailId];
+          return remaining;
+        });
       }
-      await api.put(`/api/orders/${id}/status?status=PROCESSING`);
-      message.success(`${orderCode(order.id)} đã chuyển sang Đang giặt`);
+      const saved = await api.put(`/api/orders/${id}/status?status=PROCESSING`);
+      message.success(`${orderCode(order.id)} đã chuyển sang Đang giặt · Giá chính thức ${vnd(saved.totalPrice)}`);
       navigate(-1);   // về màn vừa mở Kiểm đồ (Kiểm đồ hôm nay, Chi tiết đơn hoặc Tạo đơn)
     } catch (e) {
       message.error(e.message);
@@ -148,10 +154,12 @@ export default function NVKiemDo() {
             <Flex vertical gap={12}>
               <Flex align="center" gap={8}>
                 <div style={{ flex: 1 }}>
-                  <Typography.Text strong>Giá chính thức</Typography.Text><br />
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>Lúc đặt {vnd(originalTotal)}</Typography.Text>
+                  <Typography.Text strong>Giá chính thức</Typography.Text>
+                  {hasUnsavedEdits && <Typography.Text type="secondary" style={{ display: 'block', fontSize: 12 }}>
+                    Giá đã lưu · có thay đổi chưa chốt
+                  </Typography.Text>}
                 </div>
-                <strong className="total-big">{vnd(newTotal)}</strong>
+                <strong className="total-big">{vnd(order.totalPrice)}</strong>
               </Flex>
               <Popconfirm title="Chốt kiểm đồ, chuyển đơn sang Đang giặt?" okText="Chốt" cancelText="Hủy" onConfirm={finish} disabled={order.items.length === 0}>
                 <Button type="primary" size="large" block className="btn-action" loading={busy} disabled={order.items.length === 0}>

@@ -20,6 +20,7 @@ import vn.edu.iuh.tiemgiatsaykkkt.entities.OrderImage;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Payment;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Promotion;
 import vn.edu.iuh.tiemgiatsaykkkt.tracking.EventType;
+import vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.OrderStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.enums.PaymentStatus;
 import vn.edu.iuh.tiemgiatsaykkkt.repositories.*;
@@ -30,6 +31,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -579,15 +581,27 @@ public class OrderService {
     }
 
     private List<OrderResponse> toResponseList(List<Order> orders) {
+        if (orders.isEmpty()) return List.of();
+        Map<Long, Integer> failedByOrder = new HashMap<>();
+        List<Long> orderIds = orders.stream().map(Order::getId).toList();
+        for (var row : deliveryAssignmentRepository.countByOrdersAndTypeAndStatus(orderIds, "RETURN", DeliveryStatus.FAILED)) {
+            failedByOrder.put(row.getOrderId(), row.getCount());
+        }
         List<OrderResponse> result = new ArrayList<>();
         for (Order o : orders) {
-            result.add(toResponse(o));
+            result.add(toResponse(o, failedByOrder.getOrDefault(o.getId(), 0)));
         }
         return result;
     }
 
     // Chuyển entity -> DTO trả về Front-End
     private OrderResponse toResponse(Order order) {
+        int failedReturns = (int) deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(
+                order.getId(), "RETURN", DeliveryStatus.FAILED);
+        return toResponse(order, failedReturns);
+    }
+
+    private OrderResponse toResponse(Order order, int failedReturns) {
         OrderResponse r = new OrderResponse();
         r.setId(order.getId());
         r.setStatus(order.getStatus());
@@ -614,11 +628,7 @@ public class OrderService {
                 r.setOverdue(days > HOLD_DAYS);
             }
         }
-        // Giao hụt 2 lần thì đơn về "Đã xong – chờ nhận", thôi giao tận nhà: báo số lần hụt để màn nhân viên gắn nhãn gọi khách
-        if (order.getStatus() == OrderStatus.READY_FOR_PICKUP && !order.homeDelivery()) {
-            r.setFailedReturns((int) deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(
-                    order.getId(), "RETURN", vn.edu.iuh.tiemgiatsaykkkt.enums.DeliveryStatus.FAILED));
-        }
+        r.setFailedReturns(failedReturns);
         r.setCustomerName(order.getCustomerName());
         r.setCustomerPhone(order.getCustomerPhone());
         r.setReceiverName(order.getReceiverName());
