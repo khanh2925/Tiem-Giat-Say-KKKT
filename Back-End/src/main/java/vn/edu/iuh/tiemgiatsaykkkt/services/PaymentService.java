@@ -21,6 +21,8 @@ import java.time.LocalDateTime;
 @RequiredArgsConstructor
 public class PaymentService {
 
+    public static final Long CASH_ID = 1L;
+
     private final vn.edu.iuh.tiemgiatsaykkkt.orderlog.OrderLogService orderLog;   // nhật ký đơn (MongoDB)
 
     private final PaymentRepository paymentRepository;
@@ -61,7 +63,7 @@ public class PaymentService {
         if (!method.getIsActive()) {
             throw new IllegalArgumentException("Phương thức " + method.getName() + " đang tạm ngưng");
         }
-        if (!"Tiền mặt".equalsIgnoreCase(method.getName())) {
+        if (!CASH_ID.equals(method.getId())) {
             throw new IllegalArgumentException("Thu tiền tại quầy chỉ nhận Tiền mặt; thanh toán PayOS phải qua cổng PayOS");
         }
 

@@ -75,9 +75,10 @@ class DeliveryAssignmentPaymentTest {
     void confirmedCashRecordsPaymentBeforeCompletingDelivery() {
         when(orders.findByIdForUpdate(12L)).thenReturn(Optional.of(order));
         var cash = new PaymentMethod();
-        cash.setName("Tiền mặt");
+        cash.setId(PaymentService.CASH_ID);
+        cash.setName("Tiền mặt tại nhà");
         cash.setIsActive(true);
-        when(methods.findFirstByNameIgnoreCase("Tiền mặt")).thenReturn(Optional.of(cash));
+        when(methods.findById(PaymentService.CASH_ID)).thenReturn(Optional.of(cash));
         when(assignments.save(trip)).thenReturn(trip);
         when(payments.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
 

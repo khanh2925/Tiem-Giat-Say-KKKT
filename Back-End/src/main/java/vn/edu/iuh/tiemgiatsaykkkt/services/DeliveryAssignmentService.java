@@ -412,7 +412,8 @@ public class DeliveryAssignmentService {
         if (payment != null && payment.getStatus() == PaymentStatus.SUCCESS) {
             throw new IllegalArgumentException("Số tiền đã thu không khớp với đơn hàng. Hãy báo quản lý kiểm tra.");
         }
-        PaymentMethod cash = paymentMethodRepository.findFirstByNameIgnoreCase("Tiền mặt")
+        PaymentMethod cash = paymentMethodRepository.findById(PaymentService.CASH_ID)
+                .or(() -> paymentMethodRepository.findFirstByNameIgnoreCase("Tiền mặt"))
                 .filter(method -> Boolean.TRUE.equals(method.getIsActive()))
                 .orElseThrow(() -> new IllegalArgumentException("Phương thức tiền mặt chưa được bật"));
         if (payment == null) {
