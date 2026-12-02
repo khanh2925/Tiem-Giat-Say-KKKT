@@ -29,7 +29,7 @@ export default function NhanVien() {
 
   const load = () => api.get('/api/employees')
     .then(data => { setEmployees(data); setError(''); })
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 

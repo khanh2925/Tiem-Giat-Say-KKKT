@@ -35,7 +35,7 @@ export default function HoTro() {
   // Tải lại mỗi khi đổi bộ lọc trạng thái
   const load = () => api.get('/api/support-requests' + (status ? '?status=' + status : ''))
     .then(data => { setRequests(data); setError(''); })
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => {
     setLoading(true); load();

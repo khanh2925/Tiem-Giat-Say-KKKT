@@ -49,7 +49,10 @@ export function RefreshButton({ onRefresh }) {
   const [busy, setBusy] = useState(false);
   const run = async () => {
     setBusy(true);
-    try { await onRefresh(); message.success('Đã cập nhật dữ liệu mới', 1); }
+    try {
+      const ok = await onRefresh();
+      if (ok !== false) message.success('Đã cập nhật dữ liệu mới', 1);
+    } catch { /* Lỗi đã được load() hiển thị */ }
     finally { setBusy(false); }
   };
   return (

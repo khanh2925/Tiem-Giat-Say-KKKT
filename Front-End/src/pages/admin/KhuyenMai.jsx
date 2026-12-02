@@ -27,7 +27,7 @@ export default function KhuyenMai() {
   const [q, setQ] = useState('');
   const [editing, setEditing] = useState(null);   // null = đóng; {} = thêm; khuyến mãi = sửa
 
-  const load = () => api.get('/api/promotions').then(setPromos).catch(e => message.error(e.message)).finally(() => setLoading(false));
+  const load = () => api.get('/api/promotions').then(setPromos).catch(e => { message.error(e.message); return false; }).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   // Lọc theo ô tìm và tab trạng thái

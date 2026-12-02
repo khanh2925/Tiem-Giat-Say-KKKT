@@ -31,7 +31,7 @@ export default function KhachHang() {
     setLoading(true);
     return api.get('/api/customers' + (keyword ? '?keyword=' + encodeURIComponent(keyword) : ''))
       .then(data => { setCustomers(data); setError(''); })
-      .catch(e => setError(e.message))
+      .catch(e => { setError(e.message); return false; })
       .finally(() => setLoading(false));
   }
 

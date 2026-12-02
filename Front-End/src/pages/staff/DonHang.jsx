@@ -82,7 +82,7 @@ export default function DonHang() {
 
   const load = () => api.get('/api/orders')
     .then(setOrders)
-    .catch(e => setError(e.message))
+    .catch(e => { setError(e.message); return false; })
     .finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 

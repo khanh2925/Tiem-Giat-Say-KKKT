@@ -46,7 +46,7 @@ export default function BaoCao() {
     }
     return api.get(`/api/reports/summary?from=${fromStr}&to=${toStr}`)
       .then(data => { setReport(data); setError(''); })
-      .catch(e => setError(e.message));
+      .catch(e => { setError(e.message); return false; });
   };
   useEffect(() => { setReport(null); load(); }, [range, customDates]);
 

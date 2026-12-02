@@ -12,7 +12,7 @@ export default function ThanhToan() {
   const [loadErr, setLoadErr] = useState('');
   const [editing, setEditing] = useState(null);   // null = đóng; {} = thêm; phương thức = sửa
 
-  const load = () => api.get('/api/payment-methods').then(setMethods).catch(e => setLoadErr(e.message)).finally(() => setLoading(false));
+  const load = () => api.get('/api/payment-methods').then(setMethods).catch(e => { setLoadErr(e.message); return false; }).finally(() => setLoading(false));
   useEffect(() => { load(); }, []);
 
   // Bật / tắt: gửi lại đủ trường, chỉ đổi isActive

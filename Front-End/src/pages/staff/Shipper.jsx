@@ -52,7 +52,7 @@ export default function Shipper() {
         setTasks(active); setHistory(done.filter((t) => !isActive(t)));
         warnClosed(active);
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => { setError(e.message); return false; })
       .finally(() => setLoading(false));
   }
 

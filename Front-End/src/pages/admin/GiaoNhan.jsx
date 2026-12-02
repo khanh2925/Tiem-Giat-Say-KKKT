@@ -46,7 +46,7 @@ export default function GiaoNhan() {
       setTasks(t); setOrders(o); setAreas(a); setSessions(s);
       setShippers(e.filter(x => x.roleName === 'SHIPPER'));
       return { tasks: t, orders: o };
-    }).catch(err => message.error(err.message))
+    }).catch(err => { message.error(err.message); return false; })
       .finally(() => setLoading(false));
   }
   useEffect(() => { load(); }, []);
