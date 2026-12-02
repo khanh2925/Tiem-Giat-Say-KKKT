@@ -42,7 +42,7 @@ function nextStep(o, paid) {
     case 'DELIVERING': return { text: 'Shipper đang giao và sẽ xác nhận giao thành công sau khi đã thu đủ tiền.' };
     case 'SHIPPED': return paid ? { text: 'Đã giao và đã thu tiền.', label: 'Hoàn tất', to: 'COMPLETED' }
       : { text: 'Đã giao nhưng chưa thu tiền. Khách chuyển khoản xong thì xác nhận ở khung Tiền, đơn tự hoàn tất.' };
-    case 'FAILED': return { text: 'Giao chưa được, hẹn khách ca giao sau.', label: 'Hẹn ca giao lại', to: 'READY_FOR_PICKUP' };
+    case 'FAILED': return { text: 'Giao chưa được, hẹn khách buổi giao sau.', label: 'Hẹn giao lại', to: 'READY_FOR_PICKUP' };
     default: return null;
   }
 }
