@@ -188,4 +188,33 @@ class DeliveryAssignmentServiceTest {
         assertTrue(ex.getMessage().contains("Chưa đến ngày hẹn"));
         assertEquals(DeliveryStatus.ASSIGNED, a.getDeliveryStatus());
     }
+
+    @Test
+    void secondFailedReturnDropsDeliveryLegFeeWhenUnpaid() {
+        order.setStatus(OrderStatus.DELIVERING);
+        order.setIsPickup(true);
+        order.setIsDelivery(true);
+        order.setShippingFee(30_000.0);
+        order.setTotalPrice(60_000.0);
+
+        DeliveryAssignment a = new DeliveryAssignment();
+        a.setId(14L);
+        a.setOrder(order);
+        a.setAssignmentType("RETURN");
+        a.setDeliveryStatus(DeliveryStatus.DELIVERING);
+        a.setDeliveryStaff(shipper);
+        when(deliveryAssignmentRepository.findByIdForUpdate(14L)).thenReturn(Optional.of(a));
+        when(deliveryAssignmentRepository.countByOrderIdAndAssignmentTypeAndDeliveryStatus(100L, "RETURN", DeliveryStatus.FAILED))
+                .thenReturn(1L);
+
+        vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest failReq = new vn.edu.iuh.tiemgiatsaykkkt.dtos.request.DeliveryFailRequest();
+        failReq.setReason("Không gặp khách");
+
+        service.reportFailure(14L, 4L, failReq);
+
+        assertEquals(OrderStatus.READY_FOR_PICKUP, order.getStatus());
+        assertEquals(Boolean.FALSE, order.getIsDelivery());
+        assertEquals(15_000.0, order.getShippingFee());
+        assertEquals(45_000.0, order.getTotalPrice());
+    }
 }
