@@ -133,4 +133,29 @@ class PaymentServiceTest {
         assertEquals("MOMO123456", res.getTransactionId());
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
     }
+
+    @Test
+    void pay_payosBiTuChoiTaiQuay() {
+        Order order = new Order();
+        order.setId(13L);
+        order.setStatus(OrderStatus.READY_FOR_PICKUP);
+        order.setTotalPrice(90000.0);
+
+        PaymentMethod method = new PaymentMethod();
+        method.setId(4L);
+        method.setName("PayOS");
+        method.setIsActive(true);
+
+        when(orderRepository.findById(13L)).thenReturn(Optional.of(order));
+        when(paymentRepository.findByOrderId(13L)).thenReturn(null);
+        when(paymentMethodRepository.findById(4L)).thenReturn(Optional.of(method));
+
+        PaymentRequest request = new PaymentRequest();
+        request.setOrderId(13L);
+        request.setPaymentMethodId(4L);
+        request.setTransactionId("   fake   ");
+
+        assertThrows(IllegalArgumentException.class, () -> paymentService.pay(request));
+        verify(paymentRepository, never()).save(any());
+    }
 }
