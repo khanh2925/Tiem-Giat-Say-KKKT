@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Badge, Button, Card, Descriptions, Flex, Input, List, Segmented, Select, Typography } from 'antd';
 import dayjs from 'dayjs';
 import Icon from '../../components/common/Icon';
@@ -170,6 +170,12 @@ export default function TaoDon() {
     setDelivery(false); setStreet(''); setAreaId(null); setBack(null);
   };
 
+  // T27: Bấm "Tạo đơn tại quầy" trên menu khi đang ở màn "Đã tiếp nhận đơn" sẽ mở đơn mới
+  const { state: navState } = useLocation();
+  useEffect(() => {
+    if (navState?.resetAt) reset();
+  }, [navState?.resetAt]);
+
   if (created) return <Created order={created} onNew={reset} />;
 
   // Lọc dịch vụ theo nhóm và ô tìm
@@ -180,17 +186,20 @@ export default function TaoDon() {
   return (
     <div className="page">
       <PageHeader title="Tạo đơn tại quầy" />
-      <Flex gap={20} wrap style={{ height: FULL_H, minHeight: 520 }}>
-        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung */}
-        <Card size="small" title={<SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm dịch vụ…" />}
+      <Flex gap={16} wrap align="stretch" style={{ minHeight: 520 }}>
+        {/* Trái: tìm + gói chọn nhanh, nhóm dịch vụ, lưới dịch vụ cuộn trong khung (T26: không mất ô tìm trên mobile) */}
+        <Card size="small" title="Chọn dịch vụ"
           extra={<Flex gap={6} wrap>{presets.map(p => (
             <Button key={p.label} size="small" icon={<Icon name="plus" size={14} />} onClick={() => setQty(p.service, p.service.unit === 'KG' ? p.qty : 1)}>{p.label}</Button>
           ))}</Flex>}
-          style={{ ...fillCard, flex: '1 1 480px' }} styles={{ header: { paddingBlock: 8 }, body: { ...fillBody, padding: 0 } }}>
+          style={{ ...fillCard, flex: '1 1 460px', maxHeight: FULL_H }} styles={{ header: { paddingBlock: 8 }, body: { ...fillBody, padding: 0 } }}>
+          <div style={{ padding: '10px 12px 0', flex: 'none' }}>
+            <SearchBox value={serviceSearch} onChange={setServiceSearch} placeholder="Tìm dịch vụ…" />
+          </div>
           <div style={{ overflowX: 'auto', padding: '10px 12px', flex: 'none' }}>
             <Tabs items={categories.map(c => ({ key: c, label: c }))} value={category} onChange={setCategory} />
           </div>
-          <div style={{ flex: 1, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', alignContent: 'start', gap: 10, padding: '4px 12px 12px' }}>
+          <div style={{ flex: 1, minHeight: 260, overflowY: 'auto', display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', alignContent: 'start', gap: 10, padding: '4px 12px 12px' }}>
             <ErrorBox text={loadError} />
             {!loadError && shown.length === 0 && (services.length ? <Empty text="Không tìm thấy dịch vụ nào." /> : <Loading />)}
             {shown.map(s => {
@@ -212,10 +221,10 @@ export default function TaoDon() {
         </Card>
 
         {/* Phải: khách, các món (cuộn), ghi chú, tiền; nút Tạo đơn luôn ở đáy */}
-        <Card size="small" title="Đơn đang tạo" style={{ ...fillCard, flex: '0 1 440px' }} styles={{ body: { ...fillBody, padding: 0 } }}>
+        <Card size="small" title="Đơn đang tạo" style={{ ...fillCard, flex: '1 1 380px', maxHeight: FULL_H }} styles={{ body: { ...fillBody, padding: 0 } }}>
           <Flex vertical gap={8} style={{ padding: 12, borderBottom: '1px solid #E2E7EE' }}>
             <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
-              enterButton="Tìm" placeholder="SĐT hoặc tên khách…" inputMode="tel" aria-label="SĐT hoặc tên khách" />
+              enterButton="Tìm" placeholder="SĐT hoặc tên khách…" aria-label="SĐT hoặc tên khách" />
             {customer ? (
               // Đã chọn: khung viền xanh đậm, dấu ✓ và chữ "Khách của đơn" để không lẫn với danh sách kết quả tìm
               <Flex align="center" gap={10} style={{ padding: '8px 10px', borderRadius: 8, background: '#EEF4FC', border: '1.5px solid var(--brand)' }}>

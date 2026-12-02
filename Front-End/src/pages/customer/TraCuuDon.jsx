@@ -33,10 +33,11 @@ export default function TraCuuDon() {
   }
 
   const done = order?.status === 'COMPLETED';
+  const cancelled = order?.status === 'CANCELLED';
   const info = order && [
     { key: 'ship', label: 'Hình thức', children: shipText(order) + (order.deliveryAreaName && (order.isPickup || order.isDelivery) ? ' · ' + order.deliveryAreaName : '') },
     order.note && { key: 'note', label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> },
-    !done && { key: 'pay', label: 'Thanh toán', children: 'Bạn trả tiền một lần khi nhận lại đồ (tiền mặt tại quầy hoặc quét VietQR).' }
+    !done && !cancelled && { key: 'pay', label: 'Thanh toán', children: 'Trả khi nhận đồ: tiền mặt, hoặc quét mã PayOS (tại quầy, của shipper, hoặc tự trả ở Đơn của tôi khi đồ đã xong).' }
   ].filter(Boolean);
 
   return (

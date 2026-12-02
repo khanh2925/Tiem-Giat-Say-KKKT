@@ -59,9 +59,8 @@ public class PaymentService {
         if (!method.getIsActive()) {
             throw new IllegalArgumentException("Phương thức " + method.getName() + " đang tạm ngưng");
         }
-        if (!"Tiền mặt".equalsIgnoreCase(method.getName())
-                && (request.getTransactionId() == null || request.getTransactionId().isBlank())) {
-            throw new IllegalArgumentException("Nhập mã giao dịch");
+        if (!"Tiền mặt".equalsIgnoreCase(method.getName())) {
+            throw new IllegalArgumentException("Thu tiền tại quầy chỉ nhận Tiền mặt; thanh toán PayOS phải qua cổng PayOS");
         }
 
         // Đơn hẹn giao tận nhà mà khách tới quầy lấy: thôi giao, đóng lượt shipper giao, trừ phí chiều giao rồi mới thu

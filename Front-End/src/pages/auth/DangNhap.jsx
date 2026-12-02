@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Button, Form, Input } from 'antd';
 import { ErrorBox } from '../../components/common/ui';
 import { useAuth, homeOf } from '../../context/AuthContext';
@@ -9,17 +9,28 @@ import { AuthShell, DemoPicker, DEMO_ACCOUNTS, pill } from './KhachDangNhap';
 export default function DangNhap() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const [form] = Form.useForm();
   const username = Form.useWatch('username', form);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem('kkkt_expired')) {
+        sessionStorage.removeItem('kkkt_expired');
+        setError('Phiên đăng nhập đã hết, vui lòng đăng nhập lại.');
+      }
+    } catch { /* bỏ qua */ }
+  }, []);
 
   const submit = async ({ username, password }) => {
     setLoading(true);
     try {
       const user = await login(username.trim(), password);
       // Khách hàng lỡ vào trang này thì đưa về trang chủ khách
-      navigate(user.roleName === 'CUSTOMER' ? '/' : homeOf(user));
+      navigate(user.roleName === 'CUSTOMER' ? '/' : (from || homeOf(user)), { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

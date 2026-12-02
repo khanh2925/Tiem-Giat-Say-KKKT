@@ -26,26 +26,17 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class PaymentServiceTest {
 
-    @Mock
-    private PaymentRepository paymentRepository;
-
-    @Mock
-    private OrderRepository orderRepository;
-
-    @Mock
-    private PaymentMethodRepository paymentMethodRepository;
-
-    @Mock
-    private DeliveryAssignmentRepository deliveryAssignmentRepository;
-
-    @Mock
-    private OrderLogService orderLog;
+    @Mock private PaymentRepository paymentRepository;
+    @Mock private OrderRepository orderRepository;
+    @Mock private PaymentMethodRepository paymentMethodRepository;
+    @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
+    @Mock private OrderLogService orderLog;
 
     @InjectMocks
     private PaymentService paymentService;
 
     @Test
-    void pay_chuyenKhoanKhongNhapMaGiaoDich_nemLoi() {
+    void pay_khongPhaiTienMat_tuChoi() {
         Order order = new Order();
         order.setId(10L);
         order.setStatus(OrderStatus.READY_FOR_PICKUP);
@@ -53,7 +44,7 @@ class PaymentServiceTest {
 
         PaymentMethod method = new PaymentMethod();
         method.setId(2L);
-        method.setName("Chuyển khoản");
+        method.setName("PayOS");
         method.setIsActive(true);
 
         when(orderRepository.findById(10L)).thenReturn(Optional.of(order));
@@ -63,10 +54,11 @@ class PaymentServiceTest {
         PaymentRequest request = new PaymentRequest();
         request.setOrderId(10L);
         request.setPaymentMethodId(2L);
-        request.setTransactionId("   ");
+        request.setTransactionId("FAKE123");
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () -> paymentService.pay(request));
-        assertEquals("Nhập mã giao dịch", ex.getMessage());
+        assertTrue(ex.getMessage().contains("Tiền mặt"));
+        verify(paymentRepository, never()).save(any());
     }
 
     @Test
@@ -99,38 +91,6 @@ class PaymentServiceTest {
         assertNotNull(res);
         assertEquals("Tiền mặt", res.getPaymentMethodName());
         assertNull(res.getTransactionId());
-        assertEquals(OrderStatus.COMPLETED, order.getStatus());
-    }
-
-    @Test
-    void pay_viDienTuCoMaGiaoDich_thanhCong() {
-        Order order = new Order();
-        order.setId(12L);
-        order.setStatus(OrderStatus.SHIPPED);
-        order.setTotalPrice(150000.0);
-
-        PaymentMethod method = new PaymentMethod();
-        method.setId(3L);
-        method.setName("Ví điện tử");
-        method.setIsActive(true);
-
-        when(orderRepository.findById(12L)).thenReturn(Optional.of(order));
-        when(paymentRepository.findByOrderId(12L)).thenReturn(null);
-        when(paymentMethodRepository.findById(3L)).thenReturn(Optional.of(method));
-        when(paymentRepository.save(any(Payment.class))).thenAnswer(invocation -> {
-            Payment p = invocation.getArgument(0);
-            p.setId(102L);
-            return p;
-        });
-
-        PaymentRequest request = new PaymentRequest();
-        request.setOrderId(12L);
-        request.setPaymentMethodId(3L);
-        request.setTransactionId("MOMO123456");
-
-        PaymentResponse res = paymentService.pay(request);
-        assertNotNull(res);
-        assertEquals("MOMO123456", res.getTransactionId());
         assertEquals(OrderStatus.COMPLETED, order.getStatus());
     }
 }

@@ -153,9 +153,9 @@ INSERT INTO delivery_session (id, name, start_time, end_time, is_active) VALUES
 (3, 'Tối',   '18:00:00', '20:00:00', 1);
 
 INSERT INTO payment_method (id, name, description, is_active) VALUES
-(1, 'Tiền mặt',     'Thanh toán bằng tiền mặt tại quầy', 1),
-(2, 'Chuyển khoản', 'Chuyển khoản qua ngân hàng',        1),
-(3, 'Ví điện tử',   'Thanh toán bằng ví điện tử',        1);
+(1, 'Tiền mặt', 'Trả tiền mặt tại quầy hoặc cho shipper', 1),
+(2, 'PayOS',    'Quét mã VietQR qua cổng PayOS',         1),
+(3, 'VNPay',    'Cổng thanh toán trực tuyến VNPay',      0);
 
 INSERT INTO promotion (id, name, start_date, end_date, kg, discount, active) VALUES
 (1, 'Giặt từ 10 kg giảm 10%', '2026-10-01', '2026-12-31', 10, 10, 1),
