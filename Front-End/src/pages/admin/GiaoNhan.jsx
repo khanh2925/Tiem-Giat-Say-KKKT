@@ -291,7 +291,7 @@ function NeedsPanel({ needs, tasks, shippers, sessions, load }) {
     return (
       <Flex gap={6} onClick={e => e.stopPropagation()}>
         <DatePicker size="small" format="DD/MM" allowClear={false} status={warn} style={{ width: 92 }} aria-label="Ngày đi"
-          value={dayjs(p.date)} disabledDate={d => d.isBefore(dayjs(TODAY), 'day')}
+          value={dayjs(p.date)} disabledDate={d => d.isBefore(dayjs(TODAY), 'day') || d.isAfter(dayjs(TODAY).add(3, 'day'), 'day')}
           onChange={d => setPlanOf(n, { date: d.format('YYYY-MM-DD') })} />
         <Select size="small" status={warn} style={{ flex: 1 }} aria-label="Buổi đi" value={p.sessionId} popupMatchSelectWidth={false}
           onChange={v => setPlanOf(n, { sessionId: v })}

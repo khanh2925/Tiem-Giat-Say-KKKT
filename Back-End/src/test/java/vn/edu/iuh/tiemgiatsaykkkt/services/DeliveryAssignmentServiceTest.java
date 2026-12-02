@@ -138,4 +138,30 @@ class DeliveryAssignmentServiceTest {
         assertThrows(IllegalArgumentException.class, () -> service.cancelAssignment(12L));
         verify(deliveryAssignmentRepository, never()).delete(any());
     }
+
+    @Test
+    void createAssignmentRejectsDateBeyondFourDaysAndPickupAfterReturnDate() {
+        CreateAssignmentRequest farFuture = new CreateAssignmentRequest();
+        farFuture.setOrderId(100L);
+        farFuture.setAssignmentType("PICKUP");
+        farFuture.setDeliveryStaffId(4L);
+        farFuture.setDeliverySessionId(1L);
+        farFuture.setExpectedDeliveryDate(LocalDate.now().plusDays(4));
+        farFuture.setConfirmedWithCustomer(true);
+
+        IllegalArgumentException ex1 = assertThrows(IllegalArgumentException.class, () -> service.createAssignment(farFuture));
+        assertTrue(ex1.getMessage().contains("4 ngày"));
+
+        order.setReturnDate(LocalDate.now().plusDays(1));
+        CreateAssignmentRequest afterReturn = new CreateAssignmentRequest();
+        afterReturn.setOrderId(100L);
+        afterReturn.setAssignmentType("PICKUP");
+        afterReturn.setDeliveryStaffId(4L);
+        afterReturn.setDeliverySessionId(1L);
+        afterReturn.setExpectedDeliveryDate(LocalDate.now().plusDays(2));
+        afterReturn.setConfirmedWithCustomer(true);
+
+        IllegalArgumentException ex2 = assertThrows(IllegalArgumentException.class, () -> service.createAssignment(afterReturn));
+        assertTrue(ex2.getMessage().contains("ngày hẹn giao"));
+    }
 }
