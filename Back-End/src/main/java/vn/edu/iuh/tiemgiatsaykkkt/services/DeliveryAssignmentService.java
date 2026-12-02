@@ -281,9 +281,7 @@ public class DeliveryAssignmentService {
         a.setExpectedDeliveryDate(day);
         a.setDeliveryStaff(activeShipper(request.getDeliveryStaffId()));
         a.setDeliverySession(session);
-        a.setDeliveryArea(request.getDeliveryAreaId() == null ? order.getDeliveryArea()
-                : deliveryAreaRepository.findById(request.getDeliveryAreaId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy khu vực giao #" + request.getDeliveryAreaId())));
+        a.setDeliveryArea(order.getDeliveryArea());
 
         // Phân giao lại sau lần hụt 1: đơn trở về "chờ giao"
         if (st == OrderStatus.FAILED) {

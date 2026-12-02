@@ -80,6 +80,11 @@ class DeliveryAssignmentServiceTest {
 
     @Test
     void createAssignmentLocksOrderForUpdate() {
+        DeliveryArea orderArea = new DeliveryArea();
+        orderArea.setId(7L);
+        orderArea.setName("Phường 5");
+        order.setDeliveryArea(orderArea);
+
         CreateAssignmentRequest req = new CreateAssignmentRequest();
         req.setOrderId(100L);
         req.setAssignmentType("PICKUP");
@@ -87,9 +92,12 @@ class DeliveryAssignmentServiceTest {
         req.setDeliverySessionId(1L);
         req.setExpectedDeliveryDate(tomorrow);
 
-        assertNotNull(service.createAssignment(req));
+        var res = service.createAssignment(req);
+        assertNotNull(res);
+        assertEquals(7L, res.getDeliveryAreaId());
         verify(orderRepository).findByIdForUpdate(100L);
         verify(orderRepository, never()).findById(100L);
+        verifyNoInteractions(deliveryAreaRepository);
     }
 
     @Test
