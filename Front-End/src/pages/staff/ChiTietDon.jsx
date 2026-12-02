@@ -213,7 +213,7 @@ export default function ChiTietDon() {
                   <List.Item.Meta avatar={<Avatar shape="square" size={44} src={services.find(s => s.id === item.serviceId)?.imageUrl} icon={<Icon name="shirt" />} />}
                     title={item.serviceName}
                     description={editable
-                      ? <Input size="small" variant="underlined" defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
+                      ? <Input size="small" variant="underlined" maxLength={255} showCount defaultValue={item.itemCondition || ''} placeholder="Ghi tình trạng: vết bẩn, rách, sứt chỉ…"
                         aria-label={`Tình trạng ${item.serviceName}`} onBlur={e => saveCondition(item, e.target.value.trim())} />
                       : item.itemCondition || 'Không ghi chú tình trạng'} />
                 </List.Item>
@@ -320,7 +320,7 @@ function AddItemModal({ order, services, run, onClose }) {
             <InputNumber min={min} max={max} step={stepOf(u)} precision={u === 'KG' ? 1 : 0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="itemCondition" label="Tình trạng" style={{ flex: 2 }}>
-            <Input placeholder="Nếu có" />
+            <Input maxLength={255} showCount placeholder="Nếu có" />
           </Form.Item>
         </Flex>
       </Form>

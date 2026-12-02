@@ -116,7 +116,7 @@ export default function NVKiemDo() {
                         <Tag.CheckableTag key={tag} className="kd-tag" checked={v.itemCondition.split(', ').includes(tag)} onChange={() => toggleTag(it, tag)}>{tag}</Tag.CheckableTag>
                       ))}
                     </Flex>
-                    <Input size="large" value={v.itemCondition} onChange={(e) => setEdit(it, { itemCondition: e.target.value })} placeholder="Ghi thêm: vết ố ở tay áo…" />
+                    <Input size="large" maxLength={255} showCount value={v.itemCondition} onChange={(e) => setEdit(it, { itemCondition: e.target.value })} placeholder="Ghi thêm: vết ố ở tay áo…" />
                   </Flex>
                 </Flex>
               </Card>
@@ -177,7 +177,7 @@ export default function NVKiemDo() {
         {photo && (
           <Flex vertical gap={12}>
             <img src={photo.src} alt="Ảnh vừa chụp" style={{ maxHeight: 280, objectFit: 'contain', borderRadius: 8, background: '#EEF4FC' }} />
-            <Input size="large" value={photo.note} onChange={(e) => setPhoto({ ...photo, note: e.target.value })} placeholder="Ghi chú lỗi vải, vết ố…" />
+            <Input size="large" maxLength={255} showCount value={photo.note} onChange={(e) => setPhoto({ ...photo, note: e.target.value })} placeholder="Ghi chú lỗi vải, vết ố…" />
           </Flex>
         )}
       </Modal>

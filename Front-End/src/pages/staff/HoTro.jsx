@@ -127,7 +127,7 @@ export default function HoTro() {
             {/* Ô trả lời: chỉ hiện khi yêu cầu chưa xử lý xong */}
             {isOpen ? (
               <Flex vertical gap={10} style={{ flex: 'none' }}>
-                <Input.TextArea rows={3} value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
+                <Input.TextArea rows={3} maxLength={255} showCount value={draft} onChange={e => setDraft(e.target.value)} aria-label="Phản hồi khách"
                   placeholder={selected.response ? 'Viết thêm phản hồi (sẽ thay phản hồi cũ)' : 'Nhập nội dung trả lời khách'} />
                 <Flex align="center" gap={10} wrap>
                   <Button type="primary" icon={<Icon name="send" size={16} />} disabled={!draft.trim()} onClick={() => respond('PROCESSING')}>Gửi phản hồi</Button>

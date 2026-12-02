@@ -239,7 +239,7 @@ export default function TaoDon() {
                   )} />
                 )}
                 {/* Khách chưa có tài khoản: SĐT lấy ở ô tìm, chỉ nhập thêm tên (đang có kết quả thì làm mờ cho đỡ rối) */}
-                <Input aria-label="Tên khách mới" value={newName} onChange={e => setNewName(e.target.value)} disabled={found?.length > 0}
+                <Input aria-label="Tên khách mới" maxLength={255} showCount value={newName} onChange={e => setNewName(e.target.value)} disabled={found?.length > 0}
                   placeholder={found?.length === 0 ? 'Chưa có khách này, nhập tên khách mới' : found?.length > 0 ? 'Chọn khách ở trên, hoặc tìm SĐT khác' : 'Tên khách mới (nếu chưa có tài khoản)'} />
               </>
             )}
@@ -268,7 +268,7 @@ export default function TaoDon() {
               options={[{ value: 'shop', label: 'Khách tới lấy' }, { value: 'home', label: 'Giao tận nhà' }]} />
             {delivery && <>
               <Flex gap={8}>
-                <Input value={street} onChange={e => setStreet(e.target.value)} aria-label="Địa chỉ giao" placeholder="Số nhà, tên đường" style={{ flex: 1 }} />
+                <Input value={street} maxLength={255} showCount onChange={e => setStreet(e.target.value)} aria-label="Địa chỉ giao" placeholder="Số nhà, tên đường" style={{ flex: 1 }} />
                 <Select value={areaId} onChange={setAreaId} aria-label="Phường" placeholder="Phường" style={{ width: 170 }} popupMatchSelectWidth={false}
                   options={areas.map(a => ({ value: a.id, label: `${a.name} · ${vnd(a.feePerTurn)}` }))} />
               </Flex>
