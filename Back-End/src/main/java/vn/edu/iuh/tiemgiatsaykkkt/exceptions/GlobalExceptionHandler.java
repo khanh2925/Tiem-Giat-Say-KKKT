@@ -1,5 +1,6 @@
 package vn.edu.iuh.tiemgiatsaykkkt.exceptions;
 
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -57,8 +58,8 @@ public class GlobalExceptionHandler {
     }
 
     // Xóa bản ghi đang được chỗ khác dùng (khóa ngoại), hoặc trùng dữ liệu duy nhất -> 409
-    @ExceptionHandler(DataIntegrityViolationException.class)
-    public ResponseEntity<Map<String, String>> conflict(DataIntegrityViolationException e) {
+    @ExceptionHandler(DataAccessException.class)
+    public ResponseEntity<Map<String, String>> conflict(DataAccessException e) {
         Throwable root = e.getMostSpecificCause();
         String msg = (root != null && root.getMessage() != null ? root.getMessage() : "")
                 .toLowerCase(Locale.ROOT);

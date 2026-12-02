@@ -1,6 +1,7 @@
 package vn.edu.iuh.tiemgiatsaykkkt.exceptions;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -73,6 +74,17 @@ class GlobalExceptionHandlerTest {
                 "could not execute statement",
                 new RuntimeException("Data too long for column 'comment' at row 1")
         );
+        ResponseEntity<Map<String, String>> res = handler.conflict(ex);
+        assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
+        assertEquals("Nội dung hoặc ảnh quá dài", res.getBody().get("message"));
+    }
+
+    @Test
+    void mapsNonIntegrityDataAccessExceptionWithDataTooLongToBadRequest() {
+        DataAccessException ex = new DataAccessException(
+                "could not execute statement",
+                new RuntimeException("Data too long for column 'name' at row 1")
+        ) {};
         ResponseEntity<Map<String, String>> res = handler.conflict(ex);
         assertEquals(HttpStatus.BAD_REQUEST, res.getStatusCode());
         assertEquals("Nội dung hoặc ảnh quá dài", res.getBody().get("message"));

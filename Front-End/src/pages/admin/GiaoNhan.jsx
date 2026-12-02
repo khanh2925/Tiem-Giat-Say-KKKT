@@ -454,7 +454,7 @@ function AreaModal({ area, onClose, onSaved }) {
     <Modal open title={area.id ? 'Sửa khu vực' : 'Thêm khu vực'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{ name: area.name, feePerTurn: area.feePerTurn }}>
         <Form.Item name="name" label="Tên khu vực" rules={[{ required: true, whitespace: true, message: 'Nhập tên khu vực' }]}>
-          <Input placeholder="VD Phường 5, Gò Vấp" />
+          <Input maxLength={255} placeholder="VD Phường 5, Gò Vấp" />
         </Form.Item>
         <Form.Item name="feePerTurn" label="Phí mỗi lượt" rules={[{ required: true, type: 'number', min: 0, message: 'Phí mỗi lượt không được âm' }]} extra="Tính cho mỗi chiều tận nhà (shipper lấy hoặc shipper giao). Đơn đã đặt giữ phí cũ." style={{ marginBottom: 0 }}>
           <MoneyInput />

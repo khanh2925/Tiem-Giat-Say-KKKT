@@ -98,7 +98,7 @@ function PromoModal({ promo, onClose, onSaved }) {
         range: [dayjs(promo.startDate || TODAY), promo.endDate ? dayjs(promo.endDate) : null]
       }}>
         <Form.Item name="name" label="Tên chương trình" rules={[{ required: true, whitespace: true, message: 'Nhập tên chương trình' }]}>
-          <Input />
+          <Input maxLength={255} />
         </Form.Item>
         <Flex gap={12}>
           <Form.Item name="discount" label="Giảm (%)" style={{ flex: 1 }} rules={[{ required: true, type: 'number', min: 1, max: 100, message: 'Mức giảm từ 1% đến 100%' }]}>
