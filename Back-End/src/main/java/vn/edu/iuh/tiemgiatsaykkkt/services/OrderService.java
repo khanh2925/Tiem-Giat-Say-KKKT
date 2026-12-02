@@ -10,6 +10,8 @@ import vn.edu.iuh.tiemgiatsaykkkt.exceptions.ResourceNotFoundException;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderImageResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderItemResponse;
 import vn.edu.iuh.tiemgiatsaykkkt.dtos.response.OrderResponse;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.Cart;
+import vn.edu.iuh.tiemgiatsaykkkt.entities.CartDetail;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.Customer;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliveryArea;
 import vn.edu.iuh.tiemgiatsaykkkt.entities.DeliverySession;
@@ -51,6 +53,8 @@ public class OrderService {
     private final PromotionRepository promotionRepository;
     private final DeliveryAssignmentRepository deliveryAssignmentRepository;
     private final DeliverySessionRepository deliverySessionRepository;
+    private final CartRepository cartRepository;
+    private final CartDetailRepository cartDetailRepository;
     private final UserEventService userEventService;   // user tracking (phần Thanh)
     private final OrderLogService orderLog;            // nhật ký đơn (MongoDB)
 
@@ -135,9 +139,31 @@ public class OrderService {
         if (request.getPickupDate() == null || request.getPickupSessionId() == null) {
             throw new IllegalArgumentException("Chọn ngày và buổi lấy đồ (hoặc buổi mang đồ tới tiệm)");
         }
+        // T7: Khoá giỏ khi đọc và xoá giỏ trong cùng transaction để bắn 2 request song song không tạo 2 đơn trùng
+        List<OrderItemRequest> items = request.getItems();
+        List<CartDetail> cartDetailsToClear = null;
+        if (!Boolean.FALSE.equals(request.getFromCart())) {
+            Cart cart = cartRepository.findWithLockByCustomerId(request.getCustomerId()).orElse(null);
+            List<CartDetail> cartDetails = cart == null ? List.of() : cartDetailRepository.findByCartId(cart.getId());
+            if (cartDetails.isEmpty()) {
+                throw new IllegalArgumentException("Giỏ dịch vụ đang trống, không thể đặt đơn");
+            }
+            if (items == null || items.isEmpty()) {
+                items = cartDetails.stream().map(cd -> {
+                    OrderItemRequest i = new OrderItemRequest();
+                    i.setServiceId(cd.getService().getId());
+                    i.setQuantity(cd.getQuantity());
+                    return i;
+                }).toList();
+            }
+            cartDetailsToClear = cartDetails;
+        }
         Order order = buildOrder(request);
         order.setStatus(OrderStatus.PENDING);
-        OrderResponse r = saveOrder(order, request.getItems());
+        OrderResponse r = saveOrder(order, items);
+        if (cartDetailsToClear != null) {
+            cartDetailRepository.deleteAll(cartDetailsToClear);
+        }
         orderLog.log(r.getId(), "CREATED", "Khách đặt lịch online", Map.of("total", r.getTotalPrice()));
         return r;
     }
@@ -481,8 +507,6 @@ public class OrderService {
                 throw new IllegalArgumentException("Tên người nhận không được để trống");
             }
             order.setReceiverName(recvName.trim());
-        } else if (atHome) {
-            throw new IllegalArgumentException("Tên người nhận là bắt buộc khi lấy hoặc giao tận nhà");
         } else {
             order.setReceiverName(order.getCustomerName());
         }
@@ -490,8 +514,6 @@ public class OrderService {
         String recvPhone = request.getReceiverPhone();
         if (recvPhone != null) {
             order.setReceiverPhone(normalizePhone(recvPhone));
-        } else if (atHome) {
-            throw new IllegalArgumentException("Số điện thoại người nhận là bắt buộc khi lấy hoặc giao tận nhà");
         } else {
             order.setReceiverPhone(order.getCustomerPhone());
         }

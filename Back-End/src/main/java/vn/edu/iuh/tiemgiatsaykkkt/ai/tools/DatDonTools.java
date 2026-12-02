@@ -107,6 +107,7 @@ public class DatDonTools {
             request.setDeliveryAreaId(address.getDeliveryArea().getId());
         }
         request.setNote("Đặt qua trợ lý chat");
+        request.setFromCart(false);
         request.setItems(List.of(item));
 
         double tamTinh = service.getPrice() * soLuong + phiShip;

@@ -201,7 +201,6 @@ export default function DatLich() {
         note: note.trim() || null,
         items: items.map(l => ({ serviceId: l.serviceId, quantity: l.quantity }))
       });
-      await api.del(`/api/carts/${user.id}/items`).catch(() => {});
       setDone(order);
     } catch (e) {
       message.error(e.message);

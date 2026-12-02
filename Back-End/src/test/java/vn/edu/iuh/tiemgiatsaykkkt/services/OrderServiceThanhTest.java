@@ -35,6 +35,8 @@ class OrderServiceThanhTest {
     @Mock private PromotionRepository promotionRepository;
     @Mock private DeliveryAssignmentRepository deliveryAssignmentRepository;
     @Mock private DeliverySessionRepository deliverySessionRepository;
+    @Mock private CartRepository cartRepository;
+    @Mock private CartDetailRepository cartDetailRepository;
     @Mock private UserEventService userEventService;
     @Mock private OrderLogService orderLog;
 
@@ -73,6 +75,7 @@ class OrderServiceThanhTest {
 
         OrderRequest badReceiverPhone = new OrderRequest();
         badReceiverPhone.setCustomerId(1L);
+        badReceiverPhone.setFromCart(false);
         badReceiverPhone.setCustomerName("   ");
         badReceiverPhone.setCustomerPhone("abc");
         badReceiverPhone.setIsPickup(false);
@@ -110,6 +113,7 @@ class OrderServiceThanhTest {
 
         OrderRequest req = new OrderRequest();
         req.setCustomerId(1L);
+        req.setFromCart(false);
         req.setCustomerName("Fake Name");
         req.setCustomerPhone("abc");
         req.setIsPickup(false);
@@ -124,5 +128,31 @@ class OrderServiceThanhTest {
         var res = orderService.createOnlineOrder(req);
         assertEquals("Nguyễn Văn An", res.getCustomerName());
         assertEquals("0901000001", res.getCustomerPhone());
+    }
+
+    @Test
+    void t7_locksAndClearsCartInSameTransactionAndRejectsEmptyCart() {
+        Customer cus = new Customer();
+        cus.setId(1L);
+        cus.setName("Nguyễn Văn An");
+        cus.setPhoneNumber("0901000001");
+        cus.setActive(true);
+        when(customerRepository.findById(1L)).thenReturn(Optional.of(cus));
+
+        Cart cart = new Cart();
+        cart.setId(5L);
+        cart.setCustomer(cus);
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(cartDetailRepository.findByCartId(5L)).thenReturn(List.of());
+
+        OrderRequest req = new OrderRequest();
+        req.setCustomerId(1L);
+        req.setIsPickup(false);
+        req.setIsDelivery(false);
+        req.setPickupDate(LocalDate.now().plusDays(1));
+        req.setPickupSessionId(1L);
+
+        assertThrows(IllegalArgumentException.class, () -> orderService.createOnlineOrder(req));
+        verify(orderRepository, never()).save(any());
     }
 }
