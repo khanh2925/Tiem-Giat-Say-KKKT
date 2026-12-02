@@ -62,19 +62,23 @@ export default function ThanhToan() {
 function MethodModal({ method, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const isNew = !method.id;
 
   const save = async (values) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: values.name.trim(), description: values.description || '', isActive: values.isActive };
     try {
       await (isNew ? api.post('/api/payment-methods', body) : api.put(`/api/payment-methods/${method.id}`, body));
       message.success(isNew ? 'Đã thêm ' + body.name : 'Đã lưu');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={isNew ? 'Thêm phương thức' : 'Sửa phương thức'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm phương thức' : 'Sửa phương thức'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false}
         initialValues={{ name: method.name, description: method.description || '', isActive: isNew ? true : !!method.isActive }}>
         <Form.Item name="name" label="Tên phương thức" rules={[{ required: true, whitespace: true, message: 'Nhập tên phương thức' }]}>

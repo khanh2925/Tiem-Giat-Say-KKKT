@@ -82,23 +82,27 @@ export default function DichVu() {
 function ServiceModal({ service, categories, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const imageUrl = Form.useWatch('imageUrl', form);
   const isNew = !service.id;
 
   const save = async (values) => {
+    if (saving) return;
+    setSaving(true);
     try {
       const body = { ...values, name: values.name.trim() };
       await (isNew ? api.post('/api/services', body) : api.put(`/api/services/${service.id}`, body));
       message.success(isNew ? `Đã thêm ${body.name}` : 'Đã lưu');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   // Chọn ảnh từ máy: thu nhỏ còn 480px rồi lưu dạng dataURL; trả false để Upload không tự gửi lên server
   const pick = (file) => { readPhoto(file, 480).then(url => form.setFieldValue('imageUrl', url)).catch(() => message.error('Không đọc được ảnh này.')); return false; };
 
   return (
-    <Modal open title={isNew ? 'Thêm dịch vụ' : 'Sửa dịch vụ'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm dịch vụ' : 'Sửa dịch vụ'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false}
         initialValues={{ unit: 'KG', isActive: true, imageUrl: '', ...service }}>
         <Form.Item name="name" label="Tên dịch vụ" rules={[{ required: true, whitespace: true, message: 'Nhập tên dịch vụ' }]}>

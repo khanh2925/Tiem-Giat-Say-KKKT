@@ -80,19 +80,23 @@ export default function KhuyenMai() {
 function PromoModal({ promo, onClose, onSaved }) {
   const { message } = App.useApp();
   const [form] = Form.useForm();
+  const [saving, setSaving] = useState(false);
   const isNew = !promo.id;
 
   const save = async ({ name, discount, kg, range, active }) => {
+    if (saving) return;
+    setSaving(true);
     const body = { name: name.trim(), discount, kg: Number(kg) || 0, startDate: range[0].format('YYYY-MM-DD'), endDate: range[1].format('YYYY-MM-DD'), active };
     try {
       await (isNew ? api.post('/api/promotions', body) : api.put(`/api/promotions/${promo.id}`, body));
       message.success(isNew ? 'Đã thêm khuyến mãi' : 'Đã lưu');
       onSaved();
     } catch (e) { message.error(e.message); }
+    finally { setSaving(false); }
   };
 
   return (
-    <Modal open title={isNew ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'} okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
+    <Modal open title={isNew ? 'Thêm khuyến mãi' : 'Sửa khuyến mãi'} okText="Lưu" cancelText="Hủy" confirmLoading={saving} onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
       <Form form={form} layout="vertical" onFinish={save} requiredMark={false} initialValues={{
         name: promo.name, discount: promo.discount ?? 10, kg: promo.kg || null, active: promo.active ?? true,
         range: [dayjs(promo.startDate || TODAY), promo.endDate ? dayjs(promo.endDate) : null]
