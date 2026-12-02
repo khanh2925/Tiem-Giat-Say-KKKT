@@ -151,9 +151,8 @@ export default function DatLich() {
     : '';
   const canSubmit = !blockReason && !saving;
 
-  // Đổi số lượng 1 món trong giỏ (0 = xóa món); món tính theo cái thì làm tròn
+  // Đổi số lượng 1 món trong giỏ (0 = xóa món)
   async function setQty(line, quantity) {
-    if (line.unit !== 'KG') quantity = Math.round(quantity);
     if (quantity === line.quantity) return;
     const url = `/api/carts/${user.id}/items/${line.id}`;
     try {
@@ -287,7 +286,7 @@ export default function DatLich() {
             {items.map(l => (
               <Flex key={l.id} align="center" gap={8} wrap>
                 <Text style={{ flex: '1 1 120px', minWidth: 0 }}>{l.serviceName}</Text>
-                <Stepper typing="blur" min={0} step={stepOf(l.unit)} value={l.quantity} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <Stepper typing="blur" min={0} step={stepOf(l.unit)} value={l.quantity} unit={unit(l.unit)} rawUnit={l.unit} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 80, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
               </Flex>
             ))}

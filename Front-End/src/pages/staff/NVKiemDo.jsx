@@ -5,7 +5,7 @@ import { api } from '../../services/api';
 import { useBase } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import { PageHeader, Stepper, Loading, Empty, ErrorBox } from '../../components/common/ui';
-import { orderCode, vnd, unit } from '../../utils/format';
+import { orderCode, vnd, unit, QTY, chuanSoLuong } from '../../utils/format';
 import { readPhoto } from '../../utils/image';
 import './NhanVien.css';
 
@@ -106,7 +106,7 @@ export default function NVKiemDo() {
                   <Typography.Text type="secondary">Khách khai {it.quantity.toLocaleString('vi-VN')} {unit(it.unit)} · {vnd(it.unitPrice)}/{unit(it.unit)}</Typography.Text>
                   <Flex vertical gap={4}>
                     <span className="lbl">{isKg ? 'Cân thực tế' : 'Số lượng thực tế'}</span>
-                    <Stepper size="large" showStep={isKg} typing="blur" step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)}
+                    <Stepper size="large" showStep={isKg} typing="blur" step={isKg ? 0.1 : 1} value={Number(v.quantity) || 0} unit={unit(it.unit)} rawUnit={it.unit}
                       label={isKg ? 'Cân thực tế' : 'Số lượng thực tế'} onChange={(q) => setEdit(it, { quantity: q })} />
                   </Flex>
                   <Flex vertical gap={6}>
@@ -193,10 +193,15 @@ function ExtraModal({ order, phone, services, onClose, onAdded }) {
   const [form] = Form.useForm();
   const [busy, setBusy] = useState(false);
 
+  const serviceId = Form.useWatch('serviceId', form);
+  const svc = services.find((s) => s.id === serviceId);
+  const u = svc?.unit === 'KG' ? 'KG' : 'ITEM';
+  const { min, max } = QTY[u];
+
   const add = async ({ serviceId, quantity }) => {
     setBusy(true);
     try {
-      onAdded(await api.post(`/api/orders/${order.id}/details`, { serviceId: Number(serviceId), quantity: Number(quantity), itemCondition: '' }));
+      onAdded(await api.post(`/api/orders/${order.id}/details`, { serviceId: Number(serviceId), quantity: chuanSoLuong(u, quantity), itemCondition: '' }));
       message.success('Đã thêm dịch vụ');
     } catch (e) { message.error(e.message); }
     setBusy(false);
@@ -215,8 +220,8 @@ function ExtraModal({ order, phone, services, onClose, onAdded }) {
           <Radio.Group className="kd-svc" style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 240, overflowY: 'auto' }}
             options={services.map((s) => ({ value: s.id, label: <Flex justify="space-between" gap={8} style={{ width: '100%' }}><span>{s.name}</span><b>{vnd(s.price)}/{unit(s.unit)}</b></Flex> }))} />
         </Form.Item>
-        <Form.Item name="quantity" label="Số lượng / số kg" rules={[{ required: true, type: 'number', min: 0.1, message: 'Nhập số lớn hơn 0' }]} style={{ marginBottom: 0 }}>
-          <InputNumber size="large" min={0.1} step={0.1} inputMode="decimal" style={{ width: 160 }} />
+        <Form.Item name="quantity" label="Số lượng / số kg" rules={[{ required: true, type: 'number', min, max, message: u === 'KG' ? 'Từ 0,1 đến 100 kg' : 'Số nguyên từ 1 đến 100' }]} style={{ marginBottom: 0 }}>
+          <InputNumber size="large" min={min} max={max} step={u === 'KG' ? 0.1 : 1} precision={u === 'KG' ? 1 : 0} inputMode={u === 'KG' ? 'decimal' : 'numeric'} style={{ width: 160 }} />
         </Form.Item>
       </Form>
     </Modal>

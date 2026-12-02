@@ -5,7 +5,7 @@ import Icon from '../../components/common/Icon';
 import { Loading, Empty, ErrorBox, TotalRow, Stepper } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
-import { vnd, unit, stepOf } from '../../utils/format';
+import { vnd, unit, stepOf, QTY } from '../../utils/format';
 import './KhachTrang.css';
 
 const { Text } = Typography;
@@ -25,10 +25,9 @@ export default function GioHang() {
     api.get('/api/services').then(list => setImages(Object.fromEntries(list.map(s => [s.id, s.imageUrl])))).catch(() => {});
   }, [base]);
 
-  // Đổi số lượng 1 dòng (PUT): tối thiểu 0.5 cho KG và 1 cho món; món tính theo cái làm tròn số nguyên
+  // Đổi số lượng 1 dòng (PUT): Stepper đã chuẩn hoá theo QTY
   async function setQty(line, quantity) {
-    if (line.unit !== 'KG') quantity = Math.round(quantity);
-    const minQty = stepOf(line.unit);
+    const minQty = QTY[line.unit === 'KG' ? 'KG' : 'ITEM'].min;
     if (quantity < minQty || quantity === line.quantity) return;
     try { setCart(await api.put(`${base}/items/${line.id}`, { serviceId: line.serviceId, quantity })); }
     catch (e) { message.error(e.message); }
@@ -66,7 +65,7 @@ export default function GioHang() {
                 <Text type="secondary">{vnd(l.unitPrice)}/{unit(l.unit)}</Text>
               </Flex>
               <Flex gap={10} align="center" style={{ marginLeft: 'auto' }}>
-                <Stepper typing="blur" value={l.quantity} step={stepOf(l.unit)} min={stepOf(l.unit)} unit={unit(l.unit)} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
+                <Stepper typing="blur" value={l.quantity} step={stepOf(l.unit)} min={QTY[l.unit === 'KG' ? 'KG' : 'ITEM'].min} unit={unit(l.unit)} rawUnit={l.unit} label={`Số lượng ${l.serviceName}`} onChange={v => setQty(l, v)} />
                 <b style={{ minWidth: 84, textAlign: 'right' }}>{vnd(l.subtotal)}</b>
                 <Popconfirm title={`Xóa ${l.serviceName} khỏi giỏ?`} okText="Xóa" cancelText="Hủy" onConfirm={() => remove(l)}>
                   <Button danger aria-label={'Xóa ' + l.serviceName} icon={<Icon name="trash" size={16} />} />

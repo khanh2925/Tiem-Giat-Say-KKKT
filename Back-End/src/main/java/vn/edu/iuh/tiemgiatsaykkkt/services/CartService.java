@@ -41,14 +41,17 @@ public class CartService {
 
     @Transactional
     public CartResponse addItem(Long customerId, CartItemRequest request) {
-        if (request.getServiceId() == null || request.getQuantity() <= 0) throw new IllegalArgumentException("serviceId hợp lệ và quantity phải lớn hơn 0");
+        if (request.getServiceId() == null) throw new IllegalArgumentException("serviceId hợp lệ là bắt buộc");
         Cart cart = getCartForUpdate(customerId);
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = serviceRepository.findById(request.getServiceId()).orElseThrow(() -> new IllegalArgumentException("Không tìm thấy dịch vụ"));
         if (!Boolean.TRUE.equals(service.getIsActive())) throw new IllegalArgumentException("Dịch vụ đang tạm ngưng");
+        QuantityRule.check(service, request.getQuantity());
         CartDetail detail = detailRepository.findByCartIdAndServiceId(cart.getId(), service.getId()).orElseGet(() -> {
             CartDetail created = new CartDetail(); created.setCart(cart); created.setService(service); created.setQuantity(0); return created;
         });
-        detail.setQuantity(detail.getQuantity() + request.getQuantity()); detailRepository.save(detail);
+        double merged = Math.round((detail.getQuantity() + request.getQuantity()) * 10.0) / 10.0;
+        QuantityRule.check(service, merged);
+        detail.setQuantity(merged); detailRepository.save(detail);
         // Tracking MongoDB không được làm rollback giao dịch thêm giỏ hàng trên MariaDB
         try {
             userEventService.record(EventType.ADD_TO_CART, service.getId(), customerId, null);
@@ -60,10 +63,10 @@ public class CartService {
 
     @Transactional
     public CartResponse updateItem(Long customerId, Long detailId, CartItemRequest request) {
-        if (request.getQuantity() <= 0) throw new IllegalArgumentException("quantity phải lớn hơn 0");
         Cart cart = getCartForUpdate(customerId);
         CartDetail detail = detailRepository.findByIdAndCartId(detailId, cart.getId()).orElse(null);
         if (detail == null) return null;
+        QuantityRule.check(detail.getService(), request.getQuantity());
         detail.setQuantity(request.getQuantity()); detailRepository.save(detail); return toResponse(cart);
     }
 

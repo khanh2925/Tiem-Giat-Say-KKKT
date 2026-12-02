@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { App, Alert, Avatar, Badge, Button, Card, Empty as AntEmpty, Flex, Input, InputNumber, Modal as AntModal, Segmented, Space, Spin, Statistic, Tag, Tooltip, Typography } from 'antd';
 import Icon from './Icon';
 import StatusChip from './StatusChip';
-import { vnd, orderCode, initials } from '../../utils/format';
+import { vnd, orderCode, initials, QTY, chuanSoLuong } from '../../utils/format';
 
 // Các mảnh giao diện dùng chung cho MỌI màn, dựng trên Ant Design để cả app cùng một kiểu.
 // Màn nào cũng dùng các mảnh này (hoặc component Ant Design trực tiếp), không tự vẽ nút / bảng / hộp thoại.
@@ -116,27 +116,36 @@ export function Modal({ title, onClose, children, footer, className = '', width 
 // Ô − số + : value là số lượng; onChange(giá trị mới). typing = cho gõ thẳng số (màn tạo đơn)
 // typing="blur": gõ xong (rời ô / Enter) mới gọi onChange 1 lần, cho chỗ lưu thẳng lên server như giỏ hàng
 // size="large": nút cao 44px+ cho ngón tay (màn hay mở bằng điện thoại); showStep: nút ghi rõ bước, vd "−0,1"
-export function Stepper({ value, unit: u, step = 1, min = step, onChange, typing, label = 'Số lượng', size, showStep }) {
+export function Stepper({ value, unit: u, rawUnit, step = 1, min = step, onChange, typing, label = 'Số lượng', size, showStep }) {
+  const { message } = App.useApp();
+  const effectiveUnit = rawUnit || (u === 'kg' || step < 1 ? 'KG' : 'ITEM');
+  const { min: ruleMin, max: ruleMax } = QTY[effectiveUnit === 'KG' ? 'KG' : 'ITEM'];
   const stepText = showStep ? String(step).replace('.', ',') : '';
   const round = (n) => Math.max(0, Math.round(n * 10) / 10);
   const set = (v) => {
     if (v === '' || v === null || v === undefined) return;
-    const num = typeof v === 'number' ? v : Number(String(v).trim().replace(',', '.'));
-    if (!Number.isFinite(num)) return;
-    onChange(round(num));
+    const raw = String(v).trim().replace(',', '.');
+    const num = Number(raw);
+    const next = chuanSoLuong(effectiveUnit, raw);
+    if (!Number.isFinite(num) || num < ruleMin) {
+      message.info(effectiveUnit === 'KG' ? 'Tối thiểu 0,1 kg' : 'Tối thiểu 1 món');
+    } else if (num > ruleMax) {
+      message.info(effectiveUnit === 'KG' ? 'Tối đa 100 kg' : 'Tối đa 100 món');
+    }
+    onChange(next);
   };
   const [blurs, setBlurs] = useState(0);   // typing="blur": đổi key sau mỗi lần gõ để ô hiện lại đúng số đã lưu (vd gõ rỗng hoặc sai bị bỏ qua)
   return (
     <Space.Compact>
       <Button size={size} aria-label="Giảm" disabled={value <= min} onClick={() => onChange(Math.max(min, round(value - step)))}>−{stepText}</Button>
       {typing
-        ? <InputNumber size={size} min={0} step={step} controls={false} aria-label={label} style={{ width: u ? 96 : 64, textAlign: 'center' }} suffix={u}
+        ? <InputNumber size={size} step={step} controls={false} aria-label={label} style={{ width: u ? 96 : 64, textAlign: 'center' }} suffix={u}
             parser={(val) => (val ? String(val).replace(',', '.') : '')}
             {...(typing === 'blur'
               ? { key: `${value}-${blurs}`, defaultValue: value, onBlur: e => { set(e.target.value); setBlurs(b => b + 1); }, onPressEnter: e => e.target.blur() }
               : { value, onChange: set })} />
         : <Button size={size} tabIndex={-1} style={{ minWidth: 72, pointerEvents: 'none', fontWeight: 600 }}>{value}{u ? ' ' + u : ''}</Button>}
-      <Button size={size} aria-label="Tăng" onClick={() => onChange(round(value + step))}>+{stepText}</Button>
+      <Button size={size} aria-label="Tăng" disabled={value >= ruleMax} onClick={() => onChange(Math.min(ruleMax, round(value + step)))}>+{stepText}</Button>
     </Space.Compact>
   );
 }
