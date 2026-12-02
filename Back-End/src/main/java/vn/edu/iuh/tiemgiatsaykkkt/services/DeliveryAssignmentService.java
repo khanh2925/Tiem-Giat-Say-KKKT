@@ -68,6 +68,9 @@ public class DeliveryAssignmentService {
     public DeliveryAssignmentResponse startTrip(Long id, Long staffId) {
         DeliveryAssignment a = shipperTask(id, staffId);
         requireStep(a, DeliveryStatus.ASSIGNED);
+        if (a.getExpectedDeliveryDate() != null && a.getExpectedDeliveryDate().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("Chưa đến ngày hẹn (" + dayFmt(a.getExpectedDeliveryDate()) + "), chưa thể bắt đầu chuyến");
+        }
         Order order = a.getOrder();
 
         if (isReturn(a)) {
