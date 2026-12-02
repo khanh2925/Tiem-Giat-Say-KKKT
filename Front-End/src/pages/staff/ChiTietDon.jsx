@@ -222,16 +222,20 @@ export default function ChiTietDon() {
             </Card>
 
             <Card size="small" title={`Ảnh tiếp nhận (${order.images.length})`} style={{ flex: 'none' }}
-              extra={<Button size="small" icon={<Icon name="camera" size={14} />} onClick={() => setAddingPhoto(true)}>Thêm ảnh</Button>}>
+              extra={order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && (
+                <Button size="small" icon={<Icon name="camera" size={14} />} onClick={() => setAddingPhoto(true)}>Thêm ảnh</Button>
+              )}>
               {order.images.length === 0 ? <Typography.Text type="secondary">Chưa có ảnh nào.</Typography.Text> : (
                 <Flex gap={10} style={{ overflowX: 'auto' }}>
                   {order.images.map(img => (
                     <Flex key={img.id} align="center" gap={8} style={{ flex: 'none', width: 230, padding: 6, border: '1px solid #E2E7EE', borderRadius: 8 }}>
                       <Image src={img.imgUrl} alt={img.note || 'Ảnh tiếp nhận'} width={48} height={48} style={{ objectFit: 'cover', borderRadius: 6 }} />
                       <Typography.Text type="secondary" ellipsis style={{ flex: 1, fontSize: 12.5 }}>{img.note || 'Không ghi chú'}</Typography.Text>
-                      <Popconfirm title="Xóa ảnh này?" okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => run(() => api.del(`/api/orders/${id}/images/${img.id}`), 'Đã xóa ảnh')}>
-                        <Button size="small" type="text" danger icon={<Icon name="x" size={14} />} aria-label="Xóa ảnh" />
-                      </Popconfirm>
+                      {order.status !== 'COMPLETED' && order.status !== 'CANCELLED' && (
+                        <Popconfirm title="Xóa ảnh này?" okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }} onConfirm={() => run(() => api.del(`/api/orders/${id}/images/${img.id}`), 'Đã xóa ảnh')}>
+                          <Button size="small" type="text" danger icon={<Icon name="x" size={14} />} aria-label="Xóa ảnh" />
+                        </Popconfirm>
+                      )}
                     </Flex>
                   ))}
                 </Flex>
