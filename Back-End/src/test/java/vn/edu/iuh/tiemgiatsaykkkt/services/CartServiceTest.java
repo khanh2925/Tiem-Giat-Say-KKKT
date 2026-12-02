@@ -159,4 +159,82 @@ class CartServiceTest {
         assertEquals(10L, response.getId());
         verify(detailRepository).save(any(CartDetail.class));
     }
+
+    @Test
+    void addItemRejectsFractionalItemAndInvalidKg() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service itemService = new Service();
+        itemService.setId(3L);
+        itemService.setName("Giặt vest");
+        itemService.setUnit("ITEM");
+        itemService.setIsActive(true);
+
+        Service kgService = new Service();
+        kgService.setId(2L);
+        kgService.setName("Giặt sấy thường");
+        kgService.setUnit("KG");
+        kgService.setIsActive(true);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(3L)).thenReturn(Optional.of(itemService));
+        when(serviceRepository.findById(2L)).thenReturn(Optional.of(kgService));
+
+        CartItemRequest fractionalItem = new CartItemRequest();
+        fractionalItem.setServiceId(3L);
+        fractionalItem.setQuantity(1.5);
+        assertThrows(IllegalArgumentException.class, () -> cartService.addItem(1L, fractionalItem));
+
+        for (double badKg : new double[]{0.05, 101.0, 2.55}) {
+            CartItemRequest req = new CartItemRequest();
+            req.setServiceId(2L);
+            req.setQuantity(badKg);
+            assertThrows(IllegalArgumentException.class, () -> cartService.addItem(1L, req));
+        }
+    }
+
+    @Test
+    void addItemAcceptsValidKgAndItem() {
+        Customer customer = new Customer();
+        customer.setId(1L);
+        Cart cart = new Cart();
+        cart.setId(10L);
+        cart.setCustomer(customer);
+
+        Service kgService = new Service();
+        kgService.setId(2L);
+        kgService.setName("Giặt sấy thường");
+        kgService.setUnit("KG");
+        kgService.setPrice(15000);
+        kgService.setIsActive(true);
+
+        Service itemService = new Service();
+        itemService.setId(3L);
+        itemService.setName("Giặt vest");
+        itemService.setUnit("ITEM");
+        itemService.setPrice(80000);
+        itemService.setIsActive(true);
+
+        when(cartRepository.findWithLockByCustomerId(1L)).thenReturn(Optional.of(cart));
+        when(serviceRepository.findById(2L)).thenReturn(Optional.of(kgService));
+        when(serviceRepository.findById(3L)).thenReturn(Optional.of(itemService));
+        when(detailRepository.findByCartIdAndServiceId(10L, 2L)).thenReturn(Optional.empty());
+        when(detailRepository.findByCartIdAndServiceId(10L, 3L)).thenReturn(Optional.empty());
+        when(detailRepository.save(any(CartDetail.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(detailRepository.findByCartId(10L)).thenReturn(List.of());
+
+        CartItemRequest kgReq = new CartItemRequest();
+        kgReq.setServiceId(2L);
+        kgReq.setQuantity(2.5);
+        cartService.addItem(1L, kgReq);
+
+        CartItemRequest itemReq = new CartItemRequest();
+        itemReq.setServiceId(3L);
+        itemReq.setQuantity(3.0);
+        cartService.addItem(1L, itemReq);
+    }
 }

@@ -245,9 +245,7 @@ public class OrderService {
         checkEditable(order);
 
         vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
-        if (item.getQuantity() <= 0) {
-            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
-        }
+        QuantityRule.check(service, item.getQuantity());
         OrderDetail detail = new OrderDetail();
         detail.setOrder(order);
         detail.setService(service);
@@ -271,9 +269,7 @@ public class OrderService {
         Order order = detail.getOrder();
         checkEditable(order);
 
-        if (item.getQuantity() <= 0) {
-            throw new IllegalArgumentException("Số lượng phải lớn hơn 0");
-        }
+        QuantityRule.check(detail.getService(), item.getQuantity());
         double old = detail.getQuantity();
         detail.setQuantity(item.getQuantity());
         if (item.getItemCondition() != null) {
@@ -524,9 +520,7 @@ public class OrderService {
         List<OrderDetail> details = new ArrayList<>();
         for (OrderItemRequest item : items) {
             vn.edu.iuh.tiemgiatsaykkkt.entities.Service service = findActiveService(item.getServiceId());
-            if (item.getQuantity() <= 0) {
-                throw new IllegalArgumentException("Số lượng dịch vụ " + service.getName() + " phải lớn hơn 0");
-            }
+            QuantityRule.check(service, item.getQuantity());
 
             OrderDetail detail = new OrderDetail();
             detail.setOrder(order);

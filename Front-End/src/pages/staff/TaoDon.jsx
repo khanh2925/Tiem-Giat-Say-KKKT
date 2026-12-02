@@ -6,7 +6,7 @@ import Icon from '../../components/common/Icon';
 import { PageHeader, Tabs, SearchBox, Loading, Empty, ErrorBox, Stepper, TotalRow, DoneHead, NextSteps, FULL_H, NameAvatar } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { useAuth, useBase } from '../../context/AuthContext';
-import { vnd, dateTime, unit, stepOf } from '../../utils/format';
+import { vnd, dateTime, unit, stepOf, chuanSoLuong } from '../../utils/format';
 
 // Gói hay gặp ở quầy: tìm dịch vụ có tên chứa `find`, đặt sẵn số lượng
 const PRESETS = [
@@ -196,7 +196,7 @@ export default function TaoDon() {
             {shown.map(s => {
               const qty = qtyOf(s.id);
               return (
-                <Card key={s.id} size="small" hoverable role="button" aria-label={`Thêm ${s.name}`} onClick={() => setQty(s, qty + stepOf(s.unit))}
+                <Card key={s.id} size="small" hoverable role="button" aria-label={`Thêm ${s.name}`} onClick={() => setQty(s, chuanSoLuong(s.unit, qty + stepOf(s.unit)))}
                   style={qty ? { borderColor: 'var(--brand)', background: '#EEF4FC' } : undefined}>
                   <Flex align="center" gap={10}>
                     <Badge count={qty}><Avatar shape="square" size={44} src={s.imageUrl} icon={<Icon name="shirt" />} /></Badge>
@@ -255,8 +255,8 @@ export default function TaoDon() {
                     <Button type="text" danger icon={<Icon name="trash" size={16} />} aria-label={`Bỏ ${s.name}`} onClick={() => setQty(s, 0)} />
                   </Flex>
                   <Flex align="center" gap={6} wrap style={{ marginTop: 6 }}>
-                    <Stepper typing="blur" value={quantity} unit={unit(s.unit)} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
-                    {s.unit === 'KG' && [1, 3, 5].map(k => <Button key={k} size="small" onClick={() => setQty(s, quantity + k)}>+{k}kg</Button>)}
+                    <Stepper typing="blur" value={quantity} unit={unit(s.unit)} rawUnit={s.unit} step={stepOf(s.unit)} min={0} label={`Số lượng ${s.name}`} onChange={v => setQty(s, v)} />
+                    {s.unit === 'KG' && [1, 3, 5].map(k => <Button key={k} size="small" onClick={() => setQty(s, chuanSoLuong('KG', quantity + k))}>+{k}kg</Button>)}
                   </Flex>
                 </List.Item>
               )} />

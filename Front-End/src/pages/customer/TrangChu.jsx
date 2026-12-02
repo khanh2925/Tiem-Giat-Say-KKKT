@@ -78,13 +78,12 @@ export default function TrangChu() {
   }
 
   // Thêm/bớt 1 đơn vị trong giỏ. Chưa đăng nhập thì chuyển sang đăng nhập
-  // Đặt số lượng 1 dịch vụ trong giỏ: 0 = bỏ khỏi giỏ, chưa có thì thêm; món tính theo cái làm tròn số nguyên
+  // Đặt số lượng 1 dịch vụ trong giỏ: 0 = bỏ khỏi giỏ, chưa có thì thêm
   async function setQty(s, q) {
     if (!me) return navigate('/khach/dang-nhap');
     if (busyIds[s.id]) return;
     const line = cart?.items.find(i => i.serviceId === s.id);
     const base = `/api/carts/${me.id}/items`;
-    if (s.unit !== 'KG') q = Math.round(q);
     setBusyIds(prev => ({ ...prev, [s.id]: true }));
     try {
       if (q <= 0) { if (line) { await api.del(`${base}/${line.id}`); setCart(await api.get(`/api/carts/${me.id}`)); } }
@@ -184,7 +183,7 @@ export default function TrangChu() {
               </div>
               <div className="tc-tile-foot">
                 <span><b className="tc-price">{vnd(s.price)}</b><Text type="secondary">/{unit(s.unit)}</Text></span>
-                {qty ? <Stepper typing="blur" value={qty} step={stepOf(s.unit)} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
+                {qty ? <Stepper typing="blur" value={qty} step={stepOf(s.unit)} rawUnit={s.unit} min={0} label={'Số lượng ' + s.name} onChange={v => setQty(s, v)} />
                   : <Button size="small" loading={!!busyIds[s.id]} icon={<Icon name="plus" size={14} />} onClick={() => setQty(s, 1)} aria-label={'Thêm ' + s.name}>Thêm</Button>}
               </div>
             </Card>

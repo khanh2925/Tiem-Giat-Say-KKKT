@@ -61,3 +61,13 @@ export function slotText(day, sessionName) {
 const UNIT = { KG: 'kg', ITEM: 'món' };
 export const unit = (u) => UNIT[u] || u;
 export const stepOf = (u) => (u === 'KG' ? 0.5 : 1);
+
+export const QTY = { KG: { min: 0.1, max: 100 }, ITEM: { min: 1, max: 100 } };
+// Đưa số gõ tay về đúng luật: kg 1 chữ số lẻ, món số nguyên, kẹp trong [min, max]
+export function chuanSoLuong(u, v) {
+  const { min, max } = QTY[u === 'KG' ? 'KG' : 'ITEM'];
+  const n = Number(String(v ?? '').replace(',', '.'));
+  if (!Number.isFinite(n)) return min;
+  const r = u === 'KG' ? Math.round(n * 10) / 10 : Math.round(n);
+  return Math.min(max, Math.max(min, r));
+}

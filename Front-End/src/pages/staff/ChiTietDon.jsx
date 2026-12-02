@@ -7,7 +7,7 @@ import OrderTimeline from '../../components/common/OrderTimeline';
 import { PageHeader, Loading, ErrorBox, Stepper, TotalRow, FULL_H } from '../../components/common/ui';
 import { api } from '../../services/api';
 import { ORDER_STATUS } from '../../constants/status';
-import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf } from '../../utils/format';
+import { vnd, orderCode, dateTime, shipText, slotText, unit, stepOf, QTY, chuanSoLuong } from '../../utils/format';
 import { parseGatewayReturn, withOnlineGateways } from '../../utils/payment';
 import { readPhoto } from '../../utils/image';
 import { useBase } from '../../context/AuthContext';
@@ -196,7 +196,7 @@ export default function ChiTietDon() {
               extra={editable ? <Button size="small" icon={<Icon name="plus" size={14} />} onClick={() => setAdding(true)}>Thêm dịch vụ</Button> : <Tag>Đã khóa sửa</Tag>}>
               <List dataSource={order.items} rowKey="detailId" renderItem={item => (
                 <List.Item actions={[
-                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{item.quantity} {unit(item.unit)}</b>,
+                  editable ? <Stepper key="q" value={item.quantity} unit={unit(item.unit)} rawUnit={item.unit} step={stepOf(item.unit)} onChange={v => changeQty(item, v)} /> : <b key="q">{item.quantity} {unit(item.unit)}</b>,
                   <b key="t" style={{ display: 'inline-block', minWidth: 90, textAlign: 'right' }}>{vnd(item.subtotal)}</b>,
                   editable && (
                     <Popconfirm key="x" title={`Xóa "${item.serviceName}" khỏi đơn?`} description="Đã gọi xác nhận với khách." okText="Xóa" cancelText="Hủy" okButtonProps={{ danger: true }}
@@ -295,8 +295,13 @@ export default function ChiTietDon() {
 // Hộp thêm dịch vụ vào đơn (chỉ sau khi đã gọi khách)
 function AddItemModal({ order, services, run, onClose }) {
   const [form] = Form.useForm();
+  const serviceId = Form.useWatch('serviceId', form);
+  const svc = services.find(s => s.id === serviceId);
+  const u = svc?.unit === 'KG' ? 'KG' : 'ITEM';
+  const { min, max } = QTY[u];
   const save = async (values) => {
-    if (await run(() => api.post(`/api/orders/${order.id}/details`, { ...values, itemCondition: values.itemCondition || '' }), 'Đã thêm dịch vụ')) onClose();
+    const qty = chuanSoLuong(u, values.quantity);
+    if (await run(() => api.post(`/api/orders/${order.id}/details`, { ...values, quantity: qty, itemCondition: values.itemCondition || '' }), 'Đã thêm dịch vụ')) onClose();
   };
   return (
     <Modal open title="Thêm dịch vụ" okText="Lưu" cancelText="Hủy" onCancel={onClose} onOk={() => form.submit()} destroyOnHidden>
@@ -306,8 +311,8 @@ function AddItemModal({ order, services, run, onClose }) {
           <Select showSearch optionFilterProp="label" placeholder="Chọn dịch vụ…" options={services.map(s => ({ value: s.id, label: `${s.name} · ${vnd(s.price)}/${unit(s.unit)}` }))} />
         </Form.Item>
         <Flex gap={12}>
-          <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: 'number', min: 0.5, message: 'Tối thiểu 0,5' }]} style={{ flex: 1 }}>
-            <InputNumber min={0.5} step={0.5} style={{ width: '100%' }} />
+          <Form.Item name="quantity" label="Số lượng" rules={[{ required: true, type: 'number', min, max, message: u === 'KG' ? 'Từ 0,1 đến 100 kg' : 'Số nguyên từ 1 đến 100' }]} style={{ flex: 1 }}>
+            <InputNumber min={min} max={max} step={stepOf(u)} precision={u === 'KG' ? 1 : 0} style={{ width: '100%' }} />
           </Form.Item>
           <Form.Item name="itemCondition" label="Tình trạng" style={{ flex: 2 }}>
             <Input placeholder="Nếu có" />
