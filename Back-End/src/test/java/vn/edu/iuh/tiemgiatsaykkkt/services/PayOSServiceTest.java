@@ -300,6 +300,30 @@ class PayOSServiceTest {
         verify(paymentRepository, never()).save(any());
     }
 
+    @Test
+    void deliveryPayosAutoCancelsPendingLinkWhenOrderAlreadyPaid() {
+        long code = 10_000_456L;
+        Order order = sampleOrder(10L, OrderStatus.DELIVERING, 30_000.0);
+        order.setDeliveryPayosCode(code);
+        order.setDeliveryPayosUrl("https://pay.payos.vn/web/pending");
+        Payment existing = new Payment();
+        existing.setAmount(30_000.0);
+        existing.setStatus(PaymentStatus.SUCCESS);
+
+        PaymentLink pending = deliveryLink(code, PaymentLinkStatus.PENDING);
+        PaymentLink cancelled = deliveryLink(code, PaymentLinkStatus.CANCELLED);
+        when(paymentRequests.get(code)).thenReturn(pending);
+        when(paymentRequests.cancel(code)).thenReturn(cancelled);
+
+        var checkout = service.deliveryCheckout(order, existing, PayOSService.DeliveryAction.CHECK);
+
+        assertTrue(checkout.paid());
+        assertFalse(checkout.pending());
+        assertNull(order.getDeliveryPayosUrl());
+        assertNull(order.getDeliveryPayosCode());
+        verify(paymentRequests).cancel(code);
+    }
+
     private PaymentLink deliveryLink(long code, PaymentLinkStatus status) {
         PaymentLink link = new PaymentLink();
         link.setId("payos-link");

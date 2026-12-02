@@ -78,8 +78,9 @@ public class PayOSService {
 
     // DeliveryAssignmentService keeps the order locked while creating, checking or canceling the link.
     DeliveryCheckout deliveryCheckout(Order order, Payment payment, DeliveryAction action) {
+        boolean alreadyPaid = order.isPaidInFull(order.getPayment()) || order.isPaidInFull(payment);
         if (order.getDeliveryPayosUrl() != null) {
-            syncDeliveryCheckout(order, payment, action == DeliveryAction.CANCEL);
+            syncDeliveryCheckout(order, payment, action == DeliveryAction.CANCEL || alreadyPaid);
         }
         boolean paid = order.isPaidInFull(order.getPayment()) || order.isPaidInFull(payment);
         if (!paid && order.getDeliveryPayosUrl() == null && action == DeliveryAction.CREATE) {
