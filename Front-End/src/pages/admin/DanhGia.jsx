@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { App, Avatar, Badge, Button, Card, Col, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Row, Select, Statistic, Tag, Typography, theme } from 'antd';
+import { App, Avatar, Badge, Button, Card, Col, Divider, Flex, List, Menu, Popconfirm, Progress, Rate, Row, Select, Statistic, Table, Tag, Typography, theme } from 'antd';
 import { api } from '../../services/api';
 import Icon from '../../components/common/Icon';
 import { PageHeader, SearchBox, ErrorBox } from '../../components/common/ui';
@@ -65,27 +65,29 @@ export default function DanhGia() {
         <SearchBox value={keyword} onChange={setKeyword} placeholder="Tên khách, mã đơn, dịch vụ, nội dung" />
       </PageHeader>
 
-      {/* 2 bảng xếp hạng song song: Top 5 tốt nhất & Top 5 cần cải thiện */}
+      {/* 2 bảng xếp hạng song song: Dịch vụ tốt nhất & Dịch vụ cần cải thiện */}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={12}>
           <ServiceRankCard
-            title="Top 5 dịch vụ đánh giá tốt nhất"
-            subtitle="Từ 4.0 sao trở lên"
+            title="Dịch vụ đánh giá tốt nhất"
+            badgeText="Top 5"
+            hint="Bấm dòng để xem đánh giá"
             items={stats.bestServices || []}
             selectedService={serviceName}
             onSelect={toggleServiceFilter}
-            emptyText="Chưa có dịch vụ nào đạt từ 4.0 sao trở lên."
+            emptyText="Chưa có dịch vụ nào đạt mức đánh giá tốt."
             variant="best"
           />
         </Col>
         <Col xs={24} lg={12}>
           <ServiceRankCard
-            title="Top 5 dịch vụ cần cải thiện"
-            subtitle="Dưới 3.5 sao hoặc có đánh giá 1–2 sao"
+            title="Dịch vụ cần cải thiện"
+            badgeText="Cần chú ý"
+            hint="Bấm dòng để xem đánh giá"
             items={stats.needImprovementServices || []}
             selectedService={serviceName}
             onSelect={toggleServiceFilter}
-            emptyText="Tuyệt vời! Hiện chưa có dịch vụ nào dưới ngưỡng chất lượng."
+            emptyText="Tốt! Chưa có dịch vụ nào bị đánh giá thấp."
             variant="improve"
           />
         </Col>
@@ -93,11 +95,11 @@ export default function DanhGia() {
 
       <Flex gap={20} style={{ minHeight: 460 }}>
         {/* Điểm trung bình + phân bố sao (bấm 1 dòng để lọc, bấm lại để bỏ lọc) */}
-        <Card title="Điểm trung bình" size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
+        <Card title={serviceName ? `Điểm trung bình · ${serviceName}` : 'Điểm trung bình'} size="small" style={{ width: 300, flex: 'none', display: 'flex', flexDirection: 'column' }}
           styles={{ body: { flex: 1, overflowY: 'auto' } }}>
           <Statistic value={avg.toFixed(1)} suffix="/5" valueStyle={{ fontSize: 34, fontWeight: 700 }} />
-          <Rate disabled value={Math.round(avg)} style={{ fontSize: 18 }} />
-          <div><Typography.Text type="secondary">{visible.length} lượt đánh giá{reviews.length > visible.length ? ` · ${reviews.length - visible.length} đã ẩn` : ''}</Typography.Text></div>
+          <Rate disabled allowHalf value={Math.round(avg * 2) / 2} style={{ fontSize: 18 }} />
+          <div><Typography.Text type="secondary">{visible.length} lượt đánh giá{scopedReviews.length > visible.length ? ` · ${scopedReviews.length - visible.length} đã ẩn` : ''}</Typography.Text></div>
           <Divider style={{ margin: '14px 0 6px' }} />
           <Menu mode="inline" selectedKeys={[String(star)]} style={{ border: 0 }} onClick={({ key }) => setStar(Number(key) === star ? 0 : Number(key))}
             items={[{ key: '0', label: 'Mọi số sao' }, ...[5, 4, 3, 2, 1].map(n => ({
@@ -141,75 +143,87 @@ export default function DanhGia() {
   );
 }
 
-function ServiceRankCard({ title, subtitle, items, selectedService, onSelect, emptyText, variant }) {
+function ServiceRankCard({ title, badgeText, hint, items, selectedService, onSelect, emptyText, variant }) {
   const isImprove = variant === 'improve';
   const accentColor = isImprove ? '#CF1322' : '#389E0D';
   const activeBg = isImprove ? '#FFF2F0' : '#F6FFED';
-  const activeBorder = isImprove ? '#FFCCC7' : '#B7EB8F';
+
+  const columns = [
+    {
+      title: '#',
+      key: 'rank',
+      width: 44,
+      align: 'center',
+      render: (_, __, idx) => <Badge count={idx + 1} color={isImprove ? '#FF4D4F' : '#52C41A'} />
+    },
+    {
+      title: 'Dịch vụ',
+      dataIndex: 'serviceName',
+      ellipsis: true,
+      render: (name) => (
+        <Flex align="center" gap={6}>
+          <Typography.Text strong ellipsis>{name}</Typography.Text>
+          {selectedService === name && <Tag color={isImprove ? 'error' : 'success'} style={{ margin: 0 }}>Đang lọc</Tag>}
+        </Flex>
+      )
+    },
+    {
+      title: 'Điểm TB',
+      dataIndex: 'avgRating',
+      width: 90,
+      align: 'right',
+      render: (v) => <Typography.Text strong style={{ color: accentColor }}>{Number(v).toFixed(1)} / 5 ★</Typography.Text>
+    },
+    ...(isImprove ? [{
+      title: 'Đánh giá thấp',
+      dataIndex: 'lowReviews',
+      width: 112,
+      align: 'right',
+      render: (n) => n > 0
+        ? <Tag color="error" style={{ margin: 0, fontWeight: 600 }}>{n} lượt 1–2★</Tag>
+        : <Typography.Text type="secondary">—</Typography.Text>
+    }] : []),
+    {
+      title: 'Tổng lượt',
+      dataIndex: 'totalReviews',
+      width: 84,
+      align: 'right',
+      render: (n) => <Typography.Text type="secondary">{n} lượt</Typography.Text>
+    }
+  ];
 
   return (
     <Card
       size="small"
       title={(
         <Flex justify="space-between" align="center" wrap gap={8}>
-          <Typography.Text strong style={{ color: accentColor }}>{title}</Typography.Text>
-          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{subtitle}</Typography.Text>
+          <Flex align="center" gap={8}>
+            <Typography.Text strong style={{ color: accentColor }}>{title}</Typography.Text>
+            <Tag color={isImprove ? 'error' : 'success'} style={{ margin: 0 }}>{badgeText}</Tag>
+          </Flex>
+          <Typography.Text type="secondary" style={{ fontSize: 12, fontWeight: 400 }}>{hint}</Typography.Text>
         </Flex>
       )}
+      styles={{ body: { padding: items.length === 0 ? 16 : 0 } }}
       style={{ height: '100%' }}
     >
       {items.length === 0 ? (
-        <Typography.Text type={isImprove ? 'success' : 'secondary'} style={{ display: 'block', padding: '8px 0' }}>
-          {emptyText}
-        </Typography.Text>
+        <Typography.Text type={isImprove ? 'success' : 'secondary'}>{emptyText}</Typography.Text>
       ) : (
-        <Flex vertical gap={8}>
-          {items.map((item, idx) => {
-            const active = selectedService === item.serviceName;
-            return (
-              <Flex
-                key={item.serviceId ?? item.serviceName}
-                align="center"
-                justify="space-between"
-                gap={10}
-                onClick={() => onSelect(item.serviceName)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onSelect(item.serviceName); } }}
-                style={{
-                  padding: '8px 10px',
-                  borderRadius: 8,
-                  cursor: 'pointer',
-                  background: active ? activeBg : '#FAFAFA',
-                  border: `1px solid ${active ? activeBorder : '#F0F0F0'}`,
-                  transition: 'all 0.15s ease'
-                }}
-              >
-                <Flex align="center" gap={10} style={{ minWidth: 0, flex: 1 }}>
-                  <Badge count={idx + 1} color={isImprove ? '#FF4D4F' : '#52C41A'} />
-                  <Typography.Text strong ellipsis style={{ flex: 1 }}>
-                    {item.serviceName}
-                  </Typography.Text>
-                  {active && <Tag color={isImprove ? 'error' : 'success'} style={{ margin: 0 }}>Đang lọc</Tag>}
-                </Flex>
-
-                <Flex align="center" gap={8} wrap={false}>
-                  {isImprove && item.lowReviews > 0 && (
-                    <Tag color="error" style={{ margin: 0, fontWeight: 600 }}>
-                      {item.lowReviews} lượt 1–2★
-                    </Tag>
-                  )}
-                  <Typography.Text strong style={{ color: accentColor }}>
-                    {Number(item.avgRating).toFixed(1)}/5 ★
-                  </Typography.Text>
-                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                    ({item.totalReviews} lượt)
-                  </Typography.Text>
-                </Flex>
-              </Flex>
-            );
+        <Table
+          size="small"
+          pagination={false}
+          rowKey={(r) => r.serviceId ?? r.serviceName}
+          dataSource={items}
+          columns={columns}
+          onRow={(record) => ({
+            onClick: () => onSelect(record.serviceName),
+            style: {
+              cursor: 'pointer',
+              background: selectedService === record.serviceName ? activeBg : undefined
+            }
           })}
-        </Flex>
+        />
       )}
     </Card>
   );
