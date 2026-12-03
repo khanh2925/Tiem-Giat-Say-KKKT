@@ -9,7 +9,8 @@ const QUICK = [
   'Giặt áo vest giá bao nhiêu?',
   'Phí giao nhận bao nhiêu?',
   'Giao hụt 2 lần thì sao?',
-  'Có khuyến mãi gì không?'
+  'Có khuyến mãi gì không?',
+  'Đơn của tôi tới đâu rồi?'
 ];
 
 // Hiện chữ của AI: mỗi dòng 1 đoạn, **chữ** thành in đậm, bỏ dấu gạch đầu dòng markdown
@@ -75,7 +76,7 @@ export default function ChatWidget() {
       </Space>}
       styles={{ body: { padding: 0, flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } }}>
       <div className="chat-list" ref={listRef} aria-live="polite">
-        <div className="chat-msg">Chào bạn, mình là trợ lý của tiệm. Bạn cần hỏi giá, phí giao nhận hay khuyến mãi?</div>
+        <div className="chat-msg">Chào bạn, mình là trợ lý của tiệm. Bạn cần hỏi giá, phí giao nhận, khuyến mãi hay tình trạng đơn?</div>
         {msgs.map((m, i) => (
           <div key={i} className={'chat-msg' + (m.me ? ' me' : '') + (m.bad ? ' bad' : '')}>
             {m.me ? m.text : <MdText text={m.text} />}

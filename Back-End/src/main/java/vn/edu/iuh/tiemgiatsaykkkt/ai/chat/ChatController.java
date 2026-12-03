@@ -6,6 +6,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+import vn.edu.iuh.tiemgiatsaykkkt.security.CurrentUser;
 
 // Chatbot (phần Khôi): POST /api/chat  body {message, sessionId}
 @RestController
@@ -14,12 +15,13 @@ import org.springframework.web.bind.annotation.RestController;
 public class ChatController {
 
     private final ChatService chatService;
+    private final CurrentUser me;   // người đang đăng nhập: tool tra đơn chỉ trả đơn của chính khách này
 
     @PostMapping
     public ResponseEntity<?> chat(@RequestBody ChatRequest request) {
         if (request.getMessage() == null || request.getMessage().trim().isEmpty()) {
             return ResponseEntity.badRequest().body("Thiếu message");
         }
-        return ResponseEntity.ok(chatService.chat(request));
+        return ResponseEntity.ok(chatService.chat(request, me.customerIdOrNull()));
     }
 }

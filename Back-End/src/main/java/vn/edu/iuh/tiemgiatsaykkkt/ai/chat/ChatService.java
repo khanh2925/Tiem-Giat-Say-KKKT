@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -22,7 +23,7 @@ import java.util.concurrent.TimeoutException;
  * Một lần gọi chat đi qua các bước (Spring AI làm tự động nhờ cấu hình ở AiConfig):
  *   1. MessageChatMemoryAdvisor lấy các câu trước của cùng sessionId gắn vào.
  *   2. QuestionAnswerAdvisor tìm trong vector store, dán "Thông tin tham khảo" vào prompt (RAG).
- *   3. Gửi Gemini. Nếu Gemini thấy cần số liệu, nó yêu cầu gọi tool (timDichVu, phiShip...),
+ *   3. Gửi Gemini. Nếu Gemini thấy cần số liệu, nó yêu cầu gọi tool (traCuuDon, timDichVu, phiShip...),
  *      Spring AI chạy hàm Java, trả kết quả lại cho Gemini, Gemini viết câu trả lời cuối.
  *   4. Câu hỏi + câu trả lời được lưu vào ChatMemory cho lần sau.
  */
@@ -44,7 +45,8 @@ public class ChatService {
         this.timeoutSeconds = timeoutSeconds;
     }
 
-    public ChatResponse chat(ChatRequest request) {
+    // customerId lấy từ phiên đăng nhập (ChatController), null nếu chưa đăng nhập; khách không tự khai được
+    public ChatResponse chat(ChatRequest request, Long customerId) {
         String sessionId = request.getSessionId();
         if (sessionId == null || sessionId.isBlank()) {
             sessionId = UUID.randomUUID().toString();   // cuộc trò chuyện mới
@@ -58,6 +60,7 @@ public class ChatService {
                 .system(AiConfig.SYSTEM_PROMPT + "\nHôm nay là " + LocalDate.now() + ".")   // để bot đổi "mai", "thứ 7" ra ngày
                 .user(request.getMessage())
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .toolContext(Map.of("customerId", customerId == null ? 0L : customerId))   // OrderTools đọc ở đây
                 .call()
                 .content());
 
