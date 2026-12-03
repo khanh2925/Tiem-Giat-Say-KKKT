@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { App, Button, Card, Flex, Input, Tag, Typography, theme } from 'antd';
+import { App, Button, Card, Flex, Input, Typography, theme } from 'antd';
 import Icon from '../../components/common/Icon';
 import { Tabs, Loading, Empty, ErrorBox, Stepper } from '../../components/common/ui';
 import { api, trackEvent } from '../../services/api';
@@ -11,12 +11,6 @@ import { MdText } from '../../components/customer/ChatWidget';
 import './TrangChu.css';
 
 const { Text, Title } = Typography;
-
-// Điểm giống nghĩa (0..1) từ tìm kiếm AI -> nhãn mức phù hợp
-function matchLabel(score) {
-  const level = score >= 0.65 ? 'Rất phù hợp' : score >= 0.55 ? 'Phù hợp' : 'Có thể phù hợp';
-  return level + ' · ' + score.toFixed(2).replace('.', ',');
-}
 
 // Màn Dịch vụ & bảng giá (trang chủ khách): tìm theo nghĩa, danh mục, thêm vào giỏ
 export default function TrangChu() {
@@ -100,11 +94,11 @@ export default function TrangChu() {
   if (loading) return <Loading />;
   if (error) return <ErrorBox text={error} />;
 
-  // Chọn danh sách dịch vụ cần hiện + nhãn mức phù hợp trên mỗi thẻ (khi tìm theo nghĩa)
+  // Chọn danh sách dịch vụ cần hiện (khi tìm theo nghĩa thì giữ thứ tự gần nghĩa nhất)
   const byId = Object.fromEntries(services.map(s => [s.id, s]));
-  let shown = [], tags = {};
+  let shown = [];
   if (results) {
-    results.forEach(r => { if (byId[r.serviceId]) { shown.push(byId[r.serviceId]); tags[r.serviceId] = matchLabel(r.score); } });
+    shown = results.map(r => byId[r.serviceId]).filter(Boolean);
   } else if (cat === 'REC') {
     shown = (rec?.trending || []).map(t => byId[t.serviceId]).filter(Boolean);
   } else if (cat === 'ALL') {
@@ -170,7 +164,6 @@ export default function TrangChu() {
                 <Flex vertical gap={2} align="flex-start">
                   <Text strong>{s.name}</Text>
                   <Text type="secondary" style={{ fontSize: 12.5 }}>{s.categoryName}</Text>
-                  {tags[s.id] && <Tag color="purple" bordered={false}>{tags[s.id]}</Tag>}
                 </Flex>
               </div>
               <div className="tc-tile-foot">

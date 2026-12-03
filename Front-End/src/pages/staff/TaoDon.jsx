@@ -209,14 +209,14 @@ export default function TaoDon() {
         {/* Phải: khách, các món (cuộn), ghi chú, tiền; nút Tạo đơn luôn ở đáy */}
         <Card size="small" title="Đơn đang tạo" className="td-order" style={{ ...fillCard, flex: '1 1 380px', maxHeight: FULL_H }} styles={{ body: { ...fillBody, padding: 0 } }}>
           <Flex vertical gap={8} style={{ padding: 12, borderBottom: '1px solid #E2E7EE' }}>
-            <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
-              enterButton="Tìm" placeholder="SĐT hoặc tên khách…" aria-label="SĐT hoặc tên khách" />
+            {/* Đã chọn khách thì ẩn ô tìm, bấm "Đổi khách" để tìm lại */}
+            {!customer && <Input.Search value={phone} onChange={e => { setPhone(e.target.value); setFound(null); }} onSearch={findCustomer}
+              enterButton="Tìm" placeholder="SĐT hoặc tên khách…" aria-label="SĐT hoặc tên khách" />}
             {customer ? (
-              // Đã chọn: khung viền xanh đậm, dấu ✓ và chữ "Khách của đơn" để không lẫn với danh sách kết quả tìm
+              // Đã chọn: khung viền xanh đậm để không lẫn với danh sách kết quả tìm
               <Flex align="center" gap={10} style={{ padding: '8px 10px', borderRadius: 8, background: '#EEF4FC', border: '1.5px solid var(--brand)' }}>
                 <NameAvatar name={customer.name} />
                 <Flex vertical style={{ flex: 1, minWidth: 0 }}>
-                  <Typography.Text type="success" style={{ fontSize: 12 }}><Icon name="check" size={13} /> Khách của đơn</Typography.Text>
                   <b>{customer.name}</b><Typography.Text type="secondary" style={{ fontSize: 12.5 }}>{customer.phoneNumber}</Typography.Text>
                 </Flex>
                 <Button size="small" onClick={() => setCustomer(null)}>Đổi khách</Button>
@@ -269,7 +269,7 @@ export default function TaoDon() {
               </Flex>
               <Select value={backValue} onChange={setBack} aria-label="Giờ giao" placeholder="Giờ giao" options={slots} />
             </>}
-            <Input value={note} onChange={e => setNote(e.target.value)} aria-label="Ghi chú đơn" placeholder="Ghi chú tình trạng đồ: vết bẩn, rách nhẹ, phai màu…" />
+            <Input value={note} onChange={e => setNote(e.target.value)} aria-label="Ghi chú đơn" placeholder="Ghi chú đơn: dặn dò của khách, vd giặt riêng đồ trắng…" />
             {promotions.length > 0 && (
               <Select allowClear aria-label="Khuyến mãi" placeholder="Không dùng khuyến mãi" value={promotionId} onChange={v => setPromotionId(v ?? null)}
                 options={promotions.map(p => ({ value: p.id, label: `${p.name} (−${p.discount}%)` }))} />

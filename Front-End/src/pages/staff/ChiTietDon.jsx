@@ -266,7 +266,7 @@ export default function ChiTietDon() {
               extra={<Button size="small" icon={<Icon name="phone" size={14} />} href={`tel:${order.customerPhone}`}>Gọi</Button>}>
               <Descriptions size="small" column={1} items={[
                 order.receiverPhone && order.receiverPhone !== order.customerPhone && { key: 'r', label: 'Người nhận', children: `${order.receiverName || ''} ${order.receiverPhone}` },
-                { key: 'a', label: 'Địa chỉ', children: order.receiverStreet ? `${order.receiverStreet}, ${order.deliveryAreaName || ''}` : 'Gửi và nhận đồ tại quầy' },
+                order.receiverStreet && { key: 'a', label: 'Địa chỉ', children: `${order.receiverStreet}, ${order.deliveryAreaName || ''}` },   // đơn tại quầy: tiêu đề đã ghi, không lặp
                 order.receivingStaffName && { key: 's', label: 'NV tiếp nhận', children: order.receivingStaffName },
                 order.note && { key: 'n', label: 'Ghi chú', children: <span style={{ whiteSpace: 'pre-line' }}>{order.note}</span> }
               ].filter(Boolean)} />

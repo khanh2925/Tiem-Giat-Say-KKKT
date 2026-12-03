@@ -6,7 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import Icon from '../../components/common/Icon';
 import StatusChip from '../../components/common/StatusChip';
 import OrderTimeline from '../../components/common/OrderTimeline';
-import { Tabs, Loading, ErrorBox } from '../../components/common/ui';
+import { Tabs, Loading, ErrorBox, SearchBox } from '../../components/common/ui';
 import { vnd, orderCode, dateTime, shipText, slotText, qtyText } from '../../utils/format';
 import { isPayOSMethod, isVNPayMethod, parseGatewayReturn } from '../../utils/payment';
 import { OrderLines, OrderProgress, OrderTitle, PickList } from './KhachChung';
@@ -24,6 +24,7 @@ export default function DonCuaToi() {
   const [reviewedIds, setReviewedIds] = useState([]);
   const [error, setError] = useState('');
   const [tab, setTab] = useState('active');
+  const [keyword, setKeyword] = useState('');
   const [selId, setSelId] = useState(navOrderId); // null = điện thoại đang xem danh sách
   const [payment, setPayment] = useState(null);
   const [payMethods, setPayMethods] = useState([]);
@@ -89,8 +90,11 @@ export default function DonCuaToi() {
     }
   }, [searchParams, orders]);
 
-  const activeList = (orders || []).filter(o => !DONE.includes(o.status));
-  const doneList = (orders || []).filter(o => DONE.includes(o.status));
+  // Tra cứu đơn của mình (UC24): gõ mã đơn (97, DH-0097) hoặc tên dịch vụ
+  const kw = keyword.trim().toLowerCase();
+  const found = (orders || []).filter(o => !kw || [orderCode(o.id), ...o.items.map(i => i.serviceName)].some(t => t.toLowerCase().includes(kw)));
+  const activeList = found.filter(o => !DONE.includes(o.status));
+  const doneList = found.filter(o => DONE.includes(o.status));
   const list = tab === 'active' ? activeList : doneList;
   const current = list.find(o => o.id === selId) || list[0];
 
@@ -116,7 +120,10 @@ export default function DonCuaToi() {
       )}
       <div className={'kh-split kh-toggle kh-fill' + (selId ? ' has-detail' : '')}>
         <Card className="kh-pane kh-listpane" title={<Tabs items={tabs} value={tab} onChange={switchTab} />} styles={{ body: { padding: 0 } }}>
-          <PickList items={list} activeId={current?.id} onPick={setSelId} empty="Chưa có đơn nào ở mục này." render={o => (
+          <div style={{ padding: '12px 20px 4px' }}>
+            <SearchBox value={keyword} onChange={v => { setKeyword(v); setSelId(null); }} placeholder="Mã đơn hoặc dịch vụ" style={{ width: '100%' }} />
+          </div>
+          <PickList items={list} activeId={current?.id} onPick={setSelId} empty={kw ? 'Không có đơn nào khớp.' : 'Chưa có đơn nào ở mục này.'} render={o => (
             <Flex vertical gap={2}>
               <Flex align="center" justify="space-between" gap={8}><span className="mono">{orderCode(o.id)}</span><StatusChip status={o.status} /></Flex>
               <Text strong ellipsis>{o.items.map(i => `${i.serviceName} × ${qtyText(i.quantity, i.unit)}`).join(' · ') || 'Chờ tiệm kiểm đồ'}</Text>

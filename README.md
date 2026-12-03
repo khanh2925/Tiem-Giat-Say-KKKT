@@ -81,7 +81,43 @@ cd Front-End && npm install && npm run dev
 
 Mở `http://localhost:5173`. Vite chuyển mọi lời gọi `/api/...` sang cổng 8080 nên không vướng CORS. Thử trên điện thoại cùng Wi-Fi: `npm run dev -- --host` rồi mở địa chỉ `Network:` mà Vite in ra.
 
-## 5. Tài khoản mẫu
+## 5. Bản deploy trên VPS
+
+Bản chạy thử: **http://160.236.192.233:8088** (http thường, chưa có tên miền). Dữ liệu và tài khoản giống dữ liệu mẫu ở mục 6.
+
+Toàn bộ nằm trong thư mục `/opt/kkkt` trên VPS, chạy bằng Docker Compose, gồm 4 container:
+
+| Container | Image | Việc |
+|---|---|---|
+| `web` | `nginx:alpine` | Phục vụ Front-End đã build (`web/`), chuyển `/api/...` sang `api` giống Vite lúc dev. Mở ra ngoài ở cổng 8088 |
+| `api` | `eclipse-temurin:21-jre` | Chạy `app.jar` (Back-End đã build), đọc `.env` (key Gemini, PayOS, VNPay) |
+| `db` | `mariadb:11.8` | MariaDB, chỉ dùng trong mạng nội bộ của Docker |
+| `mongo` | `mongo:7` | MongoDB, chỉ dùng trong mạng nội bộ của Docker |
+
+Không sửa code hay `application.properties` để deploy: địa chỉ CSDL được đổi lúc chạy bằng tham số `--spring.datasource.url=jdbc:mariadb://db:3306/...` và `--spring.data.mongodb.uri=mongodb://mongo:27017/...`. Link trả về của PayOS và VNPay đặt qua biến môi trường theo địa chỉ VPS.
+
+Cập nhật bản mới:
+
+1. Build ở máy: `cd Back-End && mvn -DskipTests package` và `cd Front-End && npm run build`.
+2. Chép `Back-End/target/tiemgiatsaykkkt-0.0.1-SNAPSHOT.jar` lên VPS thành `/opt/kkkt/app.jar`, chép nội dung `Front-End/dist/` vào `/opt/kkkt/web/`.
+3. Trên VPS:
+   ```bash
+   cd /opt/kkkt && docker compose restart api web
+   ```
+
+Nạp lại dữ liệu mẫu (chép `sample_data.sql`, `mongo_seed.js` vào `/opt/kkkt/db/` trước):
+
+```bash
+cd /opt/kkkt && docker compose exec -T db mariadb -uroot -psapassword < db/sample_data.sql && docker compose exec -T mongo mongosh --quiet tiemgiatsaykkkt < db/mongo_seed.js && docker compose restart api
+```
+
+Xem log Back-End:
+
+```bash
+cd /opt/kkkt && docker compose logs -f api
+```
+
+## 6. Tài khoản mẫu
 
 Mật khẩu mọi tài khoản: `123456`.
 
@@ -108,7 +144,7 @@ Dữ liệu mẫu có sẵn để demo:
 
 Một vài tình huống đã dựng sẵn: shipper `ship@kkkt.vn` có lượt lấy và giao hôm nay; 1 đơn đang giao; 1 đơn giao hụt chờ hẹn lại; 1 đơn giao hụt 2 lần chuyển về quầy; 1 đơn để quá 30 ngày chưa lấy; 1 đơn lấy hụt 2 lần bị hủy.
 
-## 6. Kiểm thử
+## 7. Kiểm thử
 
 Test Back-End (JUnit 5 + Mockito, gồm test service và controller, có cả trường hợp lỗi):
 
@@ -120,7 +156,7 @@ Kết quả gần nhất: 191 test, không lỗi. Test không cần MariaDB hay 
 
 Test API bằng Postman: các bộ request nằm trong `postman/collections/`, mỗi thành viên một bộ (`KH-` Khánh, `KA-` Kha, `TH-` Thanh, `KO-` Khôi). Mở thư mục dự án bằng Postman Desktop (Local workspace), chạy request đăng nhập đầu bộ trước, các request sau tự dùng cookie phiên.
 
-## 7. Hai cơ sở dữ liệu
+## 8. Hai cơ sở dữ liệu
 
 | CSDL | Lưu gì | Vì sao |
 |---|---|---|
@@ -129,7 +165,7 @@ Test API bằng Postman: các bộ request nằm trong `postman/collections/`, m
 
 Hai CSDL không chung giao dịch: nhật ký chỉ ghi sang MongoDB sau khi MariaDB lưu thành công (`OrderLogService`). MongoDB tắt thì đơn vẫn chạy, chỉ thiếu nhật ký.
 
-## 8. Quy trình đơn hàng
+## 9. Quy trình đơn hàng
 
 `PENDING` (chờ tiếp nhận) → `PENDING_PAYMENT` (đã nhận, chờ kiểm) → `PROCESSING` (đang giặt sấy) → `READY_FOR_PICKUP` (đã xong, chờ nhận) → `COMPLETED`.
 
@@ -139,7 +175,7 @@ Hai CSDL không chung giao dịch: nhật ký chỉ ghi sang MongoDB sau khi Mar
 - Thu tiền một lần, lúc khách nhận lại đồ; thu xong đơn tự hoàn tất. Đơn đã giặt hoặc đã thu tiền không hủy được.
 - Back-End chặn mọi bước đi tắt, lỗi nghiệp vụ trả 400 kèm câu tiếng Việt.
 
-## 9. Cấu trúc mã nguồn
+## 10. Cấu trúc mã nguồn
 
 ```
 Back-End/src/main/java/vn/edu/iuh/tiemgiatsaykkkt
@@ -167,7 +203,7 @@ documents          nghiệp vụ, thiết kế CSDL, UML, báo cáo, nhật ký 
 
 Phân quyền: chưa đăng nhập gọi API riêng tư trả 401, sai vai trò trả 403. Luật theo đường dẫn khai báo một chỗ trong `security/SecurityConfig.java`; dữ liệu của khách luôn kiểm qua `CurrentUser`, không tin id trình duyệt gửi lên. Mật khẩu lưu dạng BCrypt.
 
-## 10. Tài liệu
+## 11. Tài liệu
 
 | File | Nội dung |
 |---|---|
@@ -178,7 +214,7 @@ Phân quyền: chưa đăng nhập gọi API riêng tư trả 401, sai vai trò 
 | `documents/ai/HuongDan_SpringAI.md` | Khung chat AI: cấu hình, cách hoạt động |
 | `Front-End/CHUAN_GIAO_DIEN.md` | Quy tắc giao diện |
 
-## 11. Thành viên
+## 12. Thành viên
 
 | Thành viên | Phụ trách |
 |---|---|
