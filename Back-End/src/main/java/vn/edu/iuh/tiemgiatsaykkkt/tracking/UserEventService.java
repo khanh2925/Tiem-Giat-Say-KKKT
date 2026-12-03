@@ -92,6 +92,11 @@ public class UserEventService {
             if (c.eventType() == EventType.ORDER) item.setOrders(item.getOrders() + c.count());
         }
 
+        // Chỉ gợi ý dịch vụ còn bán (dịch vụ đã ngừng vẫn còn sự kiện cũ trong MongoDB)
+        List<Long> dangBan = serviceRepository.findByIdIn(byService.keySet()).stream()
+                .filter(s -> Boolean.TRUE.equals(s.getIsActive())).map(s -> s.getId()).toList();
+        byService.keySet().retainAll(dangBan);
+
         // 2. Cho điểm: xem 1, thêm giỏ 3, đặt 5. Sắp xếp giảm dần, lấy top 5
         List<RecommendationResponse.TrendItem> trending = new ArrayList<>(byService.values());
         for (RecommendationResponse.TrendItem item : trending) {

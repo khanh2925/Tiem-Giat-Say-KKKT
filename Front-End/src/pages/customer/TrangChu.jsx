@@ -7,6 +7,7 @@ import { api, trackEvent } from '../../services/api';
 import { useAuth } from '../../context/AuthContext';
 import { vnd, unit, stepOf } from '../../utils/format';
 import ChiTietDichVu from './ChiTietDichVu';
+import { MdText } from '../../components/customer/ChatWidget';
 import './TrangChu.css';
 
 const { Text, Title } = Typography;
@@ -28,7 +29,7 @@ export default function TrangChu() {
   const [services, setServices] = useState([]);
   const [cats, setCats] = useState([]);
   const [promos, setPromos] = useState([]);
-  const [rec, setRec] = useState(null);         // { trending } từ /api/recommendations (chỉ dùng danh sách, không dùng lời AI)
+  const [rec, setRec] = useState(null);         // { trending, message } từ /api/recommendations: top 5 dịch vụ + lời gợi ý AI viết
   const [cart, setCart] = useState(null);
   const [cat, setCat] = useState('ALL');        // 'ALL' = tất cả, 'REC' = hay dùng 7 ngày qua, hoặc id danh mục
   const [q, setQ] = useState('');
@@ -145,6 +146,15 @@ export default function TrangChu() {
 
       {/* Tab "Hay dùng" chờ số liệu thì hiện đang tải, đừng báo "chưa có dịch vụ" */}
       {!results && cat === 'REC' && !rec && <Loading />}
+      {/* Lời gợi ý: số liệu do MongoDB đếm (xem, thêm giỏ, đặt trong 7 ngày), Gemini chỉ viết thành câu */}
+      {!results && cat === 'REC' && rec?.message && shown.length > 0 && (
+        <Card size="small" className="tc-ai">
+          <Flex gap={10} align="flex-start">
+            <Icon name="sparkle" size={18} style={{ color: token.colorPrimary, flexShrink: 0, marginTop: 2 }} />
+            <div><MdText text={rec.message} /></div>
+          </Flex>
+        </Card>
+      )}
       {shown.length === 0 && !searching && (results || cat !== 'REC' || rec) && (
         <Card><Empty text={(results ? `Không có dịch vụ nào khớp “${q.trim()}”. ` : 'Chưa có dịch vụ. ') + 'Thử gõ ngắn hơn, hoặc gọi hotline 0909 686 868 để tiệm báo giá riêng.'} /></Card>
       )}

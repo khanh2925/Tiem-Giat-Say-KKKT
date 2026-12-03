@@ -33,3 +33,7 @@
   .ant-card.tc-cartbar { bottom: calc(132px + env(safe-area-inset-bottom)); }
   .tc-cartbar .tc-hint { display: none; }
 }
+
+/* Lời gợi ý AI ở tab "Hay dùng" */
+.tc-ai p { margin: 0; line-height: 1.55; }
+.tc-ai p + p { margin-top: 4px; }
